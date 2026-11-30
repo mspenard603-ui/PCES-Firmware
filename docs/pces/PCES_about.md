@@ -53,13 +53,6 @@ Two kinds:
 - **Both ways:** only links measured in both directions, each leg scored by its weaker direction.
   Its reverse is safe to send to the far end as its route back (to "seed" it).
 
-## What the metric predicts
-
-A backtest on 23 days of one station's data (2026-11-29, 5,061 traces) gave these return rates:
-metric 0: 13 %, 1–19: 18 %, 20–39: 28 %, 40–79: 45 %, 80+: 78 %. No other values for the constants
-above predicted meaningfully better. A client may therefore refuse a route under metric 20, or one
-with a stale leg.
-
 ## Finding PCES
 
 PCES nodes mark their adverts with a code in the advert's feature 1 field, `0xC5xx`. The low byte
