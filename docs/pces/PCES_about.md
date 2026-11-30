@@ -1,6 +1,6 @@
 # Path Computation Element Service (PCES) - Server Side
 
-This text is derived from Commsol's PCES documentation. Commsol is a server side implimentation
+This text is derived from Commsol's PCES documentation. Commsol is a server side implementation
 of PCES developed by Michael Spenard.
 
 PCES follows the IETF's Path Computation Element architecture, RFC 4655: a service that computes
@@ -49,7 +49,12 @@ load.md.
 5. **metric = round(100 × q × c)**
 
 A link's **weaker direction** becomes the link's prevailing score. A Best Path is either one way or
-both ways (below). A link with no measurement for 48 hours is marked stale.
+both ways (below).
+
+A link direction with no measurement for the **stale age** (48 hours by default, a setting of the
+PCES server: 1, 2, 3 or 7 days) is marked **stale**. A quiet mesh, where links are measured less
+often, may want a longer stale age, a busy one a shorter. The 48-hour half-life above is separate
+and doesn't change with it.
 
 ## Best Path
 
@@ -57,6 +62,12 @@ both ways (below). A link with no measurement for 48 hours is marked stale.
    hop.
 2. If more than one path has the best score (e.g., two paths that both score 100), the one with the
    fewest hops wins. A path has at most 8 hops.
+3. The PCES station is only ever an end of a path, never a relay in the middle: whether it repeats
+   depends on its mode, so no path relies on it.
+4. **Fresh links first:** non-stale links are searched first. Only if no such path exists is the
+   search run again with stale links allowed, and then a flag is set in the response to the client
+   (PATH flags bit 2). A link with a long history keeps most of its metric for days after nothing
+   has crossed it (age lowers only its confidence), and it may have gone quiet because it broke.
 
 There are two kinds of Best Path:
 
@@ -68,8 +79,42 @@ There are two kinds of Best Path:
 - **Both ways** (symmetric): only links measured in both directions are
   used, and each leg is scored by the link's weaker direction. The score holds whichever way the
   path is used, so its reverse is safe to send to the far end as its route back. Therefore, an
-  established contact on the remote end may have the benefit of PCES. As such a symetric best path
+  established contact on the remote end may have the benefit of PCES. As such a symmetric best path
   can be used to "seed" the remote end.
 
+## The ends of a path
 
-The numbers here are Commsol's default settings as of (2026-11-21).
+A client names the two ends by their hash prefix (1 to 4 bytes), as a route carries them.
+
+- A short prefix can match several measured nodes (1-byte hashes repeat). Every candidate for each
+  end is tried (up to 8 each) and the Best Path wins: the route goes out as hop hashes, so
+  whichever node with that hash is reached relays it. Clients should send 2 or more bytes when
+  they have them.
+- A node with no measured links may still be measured under its 1-byte hash, placed on another
+  node with that byte; PCES then falls back to that byte. Not for a node the PCES station knows
+  (heard advertising, or a contact) but has no links for: that end is answered "unknown", rather
+  than routed to a stand-in.
+- While the PCES station isn't relaying (repeater mode monitor or no_tx), its own identities (its
+  repeater, the rooms it hosts) are no hop for anyone: a request naming one as an end is answered
+  "unknown" ("not relaying"). A client should then ask with its next first hop. (2026-11-29: a
+  client heard the station's own repeater best and got a route starting there; none of its 50
+  traces came back.)
+
+## What the metric predicts
+
+A backtest on 23 days of one PCES station's data (2026-11-29; 5,061 traces predicted from the data
+before each was sent) gave these return rates by the route's metric:
+
+| Route metric | Traces that came back |
+|---|---|
+| 0 | 13 % |
+| 1–19 | 18 % |
+| 20–39 | 28 % |
+| 40–79 | 45 % |
+| 80 and over | 78 % |
+
+The same backtest tried other values for the half-life, the full-marks margin and the confidence
+constant: none predicted meaningfully better than the defaults above, so they are kept. A client
+may therefore refuse a route under metric 20, and one with a stale leg (PATH flags bit 2).
+
+The numbers here are Commsol's default settings as of 2026-11-30.
