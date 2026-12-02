@@ -52,7 +52,10 @@ built from the same source and not yet tested. Inside the bundles:
 | | `SenseCap_Solar_repeater-v1.18.0-pces1.hex` | SWD / J-Link only |
 | Heltec V3 (ESP32-S3, 8 MB) | `Heltec_v3_repeater-v1.18.0-pces1-update.bin`, `-merged.bin` | as the V4 |
 | B&Q Station G2 (ESP32-S3, 16 MB) | `Station_G2_repeater-v1.18.0-pces1-update.bin`, `-merged.bin` | as the V4. Default 7 dBm = about 27 dBm out after its PA; MeshCore caps it at 19 |
+| B&Q Station G3 (ESP32-S3, 16 MB) | `Station_G3_ESP32_repeater-v1.18.0-pces1-update.bin`, `-merged.bin` | as the V4. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2). Added 2026-12-02, built from the same tag |
 | RAK WisBlock RAK4631 (nRF52840) | `RAK_4631_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | DFU package (BLE OTA `start ota` as `RAK4631_OTA`, or USB serial DFU); `.uf2` drag and drop onto the bootloader drive; needs SoftDevice S140 6.1.1 |
+| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | `RAK_3401_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`RAK3401_OTA`); the 22 dBm setting gives about 1 W out of the RAK13302. Added 2026-12-02, built from the same tag |
+| Heltec MeshTower S1 V2 (nRF52840) | `Heltec_tower_v2_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`TOWER_V2_OTA`); 22 dBm setting about 29 dBm at the antenna. Added 2026-12-02, built from the same tag |
 | Heltec T114, with display (nRF52840) | `Heltec_t114_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
 | Heltec T114, without display | `Heltec_t114_without_display_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
 | Heltec MeshSolar (nRF52840) | `Heltec_mesh_solar_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`MESH_SOLAR_OTA`) |

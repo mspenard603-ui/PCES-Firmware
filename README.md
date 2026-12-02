@@ -8,7 +8,7 @@
 > update.
 >
 > - **Download:** [release v1.18.0-pces1](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces1):
->   one zip per board (Heltec V3, V4, T114, MeshSolar; RAK4631; SenseCAP Solar; Station G2), with
+>   one zip per board (Heltec V3, V4, T114, MeshSolar, MeshTower S1 V2; RAK4631, RAK3401 1 W; SenseCAP Solar; Station G2, G3), with
 >   `install.txt` for that board.
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats.md),
 >   [channel load](docs/pces/load.md).
