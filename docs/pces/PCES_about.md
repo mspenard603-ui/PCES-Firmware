@@ -59,4 +59,34 @@ PCES nodes mark their adverts with a code in the advert's feature 1 field, `0xC5
 says what they offer (PCES server, link stats, channel load). Stock firmware ignores the field. The
 marker is a hint about where to ask, not a credential.
 
+## Failure and trust
+
+PCES only gives advice. Repeaters forward by stock rules and never consult it, and it can change
+a route only on a client that asks it.
+
+**If a PCES server is lost**, clients fall back to stock MeshCore. A route it gave earlier is
+just the contact's stored path: if it breaks, the client's usual repair applies (failed direct
+sends, then a flood). Losing PCES costs its advantage, not reach. There is no single
+coordinator: any station can run PCES, each measures for itself, and clients choose among the
+servers they hear.
+
+**If a PCES server is compromised or run by a bad actor**, it can misroute the clients that ask
+it: through a relay that drops or watches traffic (message contents stay end-to-end encrypted),
+or on long detours that waste airtime. The damage is limited:
+
+- A route that doesn't deliver is repaired as above. A client can also test a route before
+  keeping it (an answer from the target) and put its old route back if the test fails.
+- The server reports the numbers a client checks (SNR, metric, data age), so those checks
+  guard against weak data, not against a lying server.
+- A server's data comes from its own radio. One way in remains: each relay writes its own SNR
+  into a TRACE, so a hostile repeater could overstate its links to draw routes through itself.
+
+Open work, on the client side:
+
+- Trust only PCES servers the user chose (pinned by key), not any node with the marker.
+- Check each route against the client's own view: relays it has heard of, and a hop count
+  close to its own flood paths.
+- Where two servers are heard, prefer routes both agree on.
+- Flag links whose reported SNR disagrees with what the station hears itself.
+
 The numbers here are Commsol's defaults as of 2026-11-30. Master copy: the Commsol repository.

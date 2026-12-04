@@ -91,6 +91,39 @@ int main() {
   ls.tick(75, c, 0, false);
   CHECK(ls.minutesKept() == 1);
 
+  // the packet pool (version 2): no-buffer and queue-full counts per window, most buffers in use
+  ls.clear();
+  memset(&c, 0, sizeof(c));
+  c.n_no_buffer = 7;   // since boot: the baseline
+  ls.tick(1, c, 0, false, 0);
+  for (int s = 0; s < 60; s++) {
+    if (s == 10) { c.n_no_buffer += 3; c.n_queue_full += 1; }
+    ls.tick(1, c, 0, false, s == 10 ? 32 : 5);
+  }
+  for (int s = 0; s < 60; s++) ls.tick(1, c, 0, false, 4);   // a second, quiet minute
+  CHECK(ls.window(1, &b) && b.n_no_buffer == 0 && b.pool_used_max == 4);
+  CHECK(ls.window(15, &b) && b.n_no_buffer == 3 && b.n_queue_full == 1 && b.pool_used_max == 32);
+
+  LoadBucket wins[5];
+  bool oks[5];
+  oks[0] = ls.window(1, &wins[0]);
+  oks[1] = ls.window(15, &wins[1]);
+  oks[2] = ls.window(60, &wins[2]);
+  oks[3] = ls.day(&wins[3]);       // no complete hour yet
+  oks[4] = false;
+  uint8_t t[LOAD_POOL_TAIL_WIRE_SIZE];
+  CHECK(LoadStats::encodePoolTail(t, 32, wins, oks) == 16);
+  CHECK(t[0] == 32);
+  CHECK(t[1] == 32);              // most in use, last hour
+  CHECK(t[2] == 0);               // 24 h: none yet
+  CHECK(t[3] == 0);
+  CHECK(get16(&t[4]) == 0);       // 1 min
+  CHECK(get16(&t[6]) == 3);       // 15 min
+  CHECK(get16(&t[8]) == 3);       // 1 h
+  CHECK(get16(&t[10]) == 0);      // 24 h: none yet
+  CHECK(get16(&t[12]) == 0);      // busiest hour: none
+  CHECK(get16(&t[14]) == 0);      // queue full, 24 h: none yet
+
   printf(fails ? "%d FAILED\n" : "all passed\n", fails);
   return fails ? 1 : 0;
 }

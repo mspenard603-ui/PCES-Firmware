@@ -73,10 +73,27 @@ StaticPoolPacketManager::StaticPoolPacketManager(int pool_size): unused(pool_siz
   for (int i = 0; i < pool_size; i++) {
     unused.add(new mesh::Packet(), 0, 0);
   }
+  _pool_size = pool_size;
+  _n_no_buffer = 0;
+  _n_queue_full = 0;
+  _low_free = pool_size;
 }
 
 mesh::Packet* StaticPoolPacketManager::allocNew() {
-  return unused.removeByIdx(0);  // just get first one (returns NULL if empty)
+  mesh::Packet* packet = unused.removeByIdx(0);  // just get first one (returns NULL if empty)
+  if (packet == NULL) {
+    _n_no_buffer++;
+  }
+  if (unused.count() < _low_free) {
+    _low_free = unused.count();
+  }
+  return packet;
+}
+
+int StaticPoolPacketManager::takeLowFree() {
+  int low = _low_free;
+  _low_free = unused.count();
+  return low;
 }
 
 void StaticPoolPacketManager::free(mesh::Packet* packet) {
@@ -90,6 +107,7 @@ void StaticPoolPacketManager::queueOutbound(mesh::Packet* packet, uint8_t priori
   if (packet == NULL) return;
   if (!send_queue.add(packet, priority, scheduled_for)) {
     MESH_DEBUG_PRINTLN("queueOutbound: send queue full, dropping packet");
+    _n_queue_full++;
     free(packet);
   }
 }
@@ -122,6 +140,7 @@ void StaticPoolPacketManager::queueInbound(mesh::Packet* packet, uint32_t schedu
   if (packet == NULL) return;
   if (!rx_queue.add(packet, 0, scheduled_for)) {
     MESH_DEBUG_PRINTLN("queueInbound: rx queue full, dropping packet");
+    _n_queue_full++;
     free(packet);
   }
 }

@@ -65,10 +65,18 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_PREF_FILE             "/pces_ls"
+#define PCES_PREF_BYTES            4      // see loadLinkStatsPref
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
 #define LOAD_BUSY_DB               6      // busy: RSSI more than this above the noise floor
+
+// Packet buffers shared by the receive queue, the send queue and packets being handled. Stock
+// MeshCore: 32. A busy hub may run out (received packets are then dropped); the load answer's
+// version 2 counts that (docs/pces/load.md). About 260 bytes each. Build with -D PACKET_POOL_SIZE=64.
+#ifndef PACKET_POOL_SIZE
+  #define PACKET_POOL_SIZE 32
+#endif
 #define LINK_STATS_MAX_REPLY       167    // MAX_PACKET_PAYLOAD - CIPHER_MAC_SIZE - (CIPHER_BLOCK_SIZE - 1)
 
 // "on" or "off" -> *value; false for anything else.
@@ -405,32 +413,34 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
   }
 }
 
-// The PCES switches are saved in PCES_PREF_FILE: [link stats on][load on][ota on], one byte each.
-// Link stats and load default to on (flashing this firmware is the opt-in); a missing byte (a file
-// from an older build) means on. Firmware updates default to off: a missing byte means off.
+// The PCES switches are saved in PCES_PREF_FILE, one byte each:
+//   [link stats on][load on][firmware updates on][TX LED on]
+// Link stats, load and the TX LED default to on (flashing this firmware is the opt-in); firmware
+// updates default to off. A shorter file (from an older build) leaves the missing switches at their
+// defaults. The third byte is kept as read in a build without firmware updates, so switching
+// between builds doesn't change it. (The TX LED came after firmware updates: on pces-linkstats it
+// briefly sat in the third byte, in builds that were never released.)
 void MyMesh::loadLinkStatsPref() {
-  link_stats_on = true;
-  load_on = true;
-#if defined(PCES_OTA)
-  pces_ota_on = false;
-#endif
-  if (!_fs->exists(PCES_PREF_FILE)) return;
-
+  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1 };
+  if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
-  File f = _fs->open(PCES_PREF_FILE, "r");
+    File f = _fs->open(PCES_PREF_FILE, "r");
 #else
-  File f = _fs->open(PCES_PREF_FILE);
+    File f = _fs->open(PCES_PREF_FILE);
 #endif
-  if (f) {
-    uint8_t v[3] = { 1, 1, 0 };
-    int n = f.read(v, 3);
-    if (n >= 1) link_stats_on = v[0] != 0;
-    if (n >= 2) load_on = v[1] != 0;
-#if defined(PCES_OTA)
-    if (n >= 3) pces_ota_on = v[2] != 0;
-#endif
-    f.close();
+    if (f) {
+      f.read(v, PCES_PREF_BYTES);   // a short file leaves the defaults in the rest
+      f.close();
+    }
   }
+  link_stats_on = v[0] != 0;
+  load_on = v[1] != 0;
+  ota_pref_byte = v[2];
+#if defined(PCES_OTA)
+  pces_ota_on = ota_pref_byte != 0;
+#endif
+  tx_led_on = v[3] != 0;
+  tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
 void MyMesh::saveLinkStatsPref() {
@@ -443,23 +453,23 @@ void MyMesh::saveLinkStatsPref() {
   File f = _fs->open(PCES_PREF_FILE, "w", true);
 #endif
   if (f) {
-    uint8_t v[3];
-    int n = 2;
+#if defined(PCES_OTA)
+    ota_pref_byte = pces_ota_on ? 1 : 0;
+#endif
+    uint8_t v[PCES_PREF_BYTES];
     v[0] = link_stats_on ? 1 : 0;
     v[1] = load_on ? 1 : 0;
-#if defined(PCES_OTA)
-    v[2] = pces_ota_on ? 1 : 0;
-    n = 3;
-#endif
-    f.write(v, n);
+    v[2] = ota_pref_byte;
+    v[3] = tx_led_on ? 1 : 0;
+    f.write(v, PCES_PREF_BYTES);
     f.close();
   }
 }
 
 // Anonymous request 0x1D: channel load. Request data after the sub-type:
-//   {reply-path-len}{reply-path}{version = 1}
+//   {reply-path-len}{reply-path}{version = 1 or 2}
 // The answer is an 18-byte header and five 22-byte windows (1 min, 15 min, 1 h, 24 h, busiest
-// hour): 128 bytes.
+// hour): 128 bytes. Version 2 adds the 16-byte packet pool tail (LoadStats::encodePoolTail): 144.
 uint8_t MyMesh::handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len) {
   if (!anon_limiter.allow(rtc_clock.getCurrentTime())) return 0;
   if (len < 1) return 0;
@@ -470,7 +480,7 @@ uint8_t MyMesh::handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_
   if (len < path_bytes + 1) return 0;
   data += path_bytes;
   uint8_t version = data[0];
-  if (version != 1) return 0;
+  if (version != 1 && version != 2) return 0;   // 2: with the packet pool tail
 
   int noise_floor = _radio->getNoiseFloor();
   bool busy_sampled = noise_floor != 0 && !_prefs.powersaving_enabled;
@@ -484,7 +494,7 @@ uint8_t MyMesh::handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_
   int i = 0;
   i = putU32(reply_data, i, sender_timestamp);   // the request's timestamp, as a tag
   i = putU32(reply_data, i, now);
-  reply_data[i++] = 1;   // version
+  reply_data[i++] = version;   // the answer's layout: the version asked for
   reply_data[i++] = flags;
   reply_data[i++] = toInt8Byte(noise_floor);
   reply_data[i++] = LOAD_BUSY_DB;
@@ -495,21 +505,25 @@ uint8_t MyMesh::handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_
   int peak_ago_pos = i++;
   reply_data[peak_ago_pos] = 0xFF;                         // no busiest hour yet
 
+  // the five windows: 1 min, 15 min, 1 h, 24 h, busiest hour
   static const int window_minutes[3] = { 1, 15, 60 };
-  LoadBucket b;
+  LoadBucket windows[5];
+  bool ok[5];
   for (int k = 0; k < 3; k++) {
-    bool ok = load_stats.window(window_minutes[k], &b);
-    i += LoadStats::encodeWindow(&reply_data[i], b, ok);
+    ok[k] = load_stats.window(window_minutes[k], &windows[k]);
   }
-  bool ok = load_stats.day(&b);
-  i += LoadStats::encodeWindow(&reply_data[i], b, ok);
-
+  ok[3] = load_stats.day(&windows[3]);
   uint8_t peak_ago = 0;
-  ok = load_stats.peak(&b, &peak_ago);
-  if (ok) {
+  ok[4] = load_stats.peak(&windows[4], &peak_ago);
+  if (ok[4]) {
     reply_data[peak_ago_pos] = peak_ago;
   }
-  i += LoadStats::encodeWindow(&reply_data[i], b, ok);
+  for (int k = 0; k < 5; k++) {
+    i += LoadStats::encodeWindow(&reply_data[i], windows[k], ok[k]);
+  }
+  if (version >= 2) {
+    i += LoadStats::encodePoolTail(&reply_data[i], clampToU8(pool()->getPoolSize()), windows, ok);
+  }
   return i;
 }
 
@@ -545,11 +559,14 @@ void MyMesh::sampleLoad() {
   c.n_flood = getNumRecvFlood();
   c.n_dup = ((SimpleMeshTables *)getTables())->getNumFloodDups();
   c.n_err = radio_driver.getPacketsRecvErrors();
+  c.n_no_buffer = pool()->getNoBufferCount();
+  c.n_queue_full = pool()->getQueueFullCount();
+  uint8_t pool_used = clampToU8(pool()->getPoolSize() - pool()->takeLowFree());   // the most in use this second
 
   // "Held": a packet is ready to go, but the airtime budget doesn't cover half a full-size packet.
   bool packet_ready = _mgr->getOutboundCount(now) > 0;
   bool held = packet_ready && getRemainingTxBudget() < _radio->getEstAirtimeFor(MAX_TRANS_UNIT) / 2;
-  load_stats.tick(elapsed_s, c, clampToU8(_mgr->getOutboundTotal()), held);
+  load_stats.tick(elapsed_s, c, clampToU8(_mgr->getOutboundTotal()), held, pool_used);
 }
 
 // Advert feature 1: the PCES marker family with a bit per answer this repeater gives, or 0 (no
@@ -639,9 +656,9 @@ void MyMesh::formatLoad(char* reply, bool serial) {
 
   int pos = 0;
   if (serial) {
-    Serial.printf("load: noise floor %d dBm, busy above +%d dB, %d min / %d h kept, queue %d\r\n",
+    Serial.printf("load: noise floor %d dBm, busy above +%d dB, %d min / %d h kept, queue %d, pool %d (%d free)\r\n",
                   _radio->getNoiseFloor(), LOAD_BUSY_DB, load_stats.minutesKept(), load_stats.hoursKept(),
-                  _mgr->getOutboundTotal());
+                  _mgr->getOutboundTotal(), pool()->getPoolSize(), _mgr->getFreeCount());
   } else {
     pos = sprintf(reply, "load %% tx/rx/busy q");
   }
@@ -661,10 +678,12 @@ void MyMesh::formatLoad(char* reply, bool serial) {
     unsigned long queue_tenth = queue_avg_x10 % 10;
 
     if (serial) {
-      Serial.printf("%-8s tx %s%% rx %s%% busy %s%% held %s%% q %lu.%lu/%u rx %lu tx %lu flood %lu dup %lu err %lu (%lu min)\r\n",
+      Serial.printf("%-8s tx %s%% rx %s%% busy %s%% held %s%% q %lu.%lu/%u rx %lu tx %lu flood %lu dup %lu err %lu "
+                    "pool used %u nobuf %lu qfull %lu (%lu min)\r\n",
                     windows[k].label, tx, rx, busy, held, queue_whole, queue_tenth, (uint32_t)b.q_max,
                     (unsigned long)b.n_rx, (unsigned long)b.n_tx, (unsigned long)b.n_flood,
-                    (unsigned long)b.n_dup, (unsigned long)b.n_err, (unsigned long)(b.secs / 60));
+                    (unsigned long)b.n_dup, (unsigned long)b.n_err, (uint32_t)b.pool_used_max,
+                    (unsigned long)b.n_no_buffer, (unsigned long)b.n_queue_full, (unsigned long)(b.secs / 60));
     } else {
       char line[48];
       int len = sprintf(line, "\n%s %s/%s/%s %lu.%lu/%u", windows[k].label, tx, rx, busy,
@@ -1443,7 +1462,7 @@ void MyMesh::sendNodeDiscoverReq() {
 
 MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondClock &ms, mesh::RNG &rng,
                mesh::RTCClock &rtc, mesh::MeshTables &tables)
-    : mesh::Mesh(radio, ms, rng, rtc, *new StaticPoolPacketManager(32), tables),
+    : mesh::Mesh(radio, ms, rng, rtc, *new StaticPoolPacketManager(PACKET_POOL_SIZE), tables),
       region_map(key_store), temp_map(key_store),
       _cli(board, rtc, sensors, region_map, acl, &_prefs, this),
       telemetry(MAX_PACKET_PAYLOAD - 4),
@@ -1451,6 +1470,9 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       anon_limiter(4, 180),  // max 4 every 3 minutes
       link_stats_on(true),
       load_on(true),
+      tx_led_on(true),
+      tx_led_switchable(false),
+      ota_pref_byte(0),
       next_busy_sample(0),
       last_load_tick(0)
 #if defined(PCES_OTA)
@@ -1894,6 +1916,24 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
   } else if (handlePcesOtaCommand(command, reply)) {
     // get/set pces.ota, ota status|abort|install|confirm
 #endif
+  } else if (strcmp(command, "get txled") == 0) {
+    if (tx_led_switchable) {
+      sprintf(reply, "> %s", tx_led_on ? "on" : "off");
+    } else {
+      strcpy(reply, "> n/a (no switchable TX LED on this board)");
+    }
+  } else if (memcmp(command, "set txled ", 10) == 0) {
+    bool on;
+    if (!tx_led_switchable) {
+      strcpy(reply, "Err - no switchable TX LED on this board");
+    } else if (parseOnOff(&command[10], &on)) {
+      tx_led_on = on;
+      board.setTxLedEnabled(on);
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - on or off");
+    }
   } else if (strcmp(command, "load clear") == 0) {
     load_stats.clear();
     strcpy(reply, "OK");

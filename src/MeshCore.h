@@ -51,6 +51,9 @@ public:
   virtual const char* getManufacturerName() const = 0;
   virtual void onBeforeTransmit() { }
   virtual void onAfterTransmit() { }
+  // Lets the transmit LED be switched off (it then stays dark while transmitting). Returns false
+  // on a board whose TX LED can't be switched this way.
+  virtual bool setTxLedEnabled(bool enabled) { return false; }
   virtual void reboot() = 0;
   virtual void powerOff() { /* no op */ }
   // Called by example setup() functions to signal that boot is complete.

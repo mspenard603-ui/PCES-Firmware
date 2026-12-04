@@ -27,6 +27,11 @@ void LoadStats::add(LoadBucket& total, const LoadBucket& part) {
   if (part.q_max > total.q_max) {
     total.q_max = part.q_max;
   }
+  total.n_no_buffer += part.n_no_buffer;
+  total.n_queue_full += part.n_queue_full;
+  if (part.pool_used_max > total.pool_used_max) {
+    total.pool_used_max = part.pool_used_max;
+  }
 }
 
 const LoadBucket& LoadStats::completeMinute(int k) const {
@@ -47,7 +52,7 @@ void LoadStats::busySample(bool busy) {
   }
 }
 
-void LoadStats::tick(uint32_t elapsed_s, const LoadCounters& c, uint8_t queue, bool held) {
+void LoadStats::tick(uint32_t elapsed_s, const LoadCounters& c, uint8_t queue, bool held, uint8_t pool_used) {
   if (!_have_last) {
     // The counters have run since boot: the first call only records them as the baseline.
     _last = c;
@@ -68,6 +73,11 @@ void LoadStats::tick(uint32_t elapsed_s, const LoadCounters& c, uint8_t queue, b
   minute.n_flood += c.n_flood - _last.n_flood;
   minute.n_dup += c.n_dup - _last.n_dup;
   minute.n_err += c.n_err - _last.n_err;
+  minute.n_no_buffer += c.n_no_buffer - _last.n_no_buffer;
+  minute.n_queue_full += c.n_queue_full - _last.n_queue_full;
+  if (pool_used > minute.pool_used_max) {
+    minute.pool_used_max = pool_used;
+  }
   minute.q_sum += (uint32_t)queue * elapsed_s;
   if (queue > minute.q_max) {
     minute.q_max = queue;
@@ -198,4 +208,27 @@ int LoadStats::encodeWindow(uint8_t* dest, const LoadBucket& b, bool ok) {
   dest[20] = queue_avg_x10 > 255 ? 255 : (uint8_t)queue_avg_x10;
   dest[21] = b.q_max;
   return LOAD_WINDOW_WIRE_SIZE;
+}
+
+int LoadStats::encodePoolTail(uint8_t* dest, uint8_t pool_size, const LoadBucket windows[5], const bool ok[5]) {
+  static const int HOUR = 2;   // the windows' order: 1 min, 15 min, 1 h, 24 h, busiest hour
+  static const int DAY = 3;
+  memset(dest, 0, LOAD_POOL_TAIL_WIRE_SIZE);
+  dest[0] = pool_size;
+  if (ok[HOUR]) {
+    dest[1] = windows[HOUR].pool_used_max;
+  }
+  if (ok[DAY]) {
+    dest[2] = windows[DAY].pool_used_max;
+  }
+  dest[3] = 0;   // reserved
+  for (int k = 0; k < 5; k++) {
+    if (ok[k]) {
+      put16(&dest[4 + 2 * k], windows[k].n_no_buffer);
+    }
+  }
+  if (ok[DAY]) {
+    put16(&dest[14], windows[DAY].n_queue_full);
+  }
+  return LOAD_POOL_TAIL_WIRE_SIZE;
 }
