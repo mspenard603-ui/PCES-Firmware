@@ -63,6 +63,7 @@
 #define PCES_FEAT1_FAMILY          0xC500 // advert feature 1: the PCES marker family 0xC5xx
 #define PCES_FEAT1_LINK_STATS      0x0004 // answers link-stats requests
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
+#define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_PREF_FILE             "/pces_ls"
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
@@ -158,6 +159,11 @@ uint8_t MyMesh::handleLoginReq(const mesh::Identity& sender, const uint8_t* secr
   if (is_flood) {
     client->out_path_len = OUT_PATH_UNKNOWN;  // need to rediscover out_path
   }
+#if defined(PCES_OTA)
+  if (client->isAdmin()) {
+    pcesOtaConfirm();   // an admin login over LoRa confirms a new image (docs/pces/ota.md, Rollback)
+  }
+#endif
 
   uint32_t now = getRTCClock()->getCurrentTimeUnique();
   memcpy(reply_data, &now, 4);   // response packets always prefixed with timestamp
@@ -399,12 +405,15 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
   }
 }
 
-// The PCES switches are saved in PCES_PREF_FILE: [link stats on][load on], one byte each. Both
-// default to on (flashing this firmware is the opt-in). A file from a build before channel load
-// has only the first byte; load is then on.
+// The PCES switches are saved in PCES_PREF_FILE: [link stats on][load on][ota on], one byte each.
+// Link stats and load default to on (flashing this firmware is the opt-in); a missing byte (a file
+// from an older build) means on. Firmware updates default to off: a missing byte means off.
 void MyMesh::loadLinkStatsPref() {
   link_stats_on = true;
   load_on = true;
+#if defined(PCES_OTA)
+  pces_ota_on = false;
+#endif
   if (!_fs->exists(PCES_PREF_FILE)) return;
 
 #if defined(RP2040_PLATFORM)
@@ -413,10 +422,13 @@ void MyMesh::loadLinkStatsPref() {
   File f = _fs->open(PCES_PREF_FILE);
 #endif
   if (f) {
-    uint8_t v[2] = { 1, 1 };
-    int n = f.read(v, 2);
+    uint8_t v[3] = { 1, 1, 0 };
+    int n = f.read(v, 3);
     if (n >= 1) link_stats_on = v[0] != 0;
     if (n >= 2) load_on = v[1] != 0;
+#if defined(PCES_OTA)
+    if (n >= 3) pces_ota_on = v[2] != 0;
+#endif
     f.close();
   }
 }
@@ -431,10 +443,15 @@ void MyMesh::saveLinkStatsPref() {
   File f = _fs->open(PCES_PREF_FILE, "w", true);
 #endif
   if (f) {
-    uint8_t v[2];
+    uint8_t v[3];
+    int n = 2;
     v[0] = link_stats_on ? 1 : 0;
     v[1] = load_on ? 1 : 0;
-    f.write(v, 2);
+#if defined(PCES_OTA)
+    v[2] = pces_ota_on ? 1 : 0;
+    n = 3;
+#endif
+    f.write(v, n);
     f.close();
   }
 }
@@ -541,6 +558,9 @@ uint16_t MyMesh::pcesFeat1() const {
   uint16_t bits = 0;
   if (link_stats_on) bits |= PCES_FEAT1_LINK_STATS;
   if (load_on) bits |= PCES_FEAT1_LOAD;
+#if defined(PCES_OTA)
+  if (pces_ota_on) bits |= PCES_FEAT1_OTA;
+#endif
   if (bits == 0) return 0;
   return PCES_FEAT1_FAMILY | bits;
 }
@@ -1228,6 +1248,13 @@ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, 
     uint32_t timestamp;
     memcpy(&timestamp, data, 4);
 
+#if defined(PCES_OTA)
+    if (len > 4 && data[4] == REQ_TYPE_PCES_OTA) {
+      handlePcesOtaReq(packet, client, secret, timestamp, &data[5], len - 5);
+      return;
+    }
+#endif
+
     if (timestamp > client->last_timestamp) { // prevent replay attacks
       int reply_len = handleRequest(client, timestamp, &data[4], len - 4);
       if (reply_len == 0) return; // invalid command
@@ -1426,6 +1453,10 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       load_on(true),
       next_busy_sample(0),
       last_load_tick(0)
+#if defined(PCES_OTA)
+      , pces_ota_on(false), ota_reboot_pending(false), ota_reboot_at(0), ota_reboot_latest(0),
+      ota_verify_deadline(0)
+#endif
 #if defined(WITH_RS232_BRIDGE)
       , bridge(&_prefs, WITH_RS232_BRIDGE, _mgr, &rtc)
 #endif
@@ -1509,6 +1540,9 @@ void MyMesh::begin(FILESYSTEM *fs) {
   acl.load(_fs, self_id);
   loadLinkStatsPref();
   last_load_tick = _ms->getMillis();
+#if defined(PCES_OTA)
+  pcesOtaBegin();
+#endif
   // TODO: key_store.begin();
   region_map.load(_fs);
 
@@ -1856,6 +1890,10 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
+#if defined(PCES_OTA)
+  } else if (handlePcesOtaCommand(command, reply)) {
+    // get/set pces.ota, ota status|abort|install|confirm
+#endif
   } else if (strcmp(command, "load clear") == 0) {
     load_stats.clear();
     strcpy(reply, "OK");
@@ -1889,6 +1927,9 @@ void MyMesh::loop() {
 
   mesh::Mesh::loop();
   sampleLoad();   // PCES channel load (sampling only, nothing sent)
+#if defined(PCES_OTA)
+  pcesOtaLoop();
+#endif
 
   if (next_flood_advert && millisHasNowPassed(next_flood_advert)) {
     mesh::Packet *pkt = createSelfAdvert();

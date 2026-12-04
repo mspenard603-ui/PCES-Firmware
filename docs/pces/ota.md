@@ -1,0 +1,205 @@
+# PCES firmware updates over the mesh (firmware spec, draft v0)
+
+A repeater running this firmware can receive a new firmware image over LoRa from one station that is
+logged in as its admin, keep it staged, and install it when that admin says so. The station decides
+the route (direct, both ways), the order and the pace. Nothing is flooded. Nothing is sent unless the
+station asks, and nothing installs without a separate command.
+
+Status: built for the Heltec V4 (env `heltec_v4_repeater_pces_ota`) and the SenseCAP Solar (env
+`SenseCap_Solar_repeater_pces_ota`, nRF52, see Install on nRF52), host-tested, **not yet run on a
+device**. Request type `0x1E` is provisional until MeshCore allocates one.
+
+## What is reused
+
+Storage and verification come from MeshCore PR #2864 (vk496, `feature/ota-lora`), ported unchanged
+into `src/helpers/ota/`: the `.mota` container (manifest, merkle `leaves[]`, payload, trailer), the
+`EndF` self-identity trailer (`tools/mota/pio_endf.py`), the merkle tree, the ESP32 flash store
+(the container staged in the inactive A/B slot, writes coalesced per 4 KB sector), the signer
+allowlist, the detools decoder and the apply step with its checks (`image_hash`, `hw_id`,
+`base_hash`, signature). A `.mota` built with #2864's tools works here.
+
+Not ported: #2864's LoRa transport (`PAYLOAD_TYPE_OTA` floods, discovery beacons, `OTA_HAVE`
+gossip, re-seeding, folder and serial sources) and its CLI. `OtaSelf.cpp` lost `ota_serve_self`
+(serving its own image to others); nothing else was changed.
+
+## The request
+
+`PAYLOAD_TYPE_REQ` from a logged-in client (`CMD_SEND_BINARY_REQ` on a companion). It is handled in
+`onPeerDataRecv` before the stock `handleRequest`, because only there is the packet's route known.
+It is answered only when **all** of these hold, and otherwise not at all:
+
+- `pces.ota` is on;
+- the client is an admin;
+- the request came **direct**, and the client has a stored route back (`out_path`): a stock request
+  arriving as a flood is answered with a flooded PATH, and one with no route back with a flood reply;
+  both are what this transport never does;
+- its timestamp is newer than the client's last (replay). It is advanced here, also for requests
+  that get no answer.
+
+The answer goes direct along `out_path`, as `PAYLOAD_TYPE_RESPONSE` with the request timestamp as tag.
+
+```
+[0x1E][op][mid 4] + op data          little-endian; mid = the manifest's merkle_root
+```
+
+The decrypted request carries the cipher's zero padding, so no length is taken from the packet:
+every length comes from the request's own fields or the image geometry.
+
+| op | data | answer (after `[tag 4][version = 1][status][state]`) |
+|---|---|---|
+| `0x00 INFO` | (mid ignored) | running image, boot state, staged session (below) |
+| `0x01 MANIFEST` | frag u8, frag_total u8 (= 2), bytes (128, then 69) | after every fragment; after the last, the manifest has been checked and the container staged |
+| `0x02 LEAVES` | first u16, n u8 (1..32; bit 7: answer wanted), n × leaf 4 | leaves received u16. The range completing the set always answers: the leaves have been checked against the root |
+| `0x03 DATA` | block u16, frag u8 (bit 7: answer wanted), bytes (128; the last fragment of the last block shorter) | only with bit 7: block u16, fragments held u8 (`0xFF` = written), written u8, blocks present u16 |
+| `0x04 STATUS` | from u16 | present u16, count u16, from u16, bits u16, drops u16, bitmap of up to 1024 blocks from `from` |
+| `0x05 ABORT` | | the session is dropped |
+
+INFO answer (45 bytes): `[valid u8][target_id u32][fw_version u32][body_hash 8][body_len u32]`
+from the running image's `EndF`; `[boot u8][minutes left u8]` (0 normal, 1 pending verify, 2 the
+last update was rolled back); then the session: `[mid 4][present u16][count u16][leaves u16]
+[drops u16][flags u8][codec u8][fw_version u32][manifest fragments u8]`.
+
+Status: 0 ok, 1 bad state, 2 bad manifest, 3 does not fit, 4 bad leaves, 5 I/O error, 6 busy,
+7 bad request. State: 0 idle, 1 manifest, 2 leaves, 3 receiving, 4 complete, 5 failed.
+
+DATA and LEAVES without the answer bit get no answer even on an error: the fragment that asks
+reports it. Sizes: DATA is 1 + 1 + 4 + 2 + 1 + 128 = 137 bytes of the 143 a companion frame carries;
+a STATUS answer is 4 + 3 + 10 + 128 = 145 of the 167 a response carries.
+
+## Order and checks
+
+1. **MANIFEST**, two fragments (the manifest is a fixed 197 bytes). Refused (status 2) unless:
+   `merkle_root` = mid; the target id and `hw_id` are this image's (from its `EndF`; skipped when
+   either side is unknown); the codec is one this platform applies (ESP32: full, detools sequential,
+   detools in-place); a delta's `base_hash` is the running image's body hash; blocks of 128 to 1024
+   bytes. Then the store places the container (status 3 if it doesn't fit) and the header, manifest
+   and trailer are written; every leaf slot is erased (= no block present).
+2. **LEAVES**: all `leaves[]` (4 bytes per block; 37 requests for a 1157-block V4 image), kept in
+   RAM. When the last arrives, they must give the root (else status 4 and they are all sent again),
+   and any block already staged must carry the same leaf (else state failed: ABORT).
+3. **DATA**: blocks in any order, each in 8 fragments of 128 bytes. One block is reassembled at a
+   time: a fragment of another block drops the partial one. A complete block must match its leaf;
+   then the payload is written and its leaf after it, so a staged leaf always means its block is
+   there. A mismatch drops the block (counted in drops) and it is sent again. #2864's per-block proof
+   round trip isn't needed: the leaves were checked against the signed root once.
+4. Progress is persisted after every block (`checkpoint`: the open payload sector and the meta
+   region). At LoRa block rates that is a few sector erases an hour.
+5. When every block is present the store is finalized: state complete.
+
+## After a reboot
+
+At start the store is searched for a staged container (`reopen`). One whose manifest still fits
+this image is adopted in state leaves with its present blocks counted: the verified leaves were in
+RAM, so the station sends LEAVES again (INFO shows leaves 0), then the missing blocks. A complete
+container is checked against its root from the staged leaves and adopted as complete.
+
+A MANIFEST for the staged firmware is accepted and changes nothing; one for another firmware answers
+busy until ABORT. ABORT spoils the container's header so a reboot doesn't adopt it again, except a
+complete container, which is already committed to flash: it comes back after a reboot.
+
+## Install (ESP32)
+
+Not a request: the CLI command `ota install`, typed at the node or sent by the admin over the
+console. It runs #2864's apply on the complete container (signature and allowlist when signed,
+`image_hash`, delta decode into the inactive slot), arms the slot, answers, and reboots once the
+answer has gone out (at most 15 s later). An unsigned image installs; a signed one only if its
+signer is in the allowlist, which is empty: the `ota key` commands are not ported yet.
+
+## Rollback (ESP32)
+
+The bootloader in the Arduino core 2.0.17 build has rollback, but the core confirms every new image
+in `initArduino()` before `setup()`. This firmware defines `verifyRollbackLater()` to return true,
+so a new image boots **pending verify** and:
+
+- is confirmed by the first **admin login received over LoRa** (it proves the radio receives and
+  decodes and the operator can reach it), or by `ota confirm` at the node;
+- is rolled back (`esp_ota_mark_app_invalid_rollback_and_reboot`) if not confirmed within 30 minutes;
+- runs with the loop watchdog on (`enableLoopWDT`, 5 s) until confirmed, so a hung loop resets, and
+  any reset before confirmation boots the previous image.
+
+A power cut in those 30 minutes rolls back a good image (the safe direction): `ota install` again.
+`ota status` and INFO say "pending verify, N min left" or "last update rolled back". This applies
+to every new image, also one installed with `start ota` over WiFi. An image flashed over USB (otadata
+erased) is not affected.
+
+## Install on nRF52
+
+One app slot, so the firmware cannot write the new image itself. #2864's nRF52 path is used as it is:
+the received `.mota` is staged in the free flash below the file system (`OtaStoreFlashNrf52`,
+bottom-aligned so it ends at 0xD4000), `ota install` checks it (`ota_apply_mota_nrf52`: merkle root,
+signature when signed, base hash against the running image's `EndF`), writes `APRV` into its approval
+field, answers, and resets with `GPREGRET = 0x6A`. The bootloader (vk496/Adafruit_nRF52_Bootloader_OTAFIX,
+branch `feature/ota-delta-apply`) finds the highest `.mota` below 0xD4000, checks trailer, approval,
+codec and base hash once more, clears the approval, applies the delta in place over the app and checks
+`image_hash` before it marks the app valid.
+
+- **The OTA bootloader is required.** It carries a `MOTABLDR` marker (apply ABI, codec mask) that the
+  firmware looks for at start-up. Without it, or when the SoftDevice's app start differs from the one
+  the firmware was built for, the node accepts no codec at all: every manifest is refused before a
+  block is sent. Stock Seeed / Adafruit bootloaders have no marker.
+- **In-place deltas only** (codec 2, `detools` in-place, memory 0x98000, segment 4096). A full image
+  cannot be applied, and would not fit beside the running one anyway. The apply needs the new image
+  in [app start, app start + 0x98000) and the staged `.mota` above that and below 0xD4000: on the
+  SenseCAP (app at 0x27000) that leaves 84 KB for the `.mota`.
+- **No rollback.** Any check failing before the write (no approved `.mota`, wrong base, wrong codec)
+  clears the approval and boots the old image; `ota status` and INFO then say "last install failed"
+  (boot state 3, from the code the bootloader leaves in `GPREGRET2`). A failure during the write
+  (detools error, wrong size, `image_hash` mismatch) leaves a broken app: the node then needs USB
+  (UF2 / serial DFU) or Bluetooth DFU on site. `ota confirm` does nothing here.
+- The SenseCAP is on S140 7.3.0, so its app starts at 0x27000, not #2864's 0x26000 (RAK4631, S140
+  6.1.1): its env sets `-D MOTA_NRF52_APP_BASE_ADDR=0x27000`. The bootloader takes the app start from
+  the SoftDevice at run time and needs no change for it.
+
+Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
+string only): `.mota` 1.8 KB, 13 blocks; (2) to a build with `MESH_DEBUG` and packet logging: patch
+47 KB, `.mota` 49 KB, 378 blocks. Each went through Commsol's planner into the real `PcesOta` (loss 0.2,
+garbled blocks, a reboot) and staged byte for byte; the bootloader's own `ota_delta.c` (its
+`test/apply_sim`, app start 0x27000) applied each and the result matched the new image. The bootloader
+builds for `sensecap_solar_p1` (33.7 KB of its 39 KB region). `OtaStoreFlashNrf52`'s flash writes
+and the bootloader on a device are not tested.
+
+## CLI
+
+| command | |
+|---|---|
+| `get pces.ota`, `set pces.ota on\|off` | answers 0x1E and sets advert feature-1 bit `0x0010`. Default **off**. Saved as the third byte of `/pces_ls` (an older file has none: off) |
+| `ota status` | state, blocks, leaves, drops, mid, version, full or delta; boot state; nRF52: `bl: ok`, or why it can't install (`no OTA bootloader`, `too old`, `built for another app start`) |
+| `ota abort` | drop the staged firmware |
+| `ota install` | install the complete staged firmware and reboot |
+| `ota confirm` | keep a new image pending verify (ESP32) |
+
+## Build
+
+`pio run -e heltec_v4_repeater_pces_ota`: the V4 repeater with `-D PCES_OTA -D OTA_FLASH_STORE
+-D MOTA_HW_ID='"Heltec_V4"'`, `src/helpers/ota/`, and the `EndF` post-build hook. The target id in a
+`.mota` is sha2-256:4 of the env name, so only images built from this env are accepted by it.
+The first install is over USB; later ones can come over the mesh.
+
+`pio run -e SenseCap_Solar_repeater_pces_ota`: the SenseCAP Solar repeater with the same flags plus
+`-D MOTA_HW_ID='"SenseCap_Solar"' -D MOTA_NRF52_APP_BASE_ADDR=0x27000`. Before its first update over
+the mesh the node needs the OTA bootloader (`make BOARD=sensecap_solar_p1` in the bootloader repo),
+installed over USB.
+
+**Build reproducibly.** A delta is made from the exact image a node runs (its `EndF` body hash).
+Libraries compile `__DATE__ __TIME__` into the image (RadioLib, Crypto's RNG: 11 bytes), so set
+`SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)` for every build: the same source then gives the same
+image, byte for byte, and a delta can be made from a rebuild. Without it, keep each flashed
+`firmware.hex` (or the `.bin` in the DFU `.zip`, which carries `EndF`) and make the next delta from it.
+
+**Hashes in software on nRF52.** MeshCore builds nRF52 with `USE_CC310_HW_CRYPTO`, and `Utils::sha256`
+then runs on the CryptoCell, whose DMA reads RAM only. The OTA code hashes memory-mapped flash (the
+running image for its `EndF`, the staged `.mota` at install), so `Multihash.h` uses the software
+SHA-256 there. Found on the SenseCAP Solar (2026-12-04): `ota install` answered "cannot read running
+firmware (no EndF)" for an image whose `EndF` was intact, as a read-back of its flash showed.
+
+First update over the mesh (SenseCAP Solar NH-AUBURN, 2026-12-04): v1.18.0-pces1 to v1.18.1-pces1, an
+in-place delta of 1814 bytes in 13 blocks, one relay (F7C3), 60 windows an hour, about 26 minutes from
+start to install; the bootloader wrote it and the node booted it (`ver`, `ota status`: boot normal).
+
+Code: `src/helpers/ota/PcesOta.{h,cpp}` (the receiver, plain C++), `examples/simple_repeater/
+MyMeshPcesOta.cpp` (request gate, CLI, rollback). Host test: `test/pces/test_pcesota.cpp` (a `.mota`
+pushed through the receiver as a station sends it, with padding, lost fragments, a corrupted block,
+bad leaves, a reboot mid-transfer and ABORT; the staged container must equal the `.mota` byte for
+byte). #2864's own tests for the ported core (format, merkle tree, EndF, allowlist, detools, nRF52
+flash plan) are in `test/test_ota/` and run with `pio test -e native`; its transport tests were left
+out with the transport. `test/mocks/SHA256.h` is #2864's real SHA-256 (the old mock wasn't one).

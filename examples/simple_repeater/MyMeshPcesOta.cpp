@@ -1,0 +1,354 @@
+// PCES firmware updates over the mesh, the repeater's side (docs/pces/ota.md): requests 0x1E from an
+// admin client, answered direct only; the CLI (pces.ota, ota status / abort / install / confirm); and
+// what happens at install, which depends on the platform:
+//   ESP32: the new image goes to the inactive A/B slot and boots pending verify; it rolls back by
+//          itself unless an admin login over LoRa (or `ota confirm`) keeps it.
+//   nRF52: one app slot. The staged in-place delta is approved and the bootloader (#2864's, with the
+//          MOTABLDR marker) writes the new image over the old one. No rollback.
+// Built with -D PCES_OTA and -D OTA_FLASH_STORE.
+#include "MyMesh.h"
+
+#if defined(PCES_OTA)
+
+#if defined(ESP32_PLATFORM) && defined(OTA_FLASH_STORE)
+  #define PCES_OTA_ESP32
+#elif defined(NRF52_PLATFORM) && defined(OTA_FLASH_STORE)
+  #define PCES_OTA_NRF52
+#else
+  #error "PCES_OTA is built for ESP32 or nRF52, with OTA_FLASH_STORE"
+#endif
+
+#include <helpers/ota/OtaSelf.h>
+#include <helpers/ota/OtaFormat.h>
+
+#if defined(PCES_OTA_ESP32)
+  #include "esp_ota_ops.h"
+#endif
+#if defined(PCES_OTA_NRF52)
+  #include <helpers/ota/OtaBlInfo.h>
+  #include <helpers/ota/OtaFlashLayout_nrf52.h>
+#endif
+
+#ifndef SERVER_RESPONSE_DELAY
+  #define SERVER_RESPONSE_DELAY 300
+#endif
+
+#define OTA_VERIFY_MINUTES      30      // ESP32: a new image not confirmed in this time rolls back
+#define OTA_REBOOT_GRACE_MS     1500    // after `ota install`: time for the reply to be queued
+#define OTA_REBOOT_LATEST_MS    15000   // reboot by then even if the TX queue never empties
+#define OTA_MAX_REPLY           167     // MAX_PACKET_PAYLOAD - CIPHER_MAC_SIZE - (CIPHER_BLOCK_SIZE - 1)
+#define OTA_CLI_REPLY_MAX       150     // longest CLI reply sent over the air
+
+#if defined(PCES_OTA_ESP32)
+
+// The Arduino core confirms every new image itself before setup() unless this returns true
+// (cores/esp32/esp32-hal-misc.c, initArduino). Then a new image stays "pending verify": the
+// bootloader boots the previous one after any reset until the image is confirmed.
+extern "C" bool verifyRollbackLater() {
+  return true;
+}
+
+static const uint32_t OTA_CODECS = PCES_OTA_CODEC_BIT(mesh::ota::CODEC_FULL)
+                                 | PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_SEQUENTIAL)
+                                 | PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_INPLACE);
+
+#endif
+
+#if defined(PCES_OTA_NRF52)
+
+// Where the SoftDevice keeps its own size, which is the address the application starts at (Nordic
+// nrf_sdm.h: SD_SIZE_GET(MBR_SIZE), the MBR being one 4 KB page).
+static const uint32_t NRF_MBR_SIZE = 0x1000;
+static const uint32_t NRF_SD_SIZE_OFFSET = 0x2008;
+
+// The codes the OTA bootloader leaves in GPREGRET2 (its ota_delta.c). 0xB0 / 0xB1: nothing was
+// staged and approved, an ordinary boot. 0xB8: the new image was written. Anything else from 0xB2
+// on, or 0x9N (detools error N), means the last install did not happen.
+static const uint8_t BL_RC_NO_APPLY = 0xB2;
+static const uint8_t BL_RC_SUCCESS = 0xB8;
+static const uint8_t BL_RC_DETOOLS_ERROR = 0x90;
+static const uint8_t BL_RC_DETOOLS_MASK = 0xF0;
+
+// The application start the SoftDevice reports on this device.
+static uint32_t softDeviceAppStart() {
+  const volatile uint32_t* size = (const volatile uint32_t*)(uintptr_t)(NRF_MBR_SIZE + NRF_SD_SIZE_OFFSET);
+  return *size;
+}
+
+static bool bootloaderInstallFailed(uint8_t rc) {
+  if ((rc & BL_RC_DETOOLS_MASK) == BL_RC_DETOOLS_ERROR) {
+    return true;
+  }
+  return rc >= BL_RC_NO_APPLY && rc < BL_RC_SUCCESS;
+}
+
+// The codecs this node can install: an in-place delta, and only when the bootloader applies it and
+// this firmware was built for the flash layout it runs on. Otherwise none, so that the manifest is
+// refused before any block is sent.
+static uint32_t nrf52Codecs() {
+  if (softDeviceAppStart() != mesh::ota::MOTA_NRF52_APP_BASE) {
+    return 0;
+  }
+  if (!mesh::ota::ota_bootloader_can_apply(mesh::ota::MOTA_FORMAT_VER, mesh::ota::CODEC_DETOOLS_INPLACE)) {
+    return 0;
+  }
+  return PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_INPLACE);
+}
+
+// For `ota status`: whether this node can install an update, and if not, why.
+static const char* installerNote() {
+  if (softDeviceAppStart() != mesh::ota::MOTA_NRF52_APP_BASE) {
+    return "bl: built for another app start";
+  }
+  if (!mesh::ota::ota_bootloader_caps().present) {
+    return "bl: no OTA bootloader";
+  }
+  if (!mesh::ota::ota_bootloader_can_apply(mesh::ota::MOTA_FORMAT_VER, mesh::ota::CODEC_DETOOLS_INPLACE)) {
+    return "bl: too old";
+  }
+  return "bl: ok";
+}
+
+#endif
+
+#if defined(PCES_OTA_ESP32)
+
+// For `ota status`: the A/B slots need no special bootloader.
+static const char* installerNote() {
+  return "slots: A/B";
+}
+
+#endif
+
+static bool parseOtaOnOff(const char* text, bool* value) {
+  if (strcmp(text, "on") == 0) {
+    *value = true;
+    return true;
+  }
+  if (strcmp(text, "off") == 0) {
+    *value = false;
+    return true;
+  }
+  return false;
+}
+
+// "1.18.1" from the packed MAJOR<<24 | MINOR<<16 | PATCH<<8 form; "?" when unknown (0).
+static void formatVersion(char* out, uint32_t packed) {
+  if (packed == 0) {
+    strcpy(out, "?");
+    return;
+  }
+  mesh::ota::FwVersion v = mesh::ota::FwVersion::unpack(packed);
+  sprintf(out, "%u.%u.%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch);
+}
+
+static void formatBoot(char* out, const PcesOtaSelf& self) {
+  if (self.boot_state == PCES_OTA_BOOT_PENDING) {
+    sprintf(out, "pending verify, %u min left", (unsigned)self.minutes_left);
+  } else if (self.boot_state == PCES_OTA_BOOT_ROLLED_BACK) {
+    strcpy(out, "last update rolled back");
+  } else if (self.boot_state == PCES_OTA_BOOT_INSTALL_FAILED) {
+    strcpy(out, "last install failed");
+  } else {
+    strcpy(out, "normal");
+  }
+}
+
+#if defined(PCES_OTA_ESP32)
+
+void MyMesh::pcesOtaBegin() {
+  pces_ota_self.fw = mesh::ota::SelfFwInfo();
+  mesh::ota::ota_self_firmware(pces_ota_self.fw);
+  pces_ota_self.boot_state = PCES_OTA_BOOT_NORMAL;
+  pces_ota_self.minutes_left = 0;
+
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  esp_ota_img_states_t state;
+  bool pending = running != NULL && esp_ota_get_state_partition(running, &state) == ESP_OK
+                 && state == ESP_OTA_IMG_PENDING_VERIFY;
+  if (pending) {
+    // A hung loop must reset (and so roll back) too: the task watchdog doesn't watch loopTask otherwise.
+    pces_ota_self.boot_state = PCES_OTA_BOOT_PENDING;
+    pces_ota_self.minutes_left = OTA_VERIFY_MINUTES;
+    ota_verify_deadline = futureMillis((unsigned long)OTA_VERIFY_MINUTES * 60000UL);
+    enableLoopWDT();
+  } else if (esp_ota_get_last_invalid_partition() != NULL) {
+    pces_ota_self.boot_state = PCES_OTA_BOOT_ROLLED_BACK;
+  }
+
+  pces_ota.begin(&ota_store, &pces_ota_self, OTA_CODECS);
+}
+
+// The new image receives, decodes and can be reached by its operator: keep it.
+void MyMesh::pcesOtaConfirm() {
+  if (pces_ota_self.boot_state != PCES_OTA_BOOT_PENDING) {
+    return;
+  }
+  esp_ota_mark_app_valid_cancel_rollback();
+  disableLoopWDT();
+  ota_verify_deadline = 0;
+  pces_ota_self.boot_state = PCES_OTA_BOOT_NORMAL;
+  pces_ota_self.minutes_left = 0;
+}
+
+// Checks the complete staged firmware and arms it for the next boot. False with the reason in msg.
+static bool installStaged(mesh::ota::OtaStoreFlashEsp32& store, const mesh::ota::SignerAllowlist& signers,
+                          mesh::ota::ApplyState& state, char* msg) {
+  return mesh::ota::ota_apply_detools_mota(store, signers, state, msg);
+}
+
+#endif
+
+#if defined(PCES_OTA_NRF52)
+
+void MyMesh::pcesOtaBegin() {
+  pces_ota_self.fw = mesh::ota::SelfFwInfo();
+  mesh::ota::ota_self_firmware(pces_ota_self.fw);
+  pces_ota_self.boot_state = PCES_OTA_BOOT_NORMAL;
+  pces_ota_self.minutes_left = 0;
+
+  // Only meaningful with the OTA bootloader, which writes the code on every boot.
+  if (mesh::ota::ota_bootloader_caps().present && bootloaderInstallFailed(mesh::ota::ota_bootloader_last_rc())) {
+    pces_ota_self.boot_state = PCES_OTA_BOOT_INSTALL_FAILED;
+  }
+
+  pces_ota.begin(&ota_store, &pces_ota_self, nrf52Codecs());
+}
+
+// Nothing to confirm: the bootloader has already written the new image over the old one.
+void MyMesh::pcesOtaConfirm() {
+}
+
+// Checks the complete staged delta and marks it approved; the bootloader applies it at the next
+// boot (ota_reboot_to_apply). False with the reason in msg.
+static bool installStaged(mesh::ota::OtaStoreFlashNrf52& store, const mesh::ota::SignerAllowlist& signers,
+                          mesh::ota::ApplyState& state, char* msg) {
+  return mesh::ota::ota_apply_mota_nrf52(store.data(), store.staged_size(), signers, state, msg);
+}
+
+#endif
+
+void MyMesh::pcesOtaLoop() {
+#if defined(PCES_OTA_ESP32)
+  if (ota_verify_deadline != 0) {
+    if (millisHasNowPassed(ota_verify_deadline)) {
+      esp_ota_mark_app_invalid_rollback_and_reboot();   // does not return
+    }
+    long left_ms = (long)(ota_verify_deadline - _ms->getMillis());
+    pces_ota_self.minutes_left = (uint8_t)((left_ms + 59999L) / 60000L);
+  }
+#endif
+  if (ota_reboot_pending && millisHasNowPassed(ota_reboot_at)) {
+    if (_mgr->getOutboundTotal() == 0 || millisHasNowPassed(ota_reboot_latest)) {
+      mesh::ota::ota_reboot_to_apply();   // does not return
+    }
+  }
+}
+
+// Request 0x1E. Answered only when switched on, from an admin, received direct, with a route back
+// stored: anything else would make the answer flood. No answer at all otherwise.
+void MyMesh::handlePcesOtaReq(mesh::Packet* packet, ClientInfo* client, const uint8_t* secret,
+                              uint32_t timestamp, const uint8_t* req, size_t len) {
+  if (!pces_ota_on || !client->isAdmin()) {
+    return;
+  }
+  if (packet->isRouteFlood() || client->out_path_len == OUT_PATH_UNKNOWN) {
+    return;
+  }
+  if (timestamp <= client->last_timestamp) {
+    return;   // replay
+  }
+  // Advanced here, not after an answer: most DATA requests get none.
+  client->last_timestamp = timestamp;
+  client->last_activity = getRTCClock()->getCurrentTime();
+
+  memcpy(reply_data, &timestamp, 4);   // the tag
+  int n = pces_ota.handle(req, len, &reply_data[4], OTA_MAX_REPLY - 4);
+  if (n <= 0) {
+    return;
+  }
+  mesh::Packet* reply = createDatagram(PAYLOAD_TYPE_RESPONSE, client->id, secret, reply_data, 4 + n);
+  if (reply) {
+    sendDirect(reply, client->out_path, client->out_path_len, SERVER_RESPONSE_DELAY);
+  }
+}
+
+bool MyMesh::handlePcesOtaCommand(const char* command, char* reply) {
+  if (strcmp(command, "get pces.ota") == 0) {
+    sprintf(reply, "> %s", pces_ota_on ? "on" : "off");
+    return true;
+  }
+  if (memcmp(command, "set pces.ota ", 13) == 0) {
+    bool on;
+    if (parseOtaOnOff(&command[13], &on)) {
+      pces_ota_on = on;
+      saveLinkStatsPref();
+      strcpy(reply, "OK - advert marker from the next advert");
+    } else {
+      strcpy(reply, "Err - on or off");
+    }
+    return true;
+  }
+  if (strcmp(command, "ota status") == 0) {
+    char staged[16];
+    char boot[40];
+    formatVersion(staged, pces_ota.fwVersion());
+    formatBoot(boot, pces_ota_self);
+    const uint8_t* mid = pces_ota.mid();
+    if (pces_ota.state() == PCES_OTA_IDLE) {
+      snprintf(reply, OTA_CLI_REPLY_MAX, "ota %s, idle; boot %s; %s", pces_ota_on ? "on" : "off", boot,
+               installerNote());
+    } else {
+      snprintf(reply, OTA_CLI_REPLY_MAX, "ota %s, %s %u/%u blocks, leaves %u, drops %u, %02X%02X%02X%02X %s %s; boot %s; %s",
+               pces_ota_on ? "on" : "off", PcesOta::stateName(pces_ota.state()),
+               (unsigned)pces_ota.have(), (unsigned)pces_ota.blockCount(), (unsigned)pces_ota.leavesHave(),
+               (unsigned)pces_ota.drops(), mid[0], mid[1], mid[2], mid[3], staged,
+               pces_ota.isFull() ? "full" : "delta", boot, installerNote());
+    }
+    return true;
+  }
+  if (strcmp(command, "ota abort") == 0) {
+    pces_ota.abort();
+    strcpy(reply, "OK - staged firmware dropped");
+    return true;
+  }
+  if (strcmp(command, "ota confirm") == 0) {
+    if (pces_ota_self.boot_state != PCES_OTA_BOOT_PENDING) {
+      strcpy(reply, "Err - nothing pending verify");
+    } else {
+      pcesOtaConfirm();
+      strcpy(reply, "OK - image confirmed");
+    }
+    return true;
+  }
+  if (strcmp(command, "ota install") == 0) {
+    if (ota_reboot_pending) {
+      strcpy(reply, "Err - already installing");
+      return true;
+    }
+    if (pces_ota.state() != PCES_OTA_COMPLETE) {
+      sprintf(reply, "Err - nothing complete staged (%s)", PcesOta::stateName(pces_ota.state()));
+      return true;
+    }
+    char msg[160];
+    msg[0] = 0;
+    bool ok = installStaged(ota_store, ota_signers, ota_apply_state, msg);
+    if (!ok) {
+      snprintf(reply, OTA_CLI_REPLY_MAX, "Err - %s", msg);
+      return true;
+    }
+    ota_reboot_pending = true;
+    ota_reboot_at = futureMillis(OTA_REBOOT_GRACE_MS);
+    ota_reboot_latest = futureMillis(OTA_REBOOT_LATEST_MS);
+#if defined(PCES_OTA_ESP32)
+    snprintf(reply, OTA_CLI_REPLY_MAX, "OK - %s; rebooting, log in within %u min to keep it",
+             msg, (unsigned)OTA_VERIFY_MINUTES);
+#else
+    strcpy(reply, "OK - verified; the bootloader writes it at this reboot (no rollback)");
+#endif
+    return true;
+  }
+  return false;
+}
+
+#endif
