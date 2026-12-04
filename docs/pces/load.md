@@ -68,8 +68,10 @@ requests).
 **`0x1D` = `ANON_REQ_TYPE_LOAD`** (provisional).
 
 ```
-[0x1D][reply_path_len][reply_path…][version = 1]
+[0x1D][reply_path_len][reply_path…][version = 1 or 2]
 ```
+
+Version 2 asks for the packet pool tail as well (below); a repeater without it ignores the request.
 
 ## The answer
 
@@ -94,6 +96,28 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
 - Busiest hour: the complete hour of the last 24 with the highest busy share, `peak ago h` hours
   before the last complete one (`0xFF`: none yet).
 - `pool free`: free packet buffers; 0 means received packets are being dropped.
+
+### Version 2: the packet pool
+
+The answer's version byte is the version asked for. Version 2 appends 16 bytes (144 in all):
+
+```
+[pool size u8][most in use, last hour u8][most in use, last 24 h u8][reserved u8 = 0]
+[no free buffer: 1 min u16][15 min u16][1 h u16][24 h u16][busiest hour u16]
+[queue full, 24 h u16]
+```
+
+- The pool holds every packet the repeater has received and not yet handled, has queued to
+  send, or is building. Stock MeshCore makes 32 (`PACKET_POOL_SIZE`, a build flag in this
+  firmware: `-D PACKET_POOL_SIZE=64`). The buffers come from the heap at start, about 260 bytes
+  each, so they don't show in the build's RAM figure.
+- `most in use`: the highest number of buffers in use at once, read each second from the pool's
+  low-water mark. Equal to the pool size: it ran dry.
+- `no free buffer`: times a buffer was asked for and none was free. Mostly a received packet
+  dropped as it arrived (stock MeshCore drops it with a debug print only); also one of the
+  repeater's own packets not made (`ERR_EVENT_FULL`).
+- `queue full`: packets dropped because the send or receive queue was full.
+- Counts saturate at 65535; a window with no data reads 0 (its `covered min` in the window says so).
 
 ## Advert marker
 

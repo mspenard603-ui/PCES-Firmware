@@ -15,11 +15,22 @@ public:
   void begin();
 
 #if defined(P_LORA_TX_LED)
+  bool tx_led_enabled = true;
+
   void onBeforeTransmit() override {
-    digitalWrite(P_LORA_TX_LED, HIGH);   // turn TX LED on
+    if (tx_led_enabled) {
+      digitalWrite(P_LORA_TX_LED, HIGH);   // turn TX LED on
+    }
   }
   void onAfterTransmit() override {
     digitalWrite(P_LORA_TX_LED, LOW);   // turn TX LED off
+  }
+  bool setTxLedEnabled(bool enabled) override {
+    tx_led_enabled = enabled;
+    if (!enabled) {
+      digitalWrite(P_LORA_TX_LED, LOW);
+    }
+    return true;
   }
 #endif
 

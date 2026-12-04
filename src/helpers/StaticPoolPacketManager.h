@@ -23,9 +23,22 @@ public:
 
 class StaticPoolPacketManager : public mesh::PacketManager {
   PacketQueue unused, send_queue, rx_queue;
+  // PCES channel load (docs/pces/load.md): how often the pool ran dry. Plain counters, they only
+  // count; nothing else changes.
+  int _pool_size;
+  uint32_t _n_no_buffer;    // a buffer was asked for and none was free (a received packet dropped,
+                            // or one of this node's own packets not made)
+  uint32_t _n_queue_full;   // a packet dropped because the send or receive queue was full
+  int _low_free;            // the fewest free buffers since takeLowFree() was last called
 
 public:
   StaticPoolPacketManager(int pool_size);
+
+  int getPoolSize() const { return _pool_size; }
+  uint32_t getNoBufferCount() const { return _n_no_buffer; }
+  uint32_t getQueueFullCount() const { return _n_queue_full; }
+  // The fewest free buffers since the last call, then starts again from the number free now.
+  int takeLowFree();
 
   mesh::Packet* allocNew() override;
   void free(mesh::Packet* packet) override;

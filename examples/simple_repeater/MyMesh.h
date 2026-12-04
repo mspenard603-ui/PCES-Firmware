@@ -109,6 +109,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool link_stats_on;
   LoadStats load_stats;      // PCES channel load (docs/pces/load.md)
   bool load_on;
+  bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
+  bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   unsigned long next_busy_sample;   // millis of the next busy-share reading
   unsigned long last_load_tick;     // millis of the last once-a-second load update
   CayenneLPP telemetry;
@@ -135,6 +137,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void formatLinkStats(char* reply, int offset, bool serial);
   uint8_t handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len);
   void sampleLoad();
+  // The packet pool this repeater made in its constructor (for its counters)
+  StaticPoolPacketManager* pool() const { return (StaticPoolPacketManager*)_mgr; }
   void formatLoad(char* reply, bool serial);
   uint16_t pcesFeat1() const;
   void loadLinkStatsPref();

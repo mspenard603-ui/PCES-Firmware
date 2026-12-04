@@ -14,6 +14,7 @@
 #define LOAD_MINUTES   60
 #define LOAD_HOURS     24
 #define LOAD_WINDOW_WIRE_SIZE  22
+#define LOAD_POOL_TAIL_WIRE_SIZE  16   // version 2's tail (encodePoolTail)
 
 // Cumulative counters, as the firmware keeps them (they may wrap: only differences are used).
 struct LoadCounters {
@@ -24,6 +25,8 @@ struct LoadCounters {
   uint32_t n_flood;    // flood packets received
   uint32_t n_dup;      // flood copies already seen
   uint32_t n_err;      // receive (CRC) errors
+  uint32_t n_no_buffer;    // no free packet buffer (StaticPoolPacketManager)
+  uint32_t n_queue_full;   // dropped: a queue was full
 };
 
 struct LoadBucket {
@@ -34,6 +37,8 @@ struct LoadBucket {
   uint32_t q_sum;      // sum of the per-second TX queue length
   uint32_t held_s;     // seconds with packets waiting while the airtime budget held them back
   uint8_t  q_max;
+  uint32_t n_no_buffer, n_queue_full;
+  uint8_t  pool_used_max;  // the most packet buffers in use at once
 };
 
 class LoadStats {
@@ -56,8 +61,9 @@ public:
   void busySample(bool busy);  // one RSSI reading while receiving: above the busy threshold or not
 
   // Called about once a second: elapsed_s seconds since the last call, the cumulative counters,
-  // the TX queue length now, and whether queued packets are being held by the airtime budget.
-  void tick(uint32_t elapsed_s, const LoadCounters& c, uint8_t queue, bool held);
+  // the TX queue length now, whether queued packets are being held by the airtime budget, and the
+  // most packet buffers in use at once since the last call.
+  void tick(uint32_t elapsed_s, const LoadCounters& c, uint8_t queue, bool held, uint8_t pool_used = 0);
 
   // The last `minutes` complete minutes (1..60). false: none yet.
   bool window(int minutes, LoadBucket* out) const;
@@ -79,4 +85,10 @@ public:
   // [rx errors u16] (counts in the window, saturating) [queue avg x10 u8][queue max u8].
   // An empty window (ok false) is all zero with busy 0xFFFF.
   static int encodeWindow(uint8_t* dest, const LoadBucket& b, bool ok);
+
+  // Version 2 adds a 16-byte tail after the five windows (docs/pces/load.md): [pool size u8]
+  // [most buffers in use: last hour u8, last 24 h u8][reserved u8 = 0] [no free buffer: 1 min,
+  // 15 min, 1 h, 24 h, busiest hour u16 each] [queue full: 24 h u16].
+  // windows: the five windows in the answer's order, ok: whether each holds data.
+  static int encodePoolTail(uint8_t* dest, uint8_t pool_size, const LoadBucket windows[5], const bool ok[5]);
 };
