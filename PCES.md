@@ -169,7 +169,7 @@ For a V4 already running a MeshCore repeater:
 | `get pces.load` / `set pces.load on\|off` | default on; off: no sampling, no answers to `0x1D`, marker bit `0x0008` off (from the next advert). Saved in `/pces_ls` (2nd byte; a 1-byte file from a build without load reads as on) |
 | `load` | percent of time spent on TX / RX (decoded) / channel busy, then queue avg/max, for `1m` `15m` `1h` `24h` and `peak-Nh` (the busiest complete hour of the day, N hours ago). After a restart a window covers only the complete minutes / hours so far: a short one says so (`15m(4)`, `24h(3h)`), one that would repeat the window before it is left out, and `peak` appears from 2 hours |
 | `load clear` | empty the load history |
-| `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (3rd byte) |
+| `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd belongs to the firmware-update builds) |
 
 Over USB serial, `linkstats` prints every entry with RSSI and sample count, and `load` adds the
 held-by-airtime-budget share and the packet counts (rx, tx, flood, dup, err) per window.

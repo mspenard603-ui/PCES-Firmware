@@ -111,6 +111,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool load_on;
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
+  uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte (pces-ota builds), kept as read
   unsigned long next_busy_sample;   // millis of the next busy-share reading
   unsigned long last_load_tick;     // millis of the last once-a-second load update
   CayenneLPP telemetry;

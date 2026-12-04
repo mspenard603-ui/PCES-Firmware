@@ -64,6 +64,7 @@
 #define PCES_FEAT1_LINK_STATS      0x0004 // answers link-stats requests
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_PREF_FILE             "/pces_ls"
+#define PCES_PREF_BYTES            4      // see loadLinkStatsPref
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
@@ -406,13 +407,14 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
   }
 }
 
-// The switches of this branch are saved in PCES_PREF_FILE: [link stats on][load on][TX LED on],
-// one byte each, all on by default (flashing this firmware is the opt-in). A file from an older
-// build is shorter; the missing switches are then on.
+// The PCES switches are saved in PCES_PREF_FILE, one byte each:
+//   [link stats on][load on][firmware updates on][TX LED on]
+// Link stats, load and the TX LED default to on (flashing this firmware is the opt-in). The third
+// byte belongs to the firmware-update builds (branch pces-ota, `pces.ota`); this build keeps it as
+// read, so switching between builds doesn't change it. A shorter file (from an older build) leaves
+// the missing switches at their defaults.
 void MyMesh::loadLinkStatsPref() {
-  link_stats_on = true;
-  load_on = true;
-  tx_led_on = true;
+  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1 };
   if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
     File f = _fs->open(PCES_PREF_FILE, "r");
@@ -420,14 +422,14 @@ void MyMesh::loadLinkStatsPref() {
     File f = _fs->open(PCES_PREF_FILE);
 #endif
     if (f) {
-      uint8_t v[3] = { 1, 1, 1 };
-      int n = f.read(v, 3);
-      if (n >= 1) link_stats_on = v[0] != 0;
-      if (n >= 2) load_on = v[1] != 0;
-      if (n >= 3) tx_led_on = v[2] != 0;
+      f.read(v, PCES_PREF_BYTES);   // a short file leaves the defaults in the rest
       f.close();
     }
   }
+  link_stats_on = v[0] != 0;
+  load_on = v[1] != 0;
+  ota_pref_byte = v[2];
+  tx_led_on = v[3] != 0;
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
@@ -441,11 +443,12 @@ void MyMesh::saveLinkStatsPref() {
   File f = _fs->open(PCES_PREF_FILE, "w", true);
 #endif
   if (f) {
-    uint8_t v[3];
+    uint8_t v[PCES_PREF_BYTES];
     v[0] = link_stats_on ? 1 : 0;
     v[1] = load_on ? 1 : 0;
-    v[2] = tx_led_on ? 1 : 0;
-    f.write(v, 3);
+    v[2] = ota_pref_byte;
+    v[3] = tx_led_on ? 1 : 0;
+    f.write(v, PCES_PREF_BYTES);
     f.close();
   }
 }
@@ -1444,6 +1447,9 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       anon_limiter(4, 180),  // max 4 every 3 minutes
       link_stats_on(true),
       load_on(true),
+      tx_led_on(true),
+      tx_led_switchable(false),
+      ota_pref_byte(0),
       next_busy_sample(0),
       last_load_tick(0)
 #if defined(WITH_RS232_BRIDGE)
