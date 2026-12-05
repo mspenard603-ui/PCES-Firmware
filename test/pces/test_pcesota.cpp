@@ -22,6 +22,67 @@ static const uint32_t ALL_CODECS = PCES_OTA_CODEC_BIT(CODEC_FULL) | PCES_OTA_COD
 
 typedef OtaStoreRam<64 * 1024> Store;
 
+// A store that behaves like the flash ones across a reboot: writes land in RAM, checkpoint() keeps
+// everything but the 5-byte trailer (held in RAM until finalize, as OtaStoreFlashNrf52 and an
+// OtaStoreFlashEsp32 delta do), finalize() keeps all, and reopen() starts from what was kept.
+class FlashLikeStore : public OtaStore {
+  static const uint32_t CAP = 64 * 1024;
+  static const uint32_t TRAILER = 5;
+  uint8_t _ram[CAP];
+  uint8_t _flash[CAP];
+  uint32_t _total;
+public:
+  FlashLikeStore() : _total(0) {
+    memset(_ram, 0, CAP);
+    memset(_flash, 0, CAP);
+  }
+  bool begin(uint32_t total_size) override {
+    if (total_size > CAP) {
+      return false;
+    }
+    _total = total_size;
+    memset(_ram, 0xFF, total_size);
+    memset(_flash, 0xFF, total_size);
+    return true;
+  }
+  bool write(uint32_t off, const uint8_t* d, uint32_t len) override {
+    if ((uint64_t)off + len > _total) {
+      return false;
+    }
+    memcpy(_ram + off, d, len);
+    return true;
+  }
+  bool read(uint32_t off, uint8_t* b, uint32_t len) const override {
+    if ((uint64_t)off + len > _total) {
+      return false;
+    }
+    memcpy(b, _ram + off, len);
+    return true;
+  }
+  uint32_t capacity() const override { return CAP; }
+  uint32_t staged_size() const override { return _total; }
+  void clear() override { _total = 0; }
+  void checkpoint() override {
+    if (_total > TRAILER) {
+      memcpy(_flash, _ram, _total - TRAILER);
+    }
+  }
+  void finalize() override { memcpy(_flash, _ram, _total); }
+  bool reopen() override {
+    memcpy(_ram, _flash, CAP);   // the reboot: only what reached flash is there
+    if (memcmp(_ram, MOTA_MAGIC, 4) != 0) {
+      return false;
+    }
+    uint32_t t = rd_u32le(&_ram[4]);
+    if (t < 13 || t > CAP) {
+      return false;
+    }
+    _total = t;
+    return true;
+  }
+  const uint8_t* flash() const { return _flash; }
+};
+
 struct Mota {
   std::vector<uint8_t> bytes;
   uint8_t mid[4];
@@ -414,6 +475,39 @@ static void testResumeAfterReboot() {
   CHECK(memcmp(store.data(), m.bytes.data(), m.bytes.size()) == 0);
 }
 
+// A reboot mid-transfer on a flash store, then the rest: what reaches flash must be the whole
+// container, trailer included, or `ota install` refuses it (tank 2026-12-04, "parse failed").
+static void testResumeOnFlashKeepsTheTrailer() {
+  FlashLikeStore store;
+  PcesOtaSelf self = makeSelf();
+  Mota m = makeMota(20 * 1024, 10, TARGET, HW, CODEC_FULL, NULL, 5);
+  {
+    PcesOta rx;
+    rx.begin(&store, &self, ALL_CODECS);
+    Station st(rx);
+    st.manifest(m);
+    st.leaves(m, m.leaves());
+    for (uint32_t b = 0; b < 8; b++) {
+      st.block(m, b, m.payload());
+    }
+    CHECK(rx.have() == 8);
+  }
+  PcesOta rx;
+  rx.begin(&store, &self, ALL_CODECS);
+  Station st(rx);
+  CHECK(rx.state() == PCES_OTA_LEAVES);
+  CHECK(rx.have() == 8);
+  st.leaves(m, m.leaves());
+  CHECK(rx.state() == PCES_OTA_RECEIVING);
+  for (uint32_t b = 8; b < 20; b++) {
+    st.block(m, b, m.payload());
+  }
+  CHECK(rx.state() == PCES_OTA_COMPLETE);
+  CHECK(memcmp(store.flash(), m.bytes.data(), m.bytes.size()) == 0);
+  MotaManifest parsed;
+  CHECK(mota_parse(store.flash(), (uint32_t)m.bytes.size(), parsed));
+}
+
 static void testAbort() {
   Store store;
   PcesOtaSelf self = makeSelf();
@@ -460,6 +554,7 @@ int main() {
   testRefusals();
   testFullTransfer();
   testResumeAfterReboot();
+  testResumeOnFlashKeepsTheTrailer();
   testAbort();
   testRequestSizes();
   if (fails == 0) {

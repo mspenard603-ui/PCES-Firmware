@@ -104,6 +104,12 @@ bool PcesOta::adoptStaged() {
   if ((uint64_t)payload_off + m.payload_size + TRAILER_SIZE != total) {
     return false;
   }
+  // The trailer is a fixed constant, written when the transfer began. Flash stores keep it in RAM
+  // until finalize (nRF52 and an ESP32 delta), so after a reboot it would be finalized blank and
+  // `ota install` would refuse the whole container (tank 2026-12-04: "parse failed"). Write it again.
+  if (!_store->write(total - TRAILER_SIZE, MOTA_TRAILER, TRAILER_SIZE)) {
+    return false;
+  }
 
   memcpy(_mid, m.merkle_root, PCES_OTA_MID_SIZE);
   _flags = m.flags;
