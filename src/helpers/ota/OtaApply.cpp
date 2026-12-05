@@ -463,6 +463,9 @@ bool ota_apply_mota_nrf52(const uint8_t* buf, uint32_t len, const SignerAllowlis
 
   // 1) downloaded payload: the fetched blocks must match the manifest's merkle root (intact + complete)
   if (!vr.root_ok || !vr.image_ok) { strcpy(msg, "payload hash mismatch (incomplete or corrupt .mota)"); return false; }
+  // 1b) every staged block against its leaf: the bootloader writes a delta over the running app with
+  //     no way back, so a damaged block must be refused here (tank 2026-12-04: one left NH-AUBURN with no app).
+  if (!mota_check_blocks(m)) { strcpy(msg, "a staged block doesn't match its leaf: ota abort and send it again"); return false; }
 
   // 2) target firmware: the delta must be built against THIS running image (base_hash == our EndF body
   //    hash). The resulting image_hash is re-checked by the bootloader after the in-place decode -- a

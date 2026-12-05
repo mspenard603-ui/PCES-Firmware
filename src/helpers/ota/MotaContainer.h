@@ -57,6 +57,10 @@ bool mota_parse_manifest(const uint8_t* mf, uint32_t len, MotaManifest& out);
 // Recompute the merkle root from the manifest's leaves[] and compare to the merkle_root field.
 bool mota_check_root(const MotaManifest& m);
 
+// Every block of the payload hashes to its leaf. The root check alone trusts the leaves; this one
+// proves the payload bytes themselves, which a delta's in-place apply can't check before it writes.
+bool mota_check_blocks(const MotaManifest& m);
+
 // For FULL images only: check sha2-256:32(payload) == image_hash.
 bool mota_check_image_hash_full(const MotaManifest& m);
 

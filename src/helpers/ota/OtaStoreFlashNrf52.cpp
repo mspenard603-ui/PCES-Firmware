@@ -49,7 +49,17 @@ uint8_t* OtaStoreFlashNrf52::write_slot(uint32_t pos) {
   if (pos >= _total - 5)     return _trailer + (pos - (_total - 5));
   uint32_t page = pos / PG;
   if (page == 0)             return _meta_page + pos;
-  if (page > _pay_idx) { flush_pay(); _pay_idx = page; memset(_pay_page, 0xFF, PG); }  // advance, fresh page
+  if (page > _pay_idx) {
+    flush_pay();
+    _pay_idx = page;
+    if (_resumed) {
+      // After a reboot this page may already hold blocks committed before it; the flush erases the
+      // whole page, so start from what is in flash (tank 2026-12-04: a blank start lost those blocks).
+      memcpy(_pay_page, (const void*)(uintptr_t)(_write_start + page * PG), PG);
+    } else {
+      memset(_pay_page, 0xFF, PG);   // a fresh transfer: the page is new
+    }
+  }
   if (page == _pay_idx)      return _pay_page + (pos - page * PG);
   return nullptr;                                                      // page < _pay_idx: already flushed
 }
@@ -73,6 +83,7 @@ bool OtaStoreFlashNrf52::begin(uint32_t total_size) {
   memset(_trailer, 0xFF, sizeof(_trailer));
   _pay_idx = 0;
   _flushed = false;
+  _resumed = false;
   OTA_DBG("OTA flash: begin total=%u start=%08x app_end=%08x\n",
           (unsigned)total_size, (unsigned)start, (unsigned)app_end);
   return true;                      // no pre-erase: each page is erased by its own (single) flush
@@ -147,6 +158,7 @@ bool OtaStoreFlashNrf52::reopen() {
     memcpy(_trailer, p + (total - 5), 5);        // recover the trailer tail (flushed at last finalize, if any)
     _pay_idx = 0;
     _flushed = false;
+    _resumed = true;
     OTA_DBG("OTA flash: reopen total=%u start=%08x\n", (unsigned)total, (unsigned)start);
     return true;
   }

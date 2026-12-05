@@ -550,6 +550,7 @@ static void testRequestSizes() {
   CHECK(4 + 3 + 10 + PCES_OTA_STATUS_MAX_BITS / 8 <= 167);
 }
 
+#ifndef PCES_OTA_TEST_NO_MAIN
 int main() {
   testRefusals();
   testFullTransfer();
@@ -562,3 +563,4 @@ int main() {
   }
   return fails == 0 ? 0 : 1;
 }
+#endif
