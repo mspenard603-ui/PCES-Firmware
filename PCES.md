@@ -41,6 +41,11 @@ The change: new `src/helpers/LinkStats.{h,cpp}` and `src/helpers/LoadStats.{h,cp
 
 ## Images (GitHub release `v1.18.0-pces1` of this repo)
 
+The SenseCAP Solar and MeshTower S1 V2 have a newer release,
+[`v1.18.0-pces_v1.1.0`](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0)
+(`ota image`, the new version numbers, deltas from `v1.18.0-pces1`, and `make_delta.exe` for Windows); its
+zips have the same layout and their own `install.txt`. Every other board stays on `v1.18.0-pces1`, below.
+
 The release has one download per board, a zip holding `about.txt` (what PCES and this firmware
 are), `install.txt` (the steps below for that board), the images and their `SHA256SUMS`:
 `<env>-v1.18.0-pces1.zip`. An nRF52 board's DFU package is inside as its own `-ota.zip` (`-dfu.zip`

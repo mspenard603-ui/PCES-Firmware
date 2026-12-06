@@ -24,10 +24,12 @@
 >   repeater runs, and `tools/mota/make_delta.py` (Windows: `make_delta.exe` on the release page) makes a delta between any two builds. Specs:
 >   [the repeater](docs/pces/ota.md), [a sender](docs/pces/ota-sender.md).
 >
-> - **Download:** [release v1.18.0-pces1](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces1):
->   one zip per board (Heltec V3, V4, T114, MeshSolar, MeshTower S1 V2; RAK4631, RAK3401 1 W; SenseCAP Solar; Station G2, G3), with
->   `install.txt` for that board. The SenseCAP Solar and MeshTower S1 V2 zips include firmware updates
->   over the mesh and the OTA bootloader.
+> - **Download:** SenseCAP Solar and MeshTower S1 V2:
+>   [release v1.18.0-pces_v1.1.0](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0)
+>   (firmware updates over the mesh, the OTA bootloader, deltas from v1.18.0-pces1, `make_delta.exe`).
+>   Every other board: [release v1.18.0-pces1](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces1)
+>   (Heltec V3, V4, T114, MeshSolar; RAK4631, RAK3401 1 W; Station G2, G3). One zip per board, with
+>   `install.txt` for that board.
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats.md),
 >   [channel load](docs/pces/load.md), [firmware updates over the mesh](docs/pces/ota.md).
 > - **Beta testers wanted:** tell us how it runs on your board:
