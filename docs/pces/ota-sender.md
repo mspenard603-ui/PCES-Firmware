@@ -22,8 +22,8 @@ repeater runs.
   the new one, and `deltas/README.txt` lists them by body hash. The release's `images.json` lists the
   same for programs: `boards[].deltas[]` with `from_body_hash`, `file`, `size`, `blocks`, `sha256`.
   A pair listed without a `file` is too big to stage on that board: USB only.
-- Any other pair (a local build): `tools/mota/make_delta.py OLD.hex NEW.hex -o x.mota`. Exit status
-  2 means too big to stage.
+- Any other pair (a local build): `tools/mota/make_delta.py OLD.hex NEW.hex -o x.mota` (on Windows,
+  `make_delta.exe` from the release page, same arguments). Exit status 2 means too big to stage.
 
 Before anything goes on air, read and check the file (all integers little-endian):
 

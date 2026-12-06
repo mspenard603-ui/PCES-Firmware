@@ -21,7 +21,7 @@
 >   and have no rollback). Run on air on the SenseCAP Solar and the MeshTower S1 V2, power cuts mid-transfer
 >   included; not yet on the V4. Any station can send: each release ships a delta from every earlier
 >   release image of the board (`deltas/` in its zip, `images.json`), `ota image` names the image a
->   repeater runs, and `tools/mota/make_delta.py` makes a delta between any two builds. Specs:
+>   repeater runs, and `tools/mota/make_delta.py` (Windows: `make_delta.exe` on the release page) makes a delta between any two builds. Specs:
 >   [the repeater](docs/pces/ota.md), [a sender](docs/pces/ota-sender.md).
 >
 > - **Download:** [release v1.18.0-pces1](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces1):

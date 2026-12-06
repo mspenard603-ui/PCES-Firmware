@@ -73,3 +73,9 @@ jobs:
         run: |
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "PCES repeater firmware $TAG" \
             --notes-file out/release-notes.md out/*.zip out/images.json out/SHA256SUMS-bundles
+
+  make-delta-exe:
+    needs: release
+    uses: ./.github/workflows/make-delta-windows.yml
+    with:
+      tag: ${{ github.ref_name }}

@@ -163,7 +163,9 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
         lines.append("No earlier release image of this board: install over USB (install.txt).")
     lines += [
         "",
-        "Not listed (your own build): make one with tools/mota/make_delta.py from that image's .hex.",
+        "Not listed (your own build): make one with tools/mota/make_delta.py from that image's .hex",
+        "(Windows: make_delta.exe from the release page, no Python needed):",
+        "    make_delta.exe OLD.hex NEW.hex -o update.mota",
         "",
     ]
     return "\n".join(lines)
@@ -257,7 +259,8 @@ def release_notes(tag: str, entries: list[dict]) -> str:
         if not entry["deltas"]:
             lines.append("- none (no earlier image)")
         lines.append("")
-    lines.append("images.json lists every image and delta (for senders). Other images: tools/mota/make_delta.py.")
+    lines.append("images.json lists every image and delta (for senders). Other images: tools/mota/make_delta.py, "
+                 "or make_delta.exe on Windows (attached here, no Python needed).")
     return "\n".join(lines) + "\n"
 
 

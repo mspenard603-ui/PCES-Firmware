@@ -108,7 +108,8 @@ repeater (admin, CLI):
     ota image                 <board> <version> target <id> body <hash> len <body length>
 deltas/README.txt lists, for each earlier release image, the .mota to send and its body hash: send
 the one whose body hash matches. Your own build, or an image no release lists: make the delta
-from its .hex with tools/mota/make_delta.py in the repository. A delta too big to stage (listed as
+from its .hex with tools/mota/make_delta.py in the repository (Windows: make_delta.exe, a download
+on the release page). A delta too big to stage (listed as
 USB only) means that update goes over USB, as in step 2.
 
 A sender (Commsol, or any that follows docs/pces/ota-sender.md) logs in as admin, sends the .mota

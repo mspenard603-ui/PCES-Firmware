@@ -200,7 +200,9 @@ only. `images.json` lists, per board, the new image (version, body hash) and eve
 hash it starts from. The release is left as a draft to check and publish.
 
 `tools/mota/make_delta.py OLD NEW -o x.mota` (each a `.hex` or a release zip) makes and checks a delta
-between any two OTA builds of a board in its table; exit 2 when it is too big to stage. Tests:
+between any two OTA builds of a board in its table; exit 2 when it is too big to stage. On Windows,
+`make_delta.exe` (attached to each release by the `make_delta for Windows` workflow) does the same
+without Python: `pip install detools` there needs Microsoft's C++ Build Tools. Tests:
 `pytest tools/mota tools/release`. How a station sends it: [`ota-sender.md`](ota-sender.md).
 
 ## Build
