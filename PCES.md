@@ -70,6 +70,12 @@ Since 2026-12-06 the SenseCAP Solar and MeshTower S1 V2 zips hold the `_pces_ota
 the same repeater plus firmware updates over the mesh (off until `set pces.ota on`; see "Firmware
 updates over the mesh" below), with the OTA bootloader. It has run on air on both.
 
+Releases after v1.18.0-pces1 are built by the `PCES Release` Action from a tag `vMAJOR.MINOR.PATCH-pcesN`
+(the MeshCore base version, then the PCES release number, which `ver` shows and the packed version
+carries in its last byte). Each board's zip then also holds `deltas/`: a `.mota` from every earlier
+release image of that board to the new one, checked by applying it, listed by body hash in
+`deltas/README.txt` and in the release's `images.json`. A pair too big to stage is listed as USB only.
+
 Check a download: `sha256sum -c SHA256SUMS` next to the downloaded files.
 
 ## Install
@@ -182,6 +188,7 @@ For a V4 already running a MeshCore repeater:
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |
 | `get pces.ota` / `set pces.ota on\|off` | `*_pces_ota` builds only: firmware updates over the mesh. Default **off**; on: answers `0x1E` from an admin, marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
 | `ota status` | `*_pces_ota` builds: what is staged (state, blocks, version), the boot state, and on nRF52 `bl: ok` or why it can't install |
+| `ota image` | `*_pces_ota` builds: the running image, `<board> <version> target <id> body <hash> len <bytes>`; a delta is made for that body hash |
 | `ota install` / `ota abort` | install the complete staged firmware and reboot / drop it. More in [`docs/pces/ota.md`](docs/pces/ota.md) |
 
 Over USB serial, `linkstats` prints every entry with RSSI and sample count, and `load` adds the

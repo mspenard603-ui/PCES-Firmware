@@ -1,0 +1,122 @@
+Install: ${title}, MeshCore repeater ${tag} with firmware updates over the mesh
+${rule}
+
+Files
+-----
+${blname}
+        the OTA bootloader (${blver}, board ${blboard}): USB drag and drop, once
+${name}.uf2
+        the repeater: USB drag and drop (bootloader drive)
+${name}-dfu.zip
+        the repeater as a DFU package: Bluetooth (nRF DFU app) or USB serial DFU. Do not unzip it.
+${name}.hex
+        the exact image: keep it. A delta from this image to a later one is made from it. (Debug probe: SWD.)
+deltas/
+        firmware updates over the mesh (.mota) to this image from earlier releases (deltas/README.txt)
+SHA256SUMS    check the files:  sha256sum -c SHA256SUMS
+              (Windows: certutil -hashfile <file> SHA256, and compare with SHA256SUMS)
+
+This is the PCES repeater (link stats, channel load) with firmware updates over the mesh
+(about.txt); since 2026-12-06 it is this board's only download. Its images are named _pces_ota so
+a kept .hex is never mistaken for the earlier image without firmware updates. Tested on air:
+${tested}. Firmware updates stay off until you switch them on.
+
+Before you start
+----------------
+- Updating a node that already runs a MeshCore repeater keeps its settings (name, passwords,
+  frequency, power). A first install starts from MeshCore's defaults: ${defaults},
+  admin password "password". Set your mesh's settings and a new admin password before it goes up.
+- SoftDevice ${sd} (app at ${appstart}): what the board ships with. Don't change it.
+- Keep a stock MeshCore ${stock_version} image for this board (flasher.meshcore.co.uk) and a way back over USB.
+${notes}
+1. The OTA bootloader (once, over USB)
+--------------------------------------
+Firmware updates over the mesh need it; without it `ota status` says "no OTA bootloader" and every
+update is refused before a block is sent. It is installed the way any UF2 bootloader update is:
+  a. Connect the node by USB, with its battery connected, and double-press reset: ${drive}.
+  b. Copy ${blname} onto it. The node writes its new bootloader, then restarts (about 10 s).
+     Don't unplug it or cut the power while it does: a broken bootloader needs a debug probe (SWD).
+  c. Double-press reset again: INFO_UF2.TXT on the drive now says UF2 Bootloader ${blver}.
+     Do the next step promptly: in the bootloader the node runs nothing else.
+
+2. The repeater
+---------------
+With the bootloader drive still open (or double-press reset again), copy ${name}.uf2
+onto it. The node restarts by itself into the repeater. Other ways (the same as before this
+build, with ${name}-dfu.zip):
+
+Over the air (Bluetooth), from a phone
+--------------------------------------
+Worked on a SenseCAP Solar from an iPhone (2026-11-21). For a node already running a MeshCore
+repeater:
+1. On the phone, install Nordic's "nRF Device Firmware Update" app. In its Settings:
+   Packet Receipt Notifications ON, Number of packets 8 (with them off, the app can outrun the
+   bootloader). Put ${name}-dfu.zip in the phone's files, as a zip.
+   Turn the phone's auto-lock off for the update: a locked phone stalls it.
+2. Log in to the node as admin and send:   start ota
+   It then advertises over Bluetooth as  ${ble}
+3. In the app: the file (Distribution packet, ZIP), the device ${ble}, Upload. Keep the phone
+   within a meter and the app on screen: about 4 minutes. The LED blinks fast during the transfer.
+4. If the app loses the node right after it starts, or the transfer stops: press reset once. With
+   the old firmware partly erased, the bootloader comes up in Bluetooth mode by itself (fast blink,
+   advertising its own name, ending in DFU); pick that device and Upload again. If no such device
+   appears, update over USB (below).
+5. The node restarts by itself. Log in again and check (below).
+
+From a Windows PC over Bluetooth: not recommended. nrf_dfu_py (NordicDFU-Windows-x64.exe) failed
+twice on a SenseCAP Solar: it reported success, the firmware was written intact, yet the node stayed
+in its bootloader (LED blinking fast) until it was updated over USB. Use a phone, or USB.
+
+Over USB, drag and drop
+-----------------------
+1. Connect the node by USB and double-press its reset button: a USB drive appears.
+2. Copy ${name}.uf2 onto that drive. The node restarts by itself when the copy ends.
+
+Over USB, with the MeshCore web flasher (easiest)
+-------------------------------------------------
+Needs Chrome or Edge on a computer (Web Serial; not phones, Firefox or Safari). At
+https://flasher.meshcore.co.uk pick "Custom Firmware" and choose ${name}-dfu.zip as it is.
+Use the flasher's "Enter DFU mode" button, or double-press reset, then flash and pick the serial
+port. Don't use "Erase Flash" unless you mean to wipe the node's identity and settings.
+This also brings back a node left in its bootloader by a failed Bluetooth update; its settings
+are kept.
+
+Over USB, from the command line
+-------------------------------
+  pip install adafruit-nrfutil
+  (double-press reset first)
+  adafruit-nrfutil dfu serial --package ${name}-dfu.zip -p <port> -b 115200
+<port>: /dev/ttyACM0 on Linux, /dev/cu.usbmodem... on macOS; COMx on Windows (Device Manager >
+Ports (COM & LPT), looked up after the double press: the bootloader's COM number can differ from
+the firmware's).
+
+3. Check, then switch it on
+---------------------------
+Over USB serial (115200) or a MeshCore app's admin console:
+    ver                       ${tag} (Build: ${build_date})
+    ota status                ota off, idle; boot normal; bl: ok
+                              ("bl: ok": the OTA bootloader is there and fits this image)
+    set pces.ota on           OK - advert marker from the next advert
+    get pces.ota              > on   (still on after a restart)
+    get pces.linkstats        > on
+    get pces.load             > on
+
+Updating over the mesh
+----------------------
+A .mota delta takes a repeater from the exact image it runs to this one. To find yours, ask the
+repeater (admin, CLI):
+    ota image                 <board> <version> target <id> body <hash> len <bytes>
+deltas/README.txt lists, for each earlier release image, the .mota to send and its body hash: send
+the one whose body hash matches. Your own build, or an image no release lists: make the delta
+from its .hex with tools/mota/make_delta.py in the repository. A delta too big to stage (listed as
+USB only) means that update goes over USB, as in step 2.
+
+A sender (Commsol, or any that follows docs/pces/ota-sender.md) logs in as admin, sends the .mota
+direct along a route, and after the transfer `ota install` checks every block, answers, and
+restarts into the bootloader, which writes the new image (a few seconds) and boots it. Check `ver`
+and `ota status` (boot normal). "boot: last install failed" means the bootloader refused it before
+writing: the old image still runs. If the node doesn't come back, reinstall over USB as in step 2
+(the bootloader stays).
+
+To go back to stock: install the stock MeshCore image the same way (the OTA bootloader can stay;
+it works as a normal UF2 / DFU bootloader).

@@ -13,13 +13,16 @@
 >   and hour. Anonymous request `0x1D`; CLI `load`. On by default.
 > - **PCES marker:** its adverts carry feature 1 = `0xC5xx`, so PCES can tell which repeaters answer.
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
-> - **Firmware updates over the mesh** (beta, separate builds, not in the release images): an admin's
+> - **Firmware updates over the mesh** (beta; in the SenseCAP Solar and MeshTower S1 V2 downloads): an admin's
 >   station sends a firmware delta (`.mota`) to the repeater over LoRa, direct along a route it chooses,
 >   never flooded; the repeater stages and checks it, and installs it only on `ota install`. Request
 >   `0x1E`, admin login required, off until `set pces.ota on`. Built for the Heltec V4 (ESP32),
 >   SenseCAP Solar and MeshTower S1 V2 (nRF52; these need the OTA bootloader, installed once over USB,
 >   and have no rollback). Run on air on the SenseCAP Solar and the MeshTower S1 V2, power cuts mid-transfer
->   included; not yet on the V4. Spec: [docs/pces/ota.md](docs/pces/ota.md).
+>   included; not yet on the V4. Any station can send: each release ships a delta from every earlier
+>   release image of the board (`deltas/` in its zip, `images.json`), `ota image` names the image a
+>   repeater runs, and `tools/mota/make_delta.py` makes a delta between any two builds. Specs:
+>   [the repeater](docs/pces/ota.md), [a sender](docs/pces/ota-sender.md).
 >
 > - **Download:** [release v1.18.0-pces1](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces1):
 >   one zip per board (Heltec V3, V4, T114, MeshSolar, MeshTower S1 V2; RAK4631, RAK3401 1 W; SenseCAP Solar; Station G2, G3), with

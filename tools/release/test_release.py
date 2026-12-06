@@ -1,0 +1,163 @@
+"""Tests for release.py (pytest tools/release): a release assembled from made-up images.
+
+Each board gets a build folder (firmware.hex, firmware.zip) and an earlier release zip holding the
+earlier image and the OTA bootloader file, as GitHub serves them. Needs detools, intelhex, pytest.
+"""
+
+import json
+import random
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "mota"))
+import release  # noqa: E402
+import test_make_delta as images  # noqa: E402
+
+EARLIER_TAG = "v1.18.0-pces1"
+NEW_TAG = "v1.18.0-pces2"
+BUILD_DATE = "6 Dec 2026"
+
+
+def boards_config():
+    return json.loads((HERE / "boards.json").read_text())
+
+
+def bootloader_name(board, config):
+    return f"update-{board['blboard']}_bootloader-{config['bootloader_version']}_nosd.uf2"
+
+
+def make_board_files(root: Path, board: dict, config: dict, seed: int, new_tag: str = NEW_TAG):
+    """The build folder and the earlier zip for one board; returns (earlier image, new image) bytes."""
+    target = next(b for b in release.make_delta.BOARDS if b.env == board["env"])
+    old_body = images.body_bytes(seed, 60_000)
+    old = images.image_bytes(old_body, target, EARLIER_TAG)
+    new = images.image_bytes(images.small_change(old_body, seed + 1), target, new_tag)
+
+    build = root / "build" / board["env"]
+    build.mkdir(parents=True)
+    images.write_hex(build / "firmware.hex", new, target.app_base)
+    with zipfile.ZipFile(build / "firmware.zip", "w") as zf:
+        zf.writestr("manifest.json", "{}")
+
+    previous = root / "previous"
+    previous.mkdir(exist_ok=True)
+    bundle = f"{board['bundle']}-{EARLIER_TAG}"
+    with zipfile.ZipFile(previous / f"{bundle}.zip", "w") as zf:
+        zf.writestr(f"{bundle}/{board['env']}-{EARLIER_TAG}.hex", images.hex_text(old, target.app_base))
+        zf.writestr(f"{bundle}/{bootloader_name(board, config)}", b"bootloader")
+    return old, new
+
+
+@pytest.fixture(scope="module")
+def released(tmp_path_factory):
+    root = tmp_path_factory.mktemp("release")
+    config = boards_config()
+    pairs = {}
+    for seed, board in enumerate(config["boards"], start=10):
+        pairs[board["env"]] = make_board_files(root, board, config, seed * 10)
+    code = release.main(["--tag", NEW_TAG, "--build", str(root / "build"), "--previous", str(root / "previous"),
+                         "--out", str(root / "out"), "--build-date", BUILD_DATE])
+    return root / "out", code, pairs, config
+
+
+def test_release_succeeds(released):
+    out, code, pairs, config = released
+    assert code == 0
+
+
+def test_one_zip_per_board(released):
+    out, code, pairs, config = released
+    names = sorted(p.name for p in out.glob("*.zip"))
+    assert names == sorted(f"{b['bundle']}-{NEW_TAG}.zip" for b in config["boards"])
+
+
+def test_each_zip_holds_a_delta_from_the_earlier_image(released):
+    out, code, pairs, config = released
+    for board in config["boards"]:
+        bundle = f"{board['bundle']}-{NEW_TAG}"
+        with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+            member = f"{bundle}/deltas/{board['bundle']}-{EARLIER_TAG}-to-{NEW_TAG}.mota"
+            container = zf.read(member)
+        old, new = pairs[board["env"]]
+        payload = release.motalib.parse_container(container).payload
+        assert release.make_delta.apply_patch(old, payload) == new
+
+
+def test_bootloader_is_carried_over(released):
+    out, code, pairs, config = released
+    board = config["boards"][0]
+    bundle = f"{board['bundle']}-{NEW_TAG}"
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        assert zf.read(f"{bundle}/{bootloader_name(board, config)}") == b"bootloader"
+
+
+def test_images_json_lists_the_delta_by_earlier_body_hash(released):
+    out, code, pairs, config = released
+    index = json.loads((out / "images.json").read_text())
+    entry = index["boards"][0]
+    old, new = pairs[entry["env"]]
+    assert entry["deltas"][0]["from_body_hash"] == release.motalib.parse_endf(old)[1].hex()
+
+
+def test_images_json_names_the_new_image(released):
+    out, code, pairs, config = released
+    index = json.loads((out / "images.json").read_text())
+    entry = index["boards"][0]
+    old, new = pairs[entry["env"]]
+    assert entry["image"]["body_hash"] == release.motalib.parse_endf(new)[1].hex()
+    assert index["fw_version"] == release.motalib.pack_version(NEW_TAG)
+
+
+def test_install_text_has_no_unfilled_placeholders(released):
+    out, code, pairs, config = released
+    board = config["boards"][1]
+    bundle = f"{board['bundle']}-{NEW_TAG}"
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        text = zf.read(f"{bundle}/install.txt").decode()
+    assert "${" not in text
+    assert f"{NEW_TAG} (Build: {BUILD_DATE})" in text
+
+
+def test_sums_cover_the_deltas(released):
+    out, code, pairs, config = released
+    board = config["boards"][0]
+    bundle = f"{board['bundle']}-{NEW_TAG}"
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        sums = zf.read(f"{bundle}/SHA256SUMS").decode()
+    assert f"deltas/{board['bundle']}-{EARLIER_TAG}-to-{NEW_TAG}.mota" in sums
+
+
+def test_an_image_built_with_another_version_is_refused(tmp_path):
+    config = boards_config()
+    for seed, board in enumerate(config["boards"], start=1):
+        make_board_files(tmp_path, board, config, seed * 7, new_tag="v1.18.0-pces9")
+    code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
+                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
+    assert code == 1
+
+
+def test_a_tag_without_a_release_number_is_refused(tmp_path):
+    code = release.main(["--tag", "v1.18.0", "--build", str(tmp_path), "--previous", str(tmp_path),
+                         "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
+    assert code == 1
+
+
+def test_uf2_blocks_carry_address_and_family():
+    data = bytes(random.Random(1).getrandbits(8) for _ in range(600))
+    uf2 = release.uf2_from_image(data, 0x27000)
+    assert len(uf2) == 3 * release.UF2_BLOCK
+    fields = struct.unpack_from("<IIIIIIII", uf2, release.UF2_BLOCK)
+    assert fields[3] == 0x27100
+    assert fields[5:8] == (1, 3, release.NRF52840_FAMILY)
+
+
+def test_zip_name_gives_the_tag():
+    path = Path("SenseCap_Solar_repeater-v1.18.0-pces1.zip")
+    assert release.tag_from_zip_name(path, "SenseCap_Solar_repeater") == "v1.18.0-pces1"
+    assert release.tag_from_zip_name(path, "Heltec_tower_v2_repeater") is None

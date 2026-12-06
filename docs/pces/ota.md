@@ -172,9 +172,32 @@ and the bootloader on a device are not tested.
 |---|---|
 | `get pces.ota`, `set pces.ota on\|off` | answers 0x1E and sets advert feature-1 bit `0x0010`. Default **off**. Saved as the third byte of `/pces_ls` (an older file has none: off) |
 | `ota status` | state, blocks, leaves, drops, mid, version, full or delta; boot state; nRF52: `bl: ok`, or why it can't install (`no OTA bootloader`, `too old`, `built for another app start`) |
+| `ota image` | the running image from its `EndF`: `<hw_id> <version> target <target_id> body <body hash> len <bytes>`. A delta's `base_hash` must be that body hash |
 | `ota abort` | drop the staged firmware |
 | `ota install` | install the complete staged firmware and reboot |
 | `ota confirm` | keep a new image pending verify (ESP32) |
+
+## Versions, releases and deltas
+
+A release tag is `vMAJOR.MINOR.PATCH-pcesN`: the MeshCore base version, then the PCES release number.
+`FIRMWARE_VERSION` is set to the tag at build (`ver` shows it), and `pio_endf.py` packs it into the
+`EndF` and every `.mota` as `MAJOR<<24 | MINOR<<16 | PATCH<<8 | N` (`motalib.pack_version`), so each
+release has its own version. The version is for people; what a delta is matched against is the body
+hash.
+
+The `PCES Release` Action (`.github/workflows/pces-release.yml`, on a pushed tag) builds every board in
+`tools/release/boards.json` with `SOURCE_DATE_EPOCH` and that version, downloads the earlier releases'
+zips of those boards, and runs `tools/release/release.py`: per board one zip with the images, the
+OTA bootloader (carried over from the newest earlier zip), `install.txt`, `about.txt`, `SHA256SUMS`
+and `deltas/`, a `.mota` from each earlier release image to the new one. Every delta is checked by
+applying it (detools in-place, as the bootloader does) before it is written; one too big to stage
+(`FS_START - (app base + 0x98000)`: 84 KB on the SenseCAP, 88 KB on the MeshTower) is listed as USB
+only. `images.json` lists, per board, the new image (version, body hash) and every delta by the body
+hash it starts from. The release is left as a draft to check and publish.
+
+`tools/mota/make_delta.py OLD NEW -o x.mota` (each a `.hex` or a release zip) makes and checks a delta
+between any two OTA builds of a board in its table; exit 2 when it is too big to stage. Tests:
+`pytest tools/mota tools/release`. How a station sends it: [`ota-sender.md`](ota-sender.md).
 
 ## Build
 

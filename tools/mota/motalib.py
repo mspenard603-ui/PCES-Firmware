@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 import struct
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
@@ -78,19 +79,42 @@ def mh32(data: bytes) -> bytes:
 # fw_version packing
 # ---------------------------------------------------------------------------
 
+RELEASE_SUFFIX = re.compile(r"-pces(\d+)$")
+
+
 def pack_version(s) -> int:
-    """'1.16.0' or '1.16.0.2' -> uint32 (MAJOR<<24|MINOR<<16|PATCH<<8|pre). Ints pass through."""
+    """A version string -> uint32 MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre. Ints pass through.
+
+    '1.16.0' and '1.16.0.2' as before; a PCES release name 'v1.18.0-pces2' puts its release number
+    in the pre byte (2), so every PCES release has its own packed version.
+    """
     if isinstance(s, int):
         return s & 0xFFFFFFFF
     s = s.strip().lstrip("vV")
+    pre_from_suffix = None
+    suffix = RELEASE_SUFFIX.search(s)
+    if suffix:
+        pre_from_suffix = int(suffix.group(1))
+        s = s[:suffix.start()]
     parts = [int(p) for p in s.split(".")]
     parts += [0] * (4 - len(parts))
     maj, mnr, pat, pre = parts[:4]
+    if pre_from_suffix is not None:
+        pre = pre_from_suffix
     return ((maj & 0xFF) << 24) | ((mnr & 0xFF) << 16) | ((pat & 0xFF) << 8) | (pre & 0xFF)
 
 
 def unpack_version(v: int) -> str:
     return f"{(v >> 24) & 0xFF}.{(v >> 16) & 0xFF}.{(v >> 8) & 0xFF}.{v & 0xFF}"
+
+
+def version_name(v: int) -> str:
+    """The packed version as firmware's `ota status` shows it: '1.18.0', or '1.18.0-pces2' with a pre byte."""
+    base = f"{(v >> 24) & 0xFF}.{(v >> 16) & 0xFF}.{(v >> 8) & 0xFF}"
+    pre = v & 0xFF
+    if pre:
+        return f"{base}-pces{pre}"
+    return base
 
 
 # ---------------------------------------------------------------------------

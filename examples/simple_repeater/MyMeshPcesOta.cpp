@@ -1,5 +1,5 @@
 // PCES firmware updates over the mesh, the repeater's side (docs/pces/ota.md): requests 0x1E from an
-// admin client, answered direct only; the CLI (pces.ota, ota status / abort / install / confirm); and
+// admin client, answered direct only; the CLI (pces.ota, ota status / image / abort / install / confirm); and
 // what happens at install, which depends on the platform:
 //   ESP32: the new image goes to the inactive A/B slot and boots pending verify; it rolls back by
 //          itself unless an admin login over LoRa (or `ota confirm`) keeps it.
@@ -132,14 +132,41 @@ static bool parseOtaOnOff(const char* text, bool* value) {
   return false;
 }
 
-// "1.18.1" from the packed MAJOR<<24 | MINOR<<16 | PATCH<<8 form; "?" when unknown (0).
+// "1.18.1" from the packed MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre form, "1.18.1-pces2" when the pre
+// byte holds a PCES release number; "?" when unknown (0).
 static void formatVersion(char* out, uint32_t packed) {
   if (packed == 0) {
     strcpy(out, "?");
     return;
   }
   mesh::ota::FwVersion v = mesh::ota::FwVersion::unpack(packed);
-  sprintf(out, "%u.%u.%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch);
+  if (v.prerelease != 0) {
+    sprintf(out, "%u.%u.%u-pces%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch,
+            (unsigned)v.prerelease);
+  } else {
+    sprintf(out, "%u.%u.%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch);
+  }
+}
+
+// For `ota image`: the identity of the running image, as a delta for it must name it. A .mota is
+// built from one exact image, so the body hash (not the version) is what a sender matches.
+static void formatImage(char* out, const mesh::ota::SelfFwInfo& fw) {
+  if (!fw.valid) {
+    strcpy(out, "Err - this image has no EndF trailer (not an OTA build)");
+    return;
+  }
+  char version[24];
+  formatVersion(version, fw.fw_version);
+  char hash[2 * sizeof(fw.body_hash) + 1];
+  for (size_t i = 0; i < sizeof(fw.body_hash); i++) {
+    sprintf(&hash[2 * i], "%02x", (unsigned)fw.body_hash[i]);
+  }
+  const char* board = fw.hw_id;
+  if (board[0] == 0) {
+    board = "?";
+  }
+  snprintf(out, OTA_CLI_REPLY_MAX, "%s %s target %08lx body %s len %lu", board, version,
+           (unsigned long)fw.target_id, hash, (unsigned long)fw.body_len);
 }
 
 static void formatBoot(char* out, const PcesOtaSelf& self) {
@@ -305,6 +332,10 @@ bool MyMesh::handlePcesOtaCommand(const char* command, char* reply) {
                (unsigned)pces_ota.drops(), mid[0], mid[1], mid[2], mid[3], staged,
                pces_ota.isFull() ? "full" : "delta", boot, installerNote());
     }
+    return true;
+  }
+  if (strcmp(command, "ota image") == 0) {
+    formatImage(reply, pces_ota_self.fw);
     return true;
   }
   if (strcmp(command, "ota abort") == 0) {

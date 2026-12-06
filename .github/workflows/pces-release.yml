@@ -1,0 +1,75 @@
+name: PCES Release
+
+# Push a tag vMAJOR.MINOR.PATCH-pcesN (MeshCore base version, PCES release number) to build every
+# board in tools/release/boards.json with that version, make a delta from each earlier release's
+# image of the board to the new one, and leave a draft release with one zip per board, images.json
+# and the sums. Check the draft, edit its notes, then publish it.
+
+on:
+  push:
+    tags:
+      - 'v*-pces*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Setup Build Environment
+        uses: ./.github/actions/setup-build-environment
+
+      - name: Release Settings
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          EPOCH=$(git log -1 --format=%ct)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "SOURCE_DATE_EPOCH=$EPOCH" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date -u -d "@$EPOCH" '+%-d %b %Y')" >> "$GITHUB_ENV"
+
+      - name: Install Python Tools
+        run: pip install detools intelhex pytest
+
+      - name: Test the Delta Tools
+        run: python -m pytest -q tools/mota/test_make_delta.py tools/release/test_release.py
+
+      - name: Build the OTA Images
+        run: |
+          ENVS=$(python3 -c "import json; print(' '.join(b['env'] for b in json.load(open('tools/release/boards.json'))['boards']))")
+          for ENV in $ENVS; do
+            PLATFORMIO_BUILD_FLAGS="-D FIRMWARE_VERSION='\"$TAG\"' -D FIRMWARE_BUILD_DATE='\"$BUILD_DATE\"'" pio run -e "$ENV"
+          done
+
+      - name: Download Earlier Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous
+          BUNDLES=$(python3 -c "import json; print(' '.join(b['bundle'] for b in json.load(open('tools/release/boards.json'))['boards']))")
+          RELEASES=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq '.[] | select(.draft | not) | .assets[] | [.name, .url] | @tsv')
+          echo "$RELEASES" | while IFS=$'\t' read -r NAME URL; do
+            for BUNDLE in $BUNDLES; do
+              case "$NAME" in
+                "$BUNDLE-$TAG.zip") ;;
+                "$BUNDLE"-v*.zip)
+                  gh api -H "Accept: application/octet-stream" "$URL" > "previous/$NAME" ;;
+              esac
+            done
+          done
+          ls -l previous
+
+      - name: Assemble the Release
+        run: python3 tools/release/release.py --tag "$TAG" --build .pio/build --previous previous --out out --build-date "$BUILD_DATE"
+
+      - name: Create Draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "PCES repeater firmware $TAG" \
+            --notes-file out/release-notes.md out/*.zip out/images.json out/SHA256SUMS-bundles

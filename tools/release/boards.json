@@ -1,0 +1,34 @@
+{
+  "bootloader_version": "0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c",
+  "boards": [
+    {
+      "env": "SenseCap_Solar_repeater_pces_ota",
+      "bundle": "SenseCap_Solar_repeater",
+      "title": "Seeed SenseCAP Solar (nRF52840)",
+      "blboard": "sensecap_solar_p1",
+      "sd": "S140 7.3.0",
+      "appstart": "0x27000",
+      "drive": "a USB drive appears (its INFO_UF2.TXT names the bootloader)",
+      "ble": "SENSECAP_SOLAR_OTA",
+      "tested": "2026-12-04/05: several updates over one relay, power cut mid-transfer",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"SenseCap_Solar Repeater\"",
+      "notes": []
+    },
+    {
+      "env": "Heltec_tower_v2_repeater_pces_ota",
+      "bundle": "Heltec_tower_v2_repeater",
+      "title": "Heltec MeshTower S1 V2 (nRF52840)",
+      "blboard": "heltec_t114",
+      "sd": "S140 6.1.1",
+      "appstart": "0x26000",
+      "drive": "the drive HT-n5262 appears",
+      "ble": "TOWER_V2_OTA",
+      "tested": "2026-12-05/06: three updates over one relay, power cut mid-transfer",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 12 dBm, name \"Heltec_Tower_V2 Repeater\"",
+      "notes": [
+        "The MeshTower ships with Heltec's T114 bootloader (INFO_UF2.TXT: Board-ID HT-n5262); the OTA bootloader is the same board (heltec_t114), with .mota apply added. It drives P0.21 high at boot (the Tower's battery-divider enable: a small drain) and P0.15 low in Bluetooth DFU mode only (the Tower's amplifier enable: amplifier off).",
+        "Its amplifier follows the radio: 22 dBm gives about 29 dBm at the antenna. Never power it up without an antenna connected."
+      ]
+    }
+  ]
+}
