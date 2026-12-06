@@ -38,6 +38,16 @@
 #include "RateLimiter.h"
 #include <helpers/LinkStats.h>
 #include <helpers/LoadStats.h>
+#if defined(PCES_OTA)
+  #include <helpers/ota/PcesOta.h>
+  #include <helpers/ota/OtaApply.h>
+  #include <helpers/ota/SignerAllowlist.h>
+  #if defined(NRF52_PLATFORM)
+    #include <helpers/ota/OtaStoreFlashNrf52.h>
+  #else
+    #include <helpers/ota/OtaStoreFlashEsp32.h>
+  #endif
+#endif
 
 #ifdef WITH_BRIDGE
 extern AbstractBridge* bridge;
@@ -111,9 +121,24 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool load_on;
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
-  uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte (pces-ota builds), kept as read
+  uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading
   unsigned long last_load_tick;     // millis of the last once-a-second load update
+#if defined(PCES_OTA)
+  PcesOta pces_ota;          // PCES firmware updates over the mesh (docs/pces/ota.md)
+  bool pces_ota_on;
+  PcesOtaSelf pces_ota_self;
+#if defined(NRF52_PLATFORM)
+  mesh::ota::OtaStoreFlashNrf52 ota_store;   // the staged .mota below the file system, for the bootloader
+#else
+  mesh::ota::OtaStoreFlashEsp32 ota_store;   // the staged .mota in the inactive A/B slot
+#endif
+  mesh::ota::SignerAllowlist ota_signers;
+  mesh::ota::ApplyState ota_apply_state;
+  bool ota_reboot_pending;
+  unsigned long ota_reboot_at, ota_reboot_latest;
+  unsigned long ota_verify_deadline;   // pending verify: millis after which the new image rolls back
+#endif
   CayenneLPP telemetry;
   unsigned long set_radio_at, revert_radio_at;
   float pending_freq;
@@ -144,6 +169,14 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   uint16_t pcesFeat1() const;
   void loadLinkStatsPref();
   void saveLinkStatsPref();
+#if defined(PCES_OTA)
+  void pcesOtaBegin();
+  void pcesOtaLoop();
+  void pcesOtaConfirm();
+  void handlePcesOtaReq(mesh::Packet* packet, ClientInfo* client, const uint8_t* secret, uint32_t timestamp,
+                        const uint8_t* req, size_t len);
+  bool handlePcesOtaCommand(const char* command, char* reply);
+#endif
   int handleRequest(ClientInfo* sender, uint32_t sender_timestamp, uint8_t* payload, size_t payload_len);
   mesh::Packet* createSelfAdvert();
 
