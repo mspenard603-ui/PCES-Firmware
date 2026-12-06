@@ -105,7 +105,7 @@ Updating over the mesh
 ----------------------
 A .mota delta takes a repeater from the exact image it runs to this one. To find yours, ask the
 repeater (admin, CLI):
-    ota image                 <board> <version> target <id> body <hash> len <bytes>
+    ota image                 <board> <version> target <id> body <hash> len <body length>
 deltas/README.txt lists, for each earlier release image, the .mota to send and its body hash: send
 the one whose body hash matches. Your own build, or an image no release lists: make the delta
 from its .hex with tools/mota/make_delta.py in the repository. A delta too big to stage (listed as

@@ -172,7 +172,7 @@ and the bootloader on a device are not tested.
 |---|---|
 | `get pces.ota`, `set pces.ota on\|off` | answers 0x1E and sets advert feature-1 bit `0x0010`. Default **off**. Saved as the third byte of `/pces_ls` (an older file has none: off) |
 | `ota status` | state, blocks, leaves, drops, mid, version, full or delta; boot state; nRF52: `bl: ok`, or why it can't install (`no OTA bootloader`, `too old`, `built for another app start`) |
-| `ota image` | the running image from its `EndF`: `<hw_id> <version> target <target_id> body <body hash> len <bytes>`. A delta's `base_hash` must be that body hash |
+| `ota image` | the running image from its `EndF`: `<hw_id> <version> target <target_id> body <body hash> len <body length>` (without the 56-byte `EndF`; `make_delta.py` and `images.json` give the same). A delta's `base_hash` must be that body hash |
 | `ota abort` | drop the staged firmware |
 | `ota install` | install the complete staged firmware and reboot |
 | `ota confirm` | keep a new image pending verify (ESP32) |

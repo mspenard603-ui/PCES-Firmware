@@ -77,6 +77,11 @@ class Image:
     body_hash: bytes
 
     @property
+    def body_len(self) -> int:
+        """The image without its EndF trailer: the length `ota image` prints."""
+        return len(self.data) - motalib.ENDF_LEN
+
+    @property
     def version(self) -> str:
         return motalib.version_name(self.ident.fw_version)
 
@@ -193,7 +198,7 @@ def make_delta(old: Image, new: Image) -> bytes:
 
 
 def describe(image: Image) -> str:
-    return f"{image.board.env} {image.version} body {image.body_hash.hex()} len {len(image.data)}"
+    return f"{image.board.env} {image.version} body {image.body_hash.hex()} len {image.body_len}"
 
 
 def default_output(old: Image, new: Image) -> str:

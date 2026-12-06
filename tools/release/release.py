@@ -144,7 +144,7 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
     lines = [
         f"Firmware deltas to {tag} for {board['title']}",
         "",
-        f"This image: body {new.body_hash.hex()} ({new.version}, {len(new.data)} bytes).",
+        f"This image: body {new.body_hash.hex()} ({new.version}, len {new.body_len}).",
         "",
         "Send the .mota whose \"from body\" is the image the repeater runs. The repeater prints it:",
         "    ota image        <board> <version> target <id> body <hash> len <bytes>",
@@ -201,7 +201,7 @@ def build_board(board: dict, blver: str, tag: str, build_date: str, build: Path,
             continue
         seen.add(body)
         row = {"from_tag": item.tag, "from_version": item.image.version, "from_body_hash": body,
-               "from_len": len(item.image.data)}
+               "from_len": item.image.body_len}
         try:
             container = make_delta.make_delta(item.image, new)
         except make_delta.TooBigError as e:
@@ -236,7 +236,7 @@ def build_board(board: dict, blver: str, tag: str, build_date: str, build: Path,
         "target_id": f"{new.ident.target_id:08x}", "app_base": f"0x{new.board.app_base:x}",
         "zip": zip_path.name, "zip_sha256": sha256_file(zip_path),
         "image": {"file": f"{bundle}/{name}.hex", "version": new.version, "fw_version": new.ident.fw_version,
-                  "body_hash": new.body_hash.hex(), "len": len(new.data)},
+                  "body_hash": new.body_hash.hex(), "len": new.body_len},
         "bootloader": {"file": f"{bundle}/{blname}", "version": blver},
         "deltas": [dict(row, file=f"{bundle}/{row['file']}") if row.get("file") else row for row in rows],
         "skipped": notes,

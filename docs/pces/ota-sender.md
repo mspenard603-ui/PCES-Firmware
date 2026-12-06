@@ -16,7 +16,7 @@ A delta is made for one exact image: its `base_hash` must equal the body hash of
 repeater runs.
 
 - Ask the repeater (any admin CLI): `ota image` answers
-  `<board> <version> target <target_id> body <body hash> len <bytes>`. The same values come in the
+  `<board> <version> target <target_id> body <body hash> len <body length>`. The same values come in the
   INFO answer (section 4), so a sender can check them itself before sending anything else.
 - Each release zip holds `deltas/` with a `.mota` from every earlier release image of that board to
   the new one, and `deltas/README.txt` lists them by body hash. The release's `images.json` lists the

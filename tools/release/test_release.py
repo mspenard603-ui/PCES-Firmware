@@ -162,3 +162,11 @@ def test_zip_name_gives_the_tag():
     path = Path("SenseCap_Solar_repeater-v1.18.0-pces1.zip")
     assert release.tag_from_zip_name(path, "SenseCap_Solar_repeater") == "v1.18.0-pces1"
     assert release.tag_from_zip_name(path, "Heltec_tower_v2_repeater") is None
+
+
+def test_images_json_gives_the_body_length_as_ota_image_does(released):
+    out, code, pairs, config = released
+    index = json.loads((out / "images.json").read_text())
+    entry = index["boards"][0]
+    old, new = pairs[entry["env"]]
+    assert entry["image"]["len"] == len(new) - release.motalib.ENDF_LEN
