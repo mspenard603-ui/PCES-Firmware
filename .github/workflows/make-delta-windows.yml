@@ -1,0 +1,61 @@
+name: make_delta for Windows
+
+# Builds make_delta.exe (tools/mota/make_delta.py as one file, no Python needed), checks it gives the
+# same .mota as the script, and attaches it to a release when a tag is given. Run by the PCES Release
+# workflow for each release, or by hand (Actions > make_delta for Windows > Run workflow) to add it
+# to an existing release, a draft included.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release to attach make_delta.exe to (empty: build and check only)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  make-delta-exe:
+    runs-on: windows-latest
+    steps:
+
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Python Tools
+        run: pip install detools intelhex pytest pyinstaller
+
+      - name: Test make_delta
+        run: python -m pytest -q tools/mota/test_make_delta.py
+
+      - name: Build make_delta.exe
+        run: pyinstaller --onefile --name make_delta --paths tools/mota tools/mota/make_delta.py
+
+      - name: Check make_delta.exe
+        run: python tools/mota/check_exe.py dist/make_delta.exe
+
+      - name: Keep make_delta.exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: make_delta-windows
+          path: dist/make_delta.exe
+
+      - name: Attach to the Release
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" dist/make_delta.exe --clobber --repo "$GITHUB_REPOSITORY"
