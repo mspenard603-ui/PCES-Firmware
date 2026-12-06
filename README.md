@@ -17,7 +17,7 @@
 > - **Off switch:** `set pces.linkstats off`, `set pces.load off`. **Back to stock:** install stock
 >   MeshCore v1.18.0 the same way.
 >
-> The source is on branch `pces-linkstats`; `git diff 81dbae5 pces-linkstats` shows every change.
+> The source is on branch `main`; `git diff 81dbae5 main` shows every change.
 > The rest of this README is MeshCore's own.
 
 ## About MeshCore

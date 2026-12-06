@@ -2,9 +2,9 @@
 
 Official MeshCore v1.18.0 (`81dbae592ffad40b4212bc0b37e82b38da08f4bc`) repeater firmware plus two
 measurements for PCES, the Path Computation Element Service (a best-path service for MeshCore, named
-after RFC 4655), on branch `pces-linkstats` of this repo. Specs: [`docs/pces/link-stats.md`](docs/pces/link-stats.md)
-and [`docs/pces/load.md`](docs/pces/load.md); firmware updates over the mesh (draft, branch `pces-ota`,
-not in the release images): [`docs/pces/ota.md`](docs/pces/ota.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
+after RFC 4655), on branch `main` of this repo. Specs: [`docs/pces/link-stats.md`](docs/pces/link-stats.md)
+and [`docs/pces/load.md`](docs/pces/load.md); firmware updates over the mesh (draft, built only by the
+`*_pces_ota` envs, not in the release images): [`docs/pces/ota.md`](docs/pces/ota.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
 
 A repeater with this change measures how well it hears each neighboring repeater from the
 packets it receives anyway (nothing is sent on its own), and answers one anonymous request,
@@ -35,7 +35,9 @@ unless someone sends it a direct request; to stop answering, `set pces.linkstats
 
 The change: new `src/helpers/LinkStats.{h,cpp}` and `src/helpers/LoadStats.{h,cpp}`; hooks in `examples/simple_repeater/MyMesh.{h,cpp}`;
 `CommonCLI::buildAdvertData` gets an optional feature-1 argument. Host tests: `test/pces/test_linkstats.cpp`, `test/pces/test_loadstats.cpp`.
-`git diff 81dbae5 pces-linkstats` shows all of it.
+`git diff 81dbae5 main` shows all of it (the firmware-update code is compiled only with `-D PCES_OTA`).
+`main` (2026-12-06) merges the former branches `pces-linkstats` (link stats, load, TX LED) and `pces-ota`
+(firmware updates over the mesh); both are kept as they were at the merge.
 
 ## Images (GitHub release `v1.18.0-pces1` of this repo)
 
@@ -215,7 +217,7 @@ RAM for the additions: about 1 KB (link stats) + 3.4 KB (load). No compiler warn
 
 ## New MeshCore release
 
-`git fetch upstream --tags && git rebase --onto <new tag> 81dbae5 pces-linkstats`, build, run the
+`git fetch upstream --tags && git rebase --rebase-merges --onto <new tag> 81dbae5 main`, build, run the
 host test, check on a bench node, then a new release (`<version>-pces1`).
 
 ## Test
