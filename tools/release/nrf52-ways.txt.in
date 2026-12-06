@@ -1,0 +1,44 @@
+Over the air (Bluetooth), from a phone
+--------------------------------------
+Worked on a SenseCAP Solar from an iPhone (2026-11-21). For a node already running a MeshCore
+repeater:
+1. On the phone, install Nordic's "nRF Device Firmware Update" app. In its Settings:
+   Packet Receipt Notifications ON, Number of packets 8 (with them off, the app can outrun the
+   bootloader). Put ${name}-dfu.zip in the phone's files, as a zip.
+   Turn the phone's auto-lock off for the update: a locked phone stalls it.
+2. Log in to the node as admin and send:   start ota
+   It then advertises over Bluetooth as  ${ble}
+3. In the app: the file (Distribution packet, ZIP), the device ${ble}, Upload. Keep the phone
+   within a meter and the app on screen: about 4 minutes. The LED blinks fast during the transfer.
+4. If the app loses the node right after it starts, or the transfer stops: press reset once. With
+   the old firmware partly erased, the bootloader comes up in Bluetooth mode by itself (fast blink,
+   advertising its own name, ending in DFU); pick that device and Upload again. If no such device
+   appears, update over USB (below).
+5. The node restarts by itself. Log in again and check (below).
+
+From a Windows PC over Bluetooth: not recommended. nrf_dfu_py (NordicDFU-Windows-x64.exe) failed
+twice on a SenseCAP Solar: it reported success, the firmware was written intact, yet the node stayed
+in its bootloader (LED blinking fast) until it was updated over USB. Use a phone, or USB.
+
+Over USB, drag and drop
+-----------------------
+1. Connect the node by USB and double-press its reset button: a USB drive appears.
+2. Copy ${name}.uf2 onto that drive. The node restarts by itself when the copy ends.
+
+Over USB, with the MeshCore web flasher (easiest)
+-------------------------------------------------
+Needs Chrome or Edge on a computer (Web Serial; not phones, Firefox or Safari). At
+https://flasher.meshcore.co.uk pick "Custom Firmware" and choose ${name}-dfu.zip as it is.
+Use the flasher's "Enter DFU mode" button, or double-press reset, then flash and pick the serial
+port. Don't use "Erase Flash" unless you mean to wipe the node's identity and settings.
+This also brings back a node left in its bootloader by a failed Bluetooth update; its settings
+are kept.
+
+Over USB, from the command line
+-------------------------------
+  pip install adafruit-nrfutil
+  (double-press reset first)
+  adafruit-nrfutil dfu serial --package ${name}-dfu.zip -p <port> -b 115200
+<port>: /dev/ttyACM0 on Linux, /dev/cu.usbmodem... on macOS; COMx on Windows (Device Manager >
+Ports (COM & LPT), looked up after the double press: the bootloader's COM number can differ from
+the firmware's).

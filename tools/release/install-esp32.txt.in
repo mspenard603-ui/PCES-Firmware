@@ -1,0 +1,65 @@
+Install: ${title}, MeshCore repeater ${tag} (NO_OTA)
+${rule}
+
+Files
+-----
+${name}-update.bin
+        update a node that runs a MeshCore repeater (over Wi-Fi, or USB at 0x10000)
+${name}-merged.bin
+        first install over USB (whole flash at 0x0: bootloader, partitions, app)
+SHA256SUMS    check the files:  sha256sum -c SHA256SUMS
+              (Windows: certutil -hashfile <file> SHA256, and compare with SHA256SUMS)
+
+NO_OTA: this board's build has link stats and channel load (about.txt) but no firmware updates over
+the mesh. Install and update it over USB or Wi-Fi, as below.
+Tested on hardware: ${tested}.
+
+Before you start
+----------------
+- Updating a node that already runs a MeshCore repeater keeps its settings (name, passwords,
+  frequency, power).
+- A first install starts from MeshCore's defaults: ${defaults},
+  admin password "password". Set your mesh's radio settings, power, name and a new admin password
+  before the node goes up.
+- Keep a stock MeshCore ${stock_version} image for this board (flasher.meshcore.co.uk) and a way back over USB.
+${notes}
+Over the air (Wi-Fi)
+--------------------
+For a node already running a MeshCore repeater:
+1. Log in to it as admin and send:   start ota
+   It answers  "Started: http://192.168.4.1/update"  and opens a Wi-Fi network  MeshCore-OTA
+2. Join MeshCore-OTA from a phone or laptop, open  http://192.168.4.1/update  and upload
+   ${name}-update.bin
+3. It restarts by itself. Log in again and check (below).
+(MeshCore's `start ota` is this Wi-Fi update at the node, not a firmware update over the mesh.)
+
+Over USB, with the MeshCore web flasher (easiest)
+-------------------------------------------------
+Chrome or Edge on a computer (Web Serial). At https://flasher.meshcore.co.uk pick "Custom
+Firmware" and choose:
+  ${name}-update.bin    to update (written at 0x10000, keeps identity and settings)
+  ${name}-merged.bin    for a first install: the flasher sees "-merged.bin", warns, and
+                        erases the whole flash first (identity and settings gone)
+Keep the file names as they are. If it doesn't connect, hold BOOT while plugging it in.
+
+Over USB, from the command line
+-------------------------------
+  pip install esptool
+  First install:  python -m esptool --chip ${chip} --port <port> write_flash 0x0 ${name}-merged.bin
+  Update only:    python -m esptool --chip ${chip} --port <port> write_flash 0x10000 ${name}-update.bin
+<port>: /dev/ttyACM0 or /dev/ttyUSB0 on Linux; COMx on Windows (Device Manager > Ports (COM & LPT)).
+Hold BOOT while plugging in if it doesn't connect; press reset afterwards if it stays in BOOT mode.
+
+Check after installing
+----------------------
+Over USB serial (115200) or a MeshCore app's admin console:
+    ver                       ${tag} (Build: ${build_date})
+    get pces.linkstats        > on
+    get pces.load             > on
+    get freq / get radio / get tx    your mesh's settings
+    clock                     a 2024 date means the clock isn't set: send  clock sync
+    linkstats                 "0 links" at first; neighbors appear as packets are heard
+    load                      channel load per window (1m 15m 1h 24h peak), from
+                              the first full minute after start; header only before
+
+To go back to stock: install the stock MeshCore image the same way.

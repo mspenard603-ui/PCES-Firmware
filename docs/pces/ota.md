@@ -191,7 +191,9 @@ what a delta is matched against is the body hash.
 
 The `PCES Release` Action (`.github/workflows/pces-release.yml`, on a pushed tag) builds every board in
 `tools/release/boards.json` with `SOURCE_DATE_EPOCH` and that version, downloads the earlier releases'
-zips of those boards, and runs `tools/release/release.py`: per board one zip with the images, the
+zips of the boards with updates over the mesh, and runs `tools/release/release.py`. Boards without them
+(kind `nrf52` or `esp32` in boards.json) get a zip named `<env>_NO_OTA-<tag>.zip` with their USB,
+Bluetooth or Wi-Fi images and texts. For each board with them: one zip with the images, the
 OTA bootloader (carried over from the newest earlier zip), `install.txt`, `about.txt`, `SHA256SUMS`
 and `deltas/`, a `.mota` from each earlier release image to the new one. Every delta is checked by
 applying it (detools in-place, as the bootloader does) before it is written; one too big to stage
@@ -227,8 +229,11 @@ over USB (its `update-*.uf2`).
 
 **Build reproducibly.** A delta is made from the exact image a node runs (its `EndF` body hash).
 Libraries compile `__DATE__ __TIME__` into the image (RadioLib, Crypto's RNG: 11 bytes), so set
-`SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)` for every build: the same source then gives the same
-image, byte for byte, and a delta can be made from a rebuild. Without it, keep each flashed
+`SOURCE_DATE_EPOCH` for every build: the same source and the same value then give the same image,
+byte for byte, and a delta can be made from a rebuild. The release Action takes the time of the last
+commit that changed anything outside `docs/`, `tools/`, `.github/` and `*.md` (so a docs commit
+doesn't change the images); an annotated tag can pin it with a line `source-date-epoch: <seconds>`
+in its message, to rebuild a release with the images it already had. Without it, keep each flashed
 `firmware.hex` (or the `.bin` in the DFU `.zip`, which carries `EndF`) and make the next delta from it.
 
 **Hashes in software on nRF52.** MeshCore builds nRF52 with `USE_CC310_HW_CRYPTO`, and `Utils::sha256`

@@ -4,14 +4,19 @@
     python3 tools/release/release.py --tag v1.18.0-pces_v1.1.0 --build .pio/build \
         --previous previous-zips/ --out out/
 
---build holds the PlatformIO build of each board's OTA env (<env>/firmware.hex and firmware.zip),
-built with FIRMWARE_VERSION set to the tag. --previous holds the board zips of earlier releases
-(as downloaded from GitHub); each one's .hex is the image a repeater runs after installing it,
-and the delta to the new image is made from it. The OTA bootloader file is carried over from the
-newest earlier zip that has it (boards.json names its version).
+boards.json lists the boards, each of one kind:
+- nrf52_ota: firmware updates over the mesh. --build holds its OTA env's build (<env>/firmware.hex
+  and firmware.zip). --previous holds the board zips of earlier releases (as downloaded from
+  GitHub); each one's .hex is the image a repeater runs after installing it, and the delta to the
+  new image is made from it. The OTA bootloader file is carried over from the newest earlier zip
+  that has it (boards.json names its version).
+- nrf52 and esp32: no firmware updates over the mesh. Their zips are named <env>_NO_OTA-<tag>.zip
+  and hold the images for USB, Bluetooth or Wi-Fi (nrf52: firmware.hex and firmware.zip; esp32:
+  firmware.bin and firmware-merged.bin from `pio run -t mergebin`).
+Every image must be built with FIRMWARE_VERSION set to the tag.
 
-Writes to --out: <bundle>-<tag>.zip per board, images.json (what each zip holds, for senders and
-people looking for their delta), SHA256SUMS-bundles and release-notes.md (a draft to edit).
+Writes to --out: one zip per board, images.json (what each zip holds, for senders and people
+looking for their delta), SHA256SUMS-bundles and release-notes.md (a draft to edit).
 Runs the same on a laptop as in the release Action (.github/workflows/pces-release.yml).
 """
 
@@ -41,7 +46,13 @@ UF2_MAGIC_END = 0x0AB16F30
 UF2_FLAG_FAMILY = 0x2000
 UF2_BLOCK = 512
 UF2_PAYLOAD = 256
+ERASED = b"\xff"
 RULE_WIDTH = 100
+KIND_OTA = "nrf52_ota"
+KIND_NRF52 = "nrf52"
+KIND_ESP32 = "esp32"
+NO_OTA_SUFFIX = "_NO_OTA"
+REPOSITORY = "https://github.com/mspenard603-ui/PCES-Firmware"
 
 
 class ReleaseError(Exception):
@@ -71,7 +82,8 @@ def uf2_from_image(data: bytes, base: int, family: int = NRF52840_FAMILY) -> byt
     count = (len(data) + UF2_PAYLOAD - 1) // UF2_PAYLOAD
     out = bytearray()
     for number in range(count):
-        chunk = data[number * UF2_PAYLOAD:(number + 1) * UF2_PAYLOAD].ljust(UF2_PAYLOAD, b"\0")
+        # The last chunk is padded as erased flash, as uf2conv.py pads it.
+        chunk = data[number * UF2_PAYLOAD:(number + 1) * UF2_PAYLOAD].ljust(UF2_PAYLOAD, ERASED)
         header = struct.pack("<IIIIIIII", UF2_MAGIC_START0, UF2_MAGIC_START1, UF2_FLAG_FAMILY,
                              base + number * UF2_PAYLOAD, UF2_PAYLOAD, number, count, family)
         block = header + chunk
@@ -130,14 +142,84 @@ def bullet_notes(notes: list[str]) -> str:
     return text
 
 
-def render_install(board: dict, tag: str, name: str, blname: str, blver: str, build_date: str) -> str:
-    template = Template((HERE / "install.txt.in").read_text())
-    stock_version = tag.split("-pces")[0]
-    return template.substitute(
-        title=board["title"], tag=tag, name=name, blname=blname, blver=blver, blboard=board["blboard"],
-        tested=board["tested"], defaults=board["defaults"], sd=board["sd"], appstart=board["appstart"],
-        drive=board["drive"], ble=board["ble"], notes=bullet_notes(board["notes"]), build_date=build_date,
-        stock_version=stock_version, rule="=" * RULE_WIDTH)
+def nrf52_ways(name: str, ble: str) -> str:
+    """The Bluetooth and USB steps every nRF52 install.txt shares."""
+    template = Template((HERE / "nrf52-ways.txt.in").read_text())
+    return template.substitute(name=name, ble=ble)
+
+
+def render_install(board: dict, tag: str, name: str, build_date: str, blname: str = "", blver: str = "") -> str:
+    """The board's install.txt, from the template of its kind."""
+    template_files = {KIND_OTA: "install.txt.in", KIND_NRF52: "install-nrf52.txt.in",
+                      KIND_ESP32: "install-esp32.txt.in"}
+    template = Template((HERE / template_files[board["kind"]]).read_text())
+    values = {
+        "title": board["title"], "tag": tag, "name": name, "tested": board["tested"],
+        "defaults": board["defaults"], "notes": bullet_notes(board["notes"]), "build_date": build_date,
+        "stock_version": tag.split("-pces")[0], "rule": "=" * RULE_WIDTH,
+        "blname": blname, "blver": blver,
+    }
+    if board["kind"] in (KIND_OTA, KIND_NRF52):
+        values["nrf52_ways"] = nrf52_ways(name, board["ble"])
+    if board["kind"] == KIND_OTA:
+        for key in ("blboard", "sd", "appstart", "drive", "ble"):
+            values[key] = board[key]
+    if board["kind"] == KIND_ESP32:
+        values["chip"] = board["chip"]
+    return template.substitute(values)
+
+
+def render_about(board: dict, tag: str) -> str:
+    """about.txt: what the firmware is and how it works, with the part on updates over the mesh
+    that fits this board's build."""
+    if board["kind"] == KIND_OTA:
+        ota_section = (HERE / "about-ota.txt").read_text()
+        ota_off = "    set pces.ota off            (firmware updates over the mesh; off by default)\n"
+        ota_cli = (HERE / "about-ota-cli.txt").read_text()
+    else:
+        ota_section = (HERE / "about-no-ota.txt").read_text()
+        ota_off = ""
+        ota_cli = ""
+    template = Template((HERE / "about.txt").read_text())
+    return template.substitute(tag=tag, ota_section=ota_section, ota_off=ota_off, ota_cli=ota_cli)
+
+
+def write_zip(folder: Path, out: Path, bundle: str) -> Path:
+    """Write SHA256SUMS into the folder, zip it as <bundle>/..., and remove the folder."""
+    listed = sorted(p for p in folder.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
+    sums = "".join(f"{sha256_file(p)}  {p.relative_to(folder).as_posix()}\n" for p in listed)
+    (folder / "SHA256SUMS").write_text(sums)
+    zip_path = out / f"{bundle}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+            zf.write(path, f"{bundle}/{path.relative_to(folder).as_posix()}")
+    shutil.rmtree(folder)
+    return zip_path
+
+
+def fresh_folder(path: Path) -> Path:
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir(parents=True)
+    return path
+
+
+def require_version(data: bytes, tag: str, file_name: str) -> None:
+    """A build without the tag as its version string was built for another release."""
+    if tag.encode() not in data:
+        raise ReleaseError(f"{file_name}: no version string {tag} in the image (set FIRMWARE_VERSION)")
+
+
+def image_from_plain_hex(path: Path) -> tuple[bytes, int]:
+    """The bytes and start address of a .hex holding one contiguous image."""
+    from intelhex import IntelHex
+
+    ih = IntelHex(str(path))
+    segments = ih.segments()
+    if len(segments) != 1:
+        raise ReleaseError(f"{path.name}: {len(segments)} segments, expected one contiguous image")
+    start, end = segments[0]
+    return ih.tobinstr(start=start, end=end - 1), start
 
 
 def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]) -> str:
@@ -171,16 +253,14 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
     return "\n".join(lines)
 
 
-def build_board(board: dict, blver: str, tag: str, build_date: str, build: Path, previous: Path,
-                out: Path) -> dict:
+def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: Path, previous: Path,
+                    out: Path) -> dict:
     env = board["env"]
     bundle = f"{board['bundle']}-{tag}"
     name = f"{env}-{tag}"
     blname = f"update-{board['blboard']}_bootloader-{blver}_nosd.uf2"
-    folder = out / bundle
-    if folder.exists():
-        shutil.rmtree(folder)
-    (folder / "deltas").mkdir(parents=True)
+    folder = fresh_folder(out / bundle)
+    (folder / "deltas").mkdir()
 
     hex_path = folder / f"{name}.hex"
     shutil.copy(build / env / "firmware.hex", hex_path)
@@ -219,19 +299,9 @@ def build_board(board: dict, blver: str, tag: str, build_date: str, build: Path,
         rows.append(row)
 
     (folder / "deltas" / "README.txt").write_text(deltas_readme(board, tag, new, rows))
-    (folder / "install.txt").write_text(render_install(board, tag, name, blname, blver, build_date))
-    about = Template((HERE / "about.txt").read_text()).safe_substitute(tag=tag)
-    (folder / "about.txt").write_text(about)
-
-    listed = sorted(p for p in folder.rglob("*") if p.is_file() and p.name not in ("SHA256SUMS",))
-    sums = "".join(f"{sha256_file(p)}  {p.relative_to(folder).as_posix()}\n" for p in listed)
-    (folder / "SHA256SUMS").write_text(sums)
-
-    zip_path = out / f"{bundle}.zip"
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
-            zf.write(path, f"{bundle}/{path.relative_to(folder).as_posix()}")
-    shutil.rmtree(folder)
+    (folder / "install.txt").write_text(render_install(board, tag, name, build_date, blname, blver))
+    (folder / "about.txt").write_text(render_about(board, tag))
+    zip_path = write_zip(folder, out, bundle)
 
     return {
         "board": board["title"], "env": env, "hw_id": new.ident.hw_id,
@@ -245,23 +315,56 @@ def build_board(board: dict, blver: str, tag: str, build_date: str, build: Path,
     }
 
 
-def release_notes(tag: str, entries: list[dict]) -> str:
-    lines = [f"PCES repeater firmware {tag}", "", "One zip per board; install.txt inside says how.", ""]
-    for entry in entries:
-        lines.append(f"### {entry['board']}: `{entry['zip']}`")
-        lines.append(f"Image body `{entry['image']['body_hash']}`. Updates over the mesh to it:")
+def build_plain_board(board: dict, tag: str, build_date: str, build: Path, out: Path) -> dict:
+    """A board without firmware updates over the mesh: its images, install.txt and about.txt."""
+    env = board["env"]
+    bundle = f"{board['bundle']}{NO_OTA_SUFFIX}-{tag}"
+    name = f"{env}-{tag}"
+    folder = fresh_folder(out / bundle)
+    source = build / env
+    if board["kind"] == KIND_NRF52:
+        hex_path = folder / f"{name}.hex"
+        shutil.copy(source / "firmware.hex", hex_path)
+        shutil.copy(source / "firmware.zip", folder / f"{name}-dfu.zip")
+        data, start = image_from_plain_hex(hex_path)
+        require_version(data, tag, hex_path.name)
+        (folder / f"{name}.uf2").write_bytes(uf2_from_image(data, start))
+    elif board["kind"] == KIND_ESP32:
+        update = folder / f"{name}-update.bin"
+        shutil.copy(source / "firmware.bin", update)
+        shutil.copy(source / "firmware-merged.bin", folder / f"{name}-merged.bin")
+        require_version(update.read_bytes(), tag, update.name)
+    else:
+        raise ReleaseError(f"{env}: unknown kind {board['kind']}")
+    (folder / "install.txt").write_text(render_install(board, tag, name, build_date))
+    (folder / "about.txt").write_text(render_about(board, tag))
+    zip_path = write_zip(folder, out, bundle)
+    return {"board": board["title"], "env": env, "kind": board["kind"], "zip": zip_path.name,
+            "zip_sha256": sha256_file(zip_path)}
+
+
+def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict]) -> str:
+    """The release page text: what it is, how it works, the downloads and the deltas."""
+    template = Template((HERE / "release-notes.md.in").read_text())
+    rows = []
+    for entry in ota_entries:
+        rows.append(f"| {entry['board']} | `{entry['zip']}` | yes |")
+    for entry in plain_entries:
+        rows.append(f"| {entry['board']} | `{entry['zip']}` | NO_OTA |")
+    deltas = []
+    for entry in ota_entries:
+        deltas.append(f"**{entry['board']}**: this release's image has body `{entry['image']['body_hash']}`.")
         for row in entry["deltas"]:
             if row.get("file"):
-                lines.append(f"- from {row['from_tag']} (body `{row['from_body_hash']}`): {row['size']} bytes, "
-                             f"{row['blocks']} blocks")
+                deltas.append(f"- from {row['from_tag']} (body `{row['from_body_hash']}`): "
+                              f"{row['size']} bytes, {row['blocks']} blocks")
             else:
-                lines.append(f"- from {row['from_tag']} (body `{row['from_body_hash']}`): USB only")
+                deltas.append(f"- from {row['from_tag']} (body `{row['from_body_hash']}`): USB only")
         if not entry["deltas"]:
-            lines.append("- none (no earlier image)")
-        lines.append("")
-    lines.append("images.json lists every image and delta (for senders). Other images: tools/mota/make_delta.py, "
-                 "or make_delta.exe on Windows (attached here, no Python needed).")
-    return "\n".join(lines) + "\n"
+            deltas.append("- none: no earlier release image of this board")
+        deltas.append("")
+    return template.substitute(tag=tag, repository=REPOSITORY, downloads="\n".join(rows),
+                               deltas="\n".join(deltas).rstrip() + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -284,25 +387,31 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     config = json.loads((HERE / "boards.json").read_text())
     args.out.mkdir(parents=True, exist_ok=True)
-    entries = []
+    ota_entries = []
+    plain_entries = []
     try:
         for board in config["boards"]:
-            entry = build_board(board, config["bootloader_version"], args.tag, args.build_date, args.build,
-                                args.previous, args.out)
-            entries.append(entry)
-            print(f"{entry['zip']}: {len(entry['deltas'])} earlier image(s)")
-            for note in entry["skipped"]:
-                print(f"  {note}")
+            if board["kind"] == KIND_OTA:
+                entry = build_ota_board(board, config["bootloader_version"], args.tag, args.build_date,
+                                        args.build, args.previous, args.out)
+                ota_entries.append(entry)
+                print(f"{entry['zip']}: {len(entry['deltas'])} earlier image(s)")
+                for note in entry["skipped"]:
+                    print(f"  {note}")
+            else:
+                entry = build_plain_board(board, args.tag, args.build_date, args.build, args.out)
+                plain_entries.append(entry)
+                print(f"{entry['zip']}")
     except (ReleaseError, make_delta.DeltaError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
     images = {"format": IMAGES_FORMAT, "tag": args.tag, "fw_version": motalib.pack_version(args.tag),
-              "boards": entries}
+              "boards": ota_entries, "no_ota": plain_entries}
     (args.out / "images.json").write_text(json.dumps(images, indent=2) + "\n")
     zips = sorted(args.out.glob("*.zip"))
     (args.out / "SHA256SUMS-bundles").write_text("".join(f"{sha256_file(p)}  {p.name}\n" for p in zips))
-    (args.out / "release-notes.md").write_text(release_notes(args.tag, entries))
+    (args.out / "release-notes.md").write_text(release_notes(args.tag, ota_entries, plain_entries))
     return 0
 
 

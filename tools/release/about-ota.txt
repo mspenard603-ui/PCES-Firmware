@@ -1,0 +1,20 @@
+Firmware updates over the mesh
+- The station that sends the update holds a .mota file: the difference (a delta) between the image
+  the repeater runs and the new one, with a manifest and a hash of every 1 KB block. Each release
+  zip carries a delta from every earlier release image of the board (deltas/); for other images,
+  tools/mota/make_delta.py (Windows: make_delta.exe) makes one from the two .hex files.
+- The station logs in to the repeater as admin and sends the file direct along a route it chooses,
+  a block at a time in small fragments, a few requests per window and a few windows an hour
+  (Commsol's default: 6), so the channel stays free for everyone else. Nothing is flooded.
+- The repeater checks every block against the manifest as it arrives and stores it in flash. A
+  reboot or power cut loses nothing: the station asks where the transfer stood and goes on.
+- Nothing installs until the admin sends `ota install`. The repeater checks every block again,
+  restarts into its OTA bootloader, which writes the new image over the old one (a few seconds),
+  and boots it. `ver` then shows the new version.
+- Safeguards: off until `set pces.ota on`; admin only and direct only; a file is accepted only for
+  this board (hardware id), this build and the exact image the repeater runs (its body hash).
+- No rollback on nRF52: the new image is written over the old one, and a failure during that write
+  needs USB (or Bluetooth DFU) at the node. Update repeaters someone can reach, with an image that
+  has run on a bench unit first.
+- Needs the OTA bootloader (vk496/Adafruit_nRF52_Bootloader_OTAFIX, branch feature/ota-delta-apply),
+  in this zip, installed once over USB (install.txt). Spec: docs/pces/ota.md in the repository.

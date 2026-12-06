@@ -1,7 +1,13 @@
 {
   "bootloader_version": "0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c",
+  "kinds": {
+    "nrf52_ota": "nRF52 with firmware updates over the mesh (the _pces_ota build and the OTA bootloader)",
+    "nrf52": "nRF52, no firmware updates over the mesh: USB or Bluetooth only (zip marked NO_OTA)",
+    "esp32": "ESP32, no firmware updates over the mesh: USB or Wi-Fi only (zip marked NO_OTA)"
+  },
   "boards": [
     {
+      "kind": "nrf52_ota",
       "env": "SenseCap_Solar_repeater_pces_ota",
       "bundle": "SenseCap_Solar_repeater",
       "title": "Seeed SenseCAP Solar (nRF52840)",
@@ -15,6 +21,7 @@
       "notes": []
     },
     {
+      "kind": "nrf52_ota",
       "env": "Heltec_tower_v2_repeater_pces_ota",
       "bundle": "Heltec_tower_v2_repeater",
       "title": "Heltec MeshTower S1 V2 (nRF52840)",
@@ -28,6 +35,116 @@
       "notes": [
         "The MeshTower ships with Heltec's T114 bootloader (INFO_UF2.TXT: Board-ID HT-n5262); the OTA bootloader is the same board (heltec_t114), with .mota apply added. It drives P0.21 high at boot (the Tower's battery-divider enable: a small drain) and P0.15 low in Bluetooth DFU mode only (the Tower's amplifier enable: amplifier off).",
         "Its amplifier follows the radio: 22 dBm gives about 29 dBm at the antenna. Never power it up without an antenna connected."
+      ]
+    },
+    {
+      "kind": "esp32",
+      "env": "heltec_v4_repeater",
+      "bundle": "heltec_v4_repeater",
+      "title": "Heltec V4 (ESP32-S3)",
+      "chip": "esp32s3",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, the board's default power, name \"Heltec Repeater\"",
+      "notes": [
+        "The V4 board (not the V3: that has its own build)."
+      ]
+    },
+    {
+      "kind": "esp32",
+      "env": "Heltec_v3_repeater",
+      "bundle": "Heltec_v3_repeater",
+      "title": "Heltec WiFi LoRa 32 V3 (ESP32-S3)",
+      "chip": "esp32s3",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec Repeater\"",
+      "notes": [
+        "The V3 board (not the V4: that has its own build)."
+      ]
+    },
+    {
+      "kind": "esp32",
+      "env": "Station_G2_repeater",
+      "bundle": "Station_G2_repeater",
+      "title": "B&Q Consulting Station G2 (ESP32-S3)",
+      "chip": "esp32s3",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 7 dBm, name \"Station G2 Repeater\"",
+      "notes": [
+        "Its power amplifier adds about 20 dB: the default 7 dBm setting gives about 27 dBm (0.5 W) out. MeshCore caps the setting at 19 dBm for this board; going higher can burn out the amplifier."
+      ]
+    },
+    {
+      "kind": "esp32",
+      "env": "Station_G3_ESP32_repeater",
+      "bundle": "Station_G3_ESP32_repeater",
+      "title": "B&Q Consulting Station G3 (ESP32-S3)",
+      "chip": "esp32s3",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 7 dBm, name \"Station G3 ESP32 Repeater\"",
+      "notes": [
+        "The Station G3 (not the G2: that has its own build).",
+        "Its power amplifier follows the radio: the 7 dBm setting is the PA's input, and what it puts out depends on the PA level (PL1 / PL2) chosen on the board. MeshCore caps the setting at 22 dBm. Never power it up without an antenna connected."
+      ]
+    },
+    {
+      "kind": "nrf52",
+      "env": "RAK_4631_repeater",
+      "bundle": "RAK_4631_repeater",
+      "title": "RAK WisBlock RAK4631 (nRF52840)",
+      "ble": "RAK4631_OTA",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"RAK4631 Repeater\"",
+      "notes": [
+        "The RAK4631 core on a WisBlock base board (RAK19007, RAK19003 and the like)."
+      ]
+    },
+    {
+      "kind": "nrf52",
+      "env": "RAK_3401_repeater",
+      "bundle": "RAK_3401_repeater",
+      "title": "RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840)",
+      "ble": "RAK3401_OTA",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"RAK3401 1W Repeater\"",
+      "notes": [
+        "The RAK3401 core with the RAK13302 1 W LoRa module, on a WisBlock base board (RAK19007 and the like). Not for the RAK4631 core: that has its own build.",
+        "The RAK13302's amplifier follows the radio: the 22 dBm setting gives about 1 W out. Never power it up without an antenna connected."
+      ]
+    },
+    {
+      "kind": "nrf52",
+      "env": "Heltec_t114_repeater",
+      "bundle": "Heltec_t114_repeater",
+      "title": "Heltec Mesh Node T114, with display (nRF52840)",
+      "ble": "T114_OTA",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec_T114 Repeater\"",
+      "notes": [
+        "For a T114 with its TFT display fitted. Without the display, use the 'without display' build."
+      ]
+    },
+    {
+      "kind": "nrf52",
+      "env": "Heltec_t114_without_display_repeater",
+      "bundle": "Heltec_t114_without_display_repeater",
+      "title": "Heltec Mesh Node T114, without display (nRF52840)",
+      "ble": "T114_OTA",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec_T114 Repeater\"",
+      "notes": [
+        "For a T114 without the TFT display."
+      ]
+    },
+    {
+      "kind": "nrf52",
+      "env": "Heltec_mesh_solar_repeater",
+      "bundle": "Heltec_mesh_solar_repeater",
+      "title": "Heltec MeshSolar (nRF52840)",
+      "ble": "MESH_SOLAR_OTA",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec_Mesh_Solar Repeater\"",
+      "notes": [
+        "Heltec's solar repeater unit."
       ]
     }
   ]

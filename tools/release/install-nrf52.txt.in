@@ -1,0 +1,42 @@
+Install: ${title}, MeshCore repeater ${tag} (NO_OTA)
+${rule}
+
+Files
+-----
+${name}.uf2
+        USB drag and drop (bootloader drive)
+${name}-dfu.zip
+        DFU package: Bluetooth (nRF DFU app), the MeshCore web flasher or USB serial DFU.
+        Do not unzip it; the DFU tools use it as it is.
+${name}.hex
+        only for a debug probe (SWD / J-Link)
+SHA256SUMS    check the files:  sha256sum -c SHA256SUMS
+              (Windows: certutil -hashfile <file> SHA256, and compare with SHA256SUMS)
+
+NO_OTA: this board's build has link stats and channel load (about.txt) but no firmware updates over
+the mesh. Install and update it over USB or Bluetooth, as below.
+Tested on hardware: ${tested}.
+
+Before you start
+----------------
+- Updating a node that already runs a MeshCore repeater keeps its settings (name, passwords,
+  frequency, power).
+- A first install starts from MeshCore's defaults: ${defaults},
+  admin password "password". Set your mesh's radio settings, power, name and a new admin password
+  before the node goes up.
+- Keep a stock MeshCore ${stock_version} image for this board (flasher.meshcore.co.uk) and a way back over USB.
+${notes}
+${nrf52_ways}
+Check after installing
+----------------------
+Over USB serial (115200) or a MeshCore app's admin console:
+    ver                       ${tag} (Build: ${build_date})
+    get pces.linkstats        > on
+    get pces.load             > on
+    get freq / get radio / get tx    your mesh's settings
+    clock                     a 2024 date means the clock isn't set: send  clock sync
+    linkstats                 "0 links" at first; neighbors appear as packets are heard
+    load                      channel load per window (1m 15m 1h 24h peak), from
+                              the first full minute after start; header only before
+
+To go back to stock: install the stock MeshCore image the same way.

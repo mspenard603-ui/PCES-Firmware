@@ -3,8 +3,8 @@
 Official MeshCore v1.18.0 (`81dbae592ffad40b4212bc0b37e82b38da08f4bc`) repeater firmware plus two
 measurements for PCES, the Path Computation Element Service (a best-path service for MeshCore, named
 after RFC 4655), on branch `main` of this repo. Specs: [`docs/pces/link-stats.md`](docs/pces/link-stats.md)
-and [`docs/pces/load.md`](docs/pces/load.md); firmware updates over the mesh (draft, built only by the
-`*_pces_ota` envs, not in the release images): [`docs/pces/ota.md`](docs/pces/ota.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
+and [`docs/pces/load.md`](docs/pces/load.md); firmware updates over the mesh (the `*_pces_ota` envs: SenseCAP
+Solar and MeshTower S1 V2 so far): [`docs/pces/ota.md`](docs/pces/ota.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
 
 A repeater with this change measures how well it hears each neighboring repeater from the
 packets it receives anyway (nothing is sent on its own), and answers one anonymous request,
@@ -15,8 +15,9 @@ answers `0x1D` the same way. Its adverts carry feature 1 = `0xC50C`
 is stock MeshCore v1.18.0 simple_repeater: once it is on air it repeats and adverts like any repeater.
 
 **Status: beta.** Link stats have run on a SenseCAP Solar since 2026-11-18, channel load since 2026-11-21.
+Firmware updates over the mesh on the SenseCAP Solar and MeshTower S1 V2 since 2026-12-04/05.
 The other boards are built from the same source and not yet tested on hardware. `ver` answers
-`v1.18.0-pces1 (Build: 21 Nov 2026)`.
+the release, e.g. `v1.18.0-pces_v1.1.0 (Build: 6 Dec 2026)`.
 
 ## Beta testing
 
@@ -39,41 +40,33 @@ The change: new `src/helpers/LinkStats.{h,cpp}` and `src/helpers/LoadStats.{h,cp
 `main` (2026-12-06) merges the former branches `pces-linkstats` (link stats, load, TX LED) and `pces-ota`
 (firmware updates over the mesh); both are kept as they were at the merge.
 
-## Images (GitHub release `v1.18.0-pces1` of this repo)
+## Images (GitHub release [`v1.18.0-pces_v1.1.0`](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0))
 
-The SenseCAP Solar and MeshTower S1 V2 have a newer release,
-[`v1.18.0-pces_v1.1.0`](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0)
-(`ota image`, the new version numbers, deltas from `v1.18.0-pces1`, and `make_delta.exe` for Windows); its
-zips have the same layout and their own `install.txt`. Every other board stays on `v1.18.0-pces1`, below.
+One zip per board, holding `about.txt` (what this firmware is and how it works), `install.txt` (the
+steps for that board), the images and their `SHA256SUMS`. Boards without firmware updates over the
+mesh have `NO_OTA` in the zip name: `<env>_NO_OTA-<tag>.zip`. An nRF52 board's DFU package is inside as
+`-dfu.zip`: hand it to the DFU tool as it is. Tested on hardware: SenseCAP Solar and MeshTower S1 V2.
+The others are built from the same source and not yet tested.
 
-The release has one download per board, a zip holding `about.txt` (what PCES and this firmware
-are), `install.txt` (the steps below for that board), the images and their `SHA256SUMS`:
-`<env>-v1.18.0-pces1.zip`. An nRF52 board's DFU package is inside as its own `-ota.zip` (`-dfu.zip`
-in the SenseCAP Solar and MeshTower zips): hand that one to the DFU tool as it is. Tested on hardware:
-SenseCAP Solar (2026-11-18), MeshTower S1 V2 (2026-12-05). The others are built from the same source
-and not yet tested. A SenseCAP Solar or MeshTower being updated over USB or Bluetooth for the first
-time to this build takes the OTA bootloader first (its install.txt). Inside the bundles:
+| board | updates over the mesh | files | use |
+|---|---|---|---|
+| Seeed SenseCAP Solar (nRF52840) | yes | `update-sensecap_solar_p1_bootloader-*.uf2` | the OTA bootloader: once, over USB (UF2 drive), before the repeater |
+| | | `SenseCap_Solar_repeater_pces_ota-<tag>.uf2`, `-dfu.zip` | the repeater: UF2 drive, or DFU package (Bluetooth `start ota` with the nRF DFU phone app, USB serial DFU, web flasher); needs SoftDevice S140 7.3.0 |
+| | | `.hex`, `deltas/` | keep the .hex: deltas over the mesh are made from it; `deltas/` holds one from every earlier release image |
+| Heltec MeshTower S1 V2 (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_tower_v2_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`TOWER_V2_OTA`; its factory bootloader is the T114's, HT-n5262); the 22 dBm setting gives about 29 dBm at the antenna |
+| Heltec V4 (ESP32-S3, 16 MB) | NO_OTA | `heltec_v4_repeater-<tag>-update.bin` | update an existing MeshCore repeater (Wi-Fi `start ota` web page, or USB at 0x10000) |
+| | | `-merged.bin` | first install over USB, whole flash at 0x0 (bootloader, partitions, app) |
+| Heltec V3 (ESP32-S3, 8 MB) | NO_OTA | `Heltec_v3_repeater-<tag>-update.bin`, `-merged.bin` | as the V4 |
+| B&Q Station G2 (ESP32-S3, 16 MB) | NO_OTA | `Station_G2_repeater-<tag>-update.bin`, `-merged.bin` | as the V4. Default 7 dBm = about 27 dBm out after its PA; MeshCore caps it at 19 |
+| B&Q Station G3 (ESP32-S3, 16 MB) | NO_OTA | `Station_G3_ESP32_repeater-<tag>-update.bin`, `-merged.bin` | as the V4. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |
+| RAK WisBlock RAK4631 (nRF52840) | NO_OTA | `RAK_4631_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | DFU package (Bluetooth `start ota` as `RAK4631_OTA`, or USB serial DFU); `.uf2` onto the bootloader drive; needs SoftDevice S140 6.1.1 |
+| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | NO_OTA | `RAK_3401_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`RAK3401_OTA`); the 22 dBm setting gives about 1 W out of the RAK13302 |
+| Heltec T114, with display (nRF52840) | NO_OTA | `Heltec_t114_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
+| Heltec T114, without display | NO_OTA | `Heltec_t114_without_display_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
+| Heltec MeshSolar (nRF52840) | NO_OTA | `Heltec_mesh_solar_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`MESH_SOLAR_OTA`) |
 
-| board | file | use |
-|---|---|---|
-| Heltec V4 (ESP32-S3, 16 MB) | `heltec_v4_repeater-v1.18.0-pces1-update.bin` | update an existing MeshCore repeater (OTA web page, or USB at 0x10000) |
-| | `heltec_v4_repeater-v1.18.0-pces1-merged.bin` | first install over USB, whole flash at 0x0 (bootloader, partitions, app) |
-| Seeed SenseCAP Solar (nRF52840), **with firmware updates over the mesh** | `update-sensecap_solar_p1_bootloader-*.uf2` | the OTA bootloader: once, over USB (UF2 drive), before the repeater |
-| | `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces1.uf2`, `-dfu.zip` | the repeater: UF2 drive, or DFU package (BLE OTA `start ota` with the iPhone nRF DFU app, USB serial DFU, web flasher); needs SoftDevice S140 7.3.0 |
-| | `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces1.hex` | keep it: deltas over the mesh are made from it (SWD / J-Link) |
-| Heltec V3 (ESP32-S3, 8 MB) | `Heltec_v3_repeater-v1.18.0-pces1-update.bin`, `-merged.bin` | as the V4 |
-| B&Q Station G2 (ESP32-S3, 16 MB) | `Station_G2_repeater-v1.18.0-pces1-update.bin`, `-merged.bin` | as the V4. Default 7 dBm = about 27 dBm out after its PA; MeshCore caps it at 19 |
-| B&Q Station G3 (ESP32-S3, 16 MB) | `Station_G3_ESP32_repeater-v1.18.0-pces1-update.bin`, `-merged.bin` | as the V4. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2). Added 2026-12-02, built from the same tag |
-| RAK WisBlock RAK4631 (nRF52840) | `RAK_4631_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | DFU package (BLE OTA `start ota` as `RAK4631_OTA`, or USB serial DFU); `.uf2` drag and drop onto the bootloader drive; needs SoftDevice S140 6.1.1 |
-| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | `RAK_3401_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`RAK3401_OTA`); the 22 dBm setting gives about 1 W out of the RAK13302. Added 2026-12-02, built from the same tag |
-| Heltec MeshTower S1 V2 (nRF52840), **with firmware updates over the mesh** | `update-heltec_t114_bootloader-*.uf2`, `Heltec_tower_v2_repeater_pces_ota-v1.18.0-pces1.uf2`, `-dfu.zip`, `.hex` | as the SenseCAP (`TOWER_V2_OTA`; its factory bootloader is the T114's, HT-n5262); 22 dBm setting about 29 dBm at the antenna |
-| Heltec T114, with display (nRF52840) | `Heltec_t114_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
-| Heltec T114, without display | `Heltec_t114_without_display_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
-| Heltec MeshSolar (nRF52840) | `Heltec_mesh_solar_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`MESH_SOLAR_OTA`) |
-
-Since 2026-12-06 the SenseCAP Solar and MeshTower S1 V2 zips hold the `_pces_ota` build (from `main`):
-the same repeater plus firmware updates over the mesh (off until `set pces.ota on`; see "Firmware
-updates over the mesh" below), with the OTA bootloader. It has run on air on both.
+`make_delta.exe` (Windows) is attached to the release too: it makes a `.mota` between two builds of a
+board with updates over the mesh, without Python.
 
 Releases after v1.18.0-pces1 are built by the `PCES Release` Action from a tag `vX.Y.Z-pces_vA.B.C`:
 X.Y.Z the MeshCore version it is built on (changes only when MeshCore does), A.B.C the version of the
@@ -102,7 +95,7 @@ Worked on a SenseCAP Solar with bootloader 0.9.2-OTAFIX2.2-BP1.3 (2026-11-21).
 
 1. On the phone: Nordic's **nRF Device Firmware Update** app. In its Settings: **Packet Receipt
    Notifications on, number of packets 8** (the default, off, can outrun the bootloader). Put
-   `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces1-dfu.zip` in Files, as a zip. **Set Auto-Lock to Never** for
+   `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces_v1.1.0-dfu.zip` in Files, as a zip. **Set Auto-Lock to Never** for
    the update: a locked phone stalls it.
 2. On the node, as admin (USB serial, or a MeshCore app's remote CLI): `start ota`
    (reply `OK - mac: …`; advertises as **`SENSECAP_SOLAR_OTA`**).
@@ -135,7 +128,7 @@ reads P1.01); use `start ota`.
 Chrome or Edge on a computer (Web Serial). At [flasher.meshcore.co.uk](https://flasher.meshcore.co.uk) pick
 **Custom Firmware** and choose the file; keep its name as it is:
 
-- SenseCAP Solar: `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces1-dfu.zip`, as it is (serial DFU; the flasher's
+- SenseCAP Solar: `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces_v1.1.0-dfu.zip`, as it is (serial DFU; the flasher's
   **Enter DFU mode** button, or double-press reset).
 - Heltec V4: `…-update.bin` to update (written at 0x10000, keeps identity and settings), or `…-merged.bin`
   for a first install. The flasher goes by the name: a file ending in `-merged.bin` is written at 0x0 after
@@ -146,7 +139,7 @@ Don't use **Erase Flash** unless you mean to wipe the node's identity and settin
 ### Seeed SenseCAP Solar: over USB, from the command line
 
 1. Double-press its reset button: the bootloader starts (a USB drive and serial port appear).
-2. `adafruit-nrfutil dfu serial --package SenseCap_Solar_repeater_pces_ota-v1.18.0-pces1-dfu.zip -p <port> -b 115200`
+2. `adafruit-nrfutil dfu serial --package SenseCap_Solar_repeater_pces_ota-v1.18.0-pces_v1.1.0-dfu.zip -p <port> -b 115200`
    (`pip install adafruit-nrfutil`; `<port>` is COMx on Windows, `/dev/ttyACM0` on Linux).
    Windows: find the port after the double press (Device Manager > Ports (COM & LPT), or PowerShell
    `[System.IO.Ports.SerialPort]::GetPortNames()`); the bootloader's COM number can differ from the firmware's.
@@ -158,15 +151,15 @@ For a V4 already running a MeshCore repeater:
 1. Log in as admin, send `start ota`. It answers `Started: http://192.168.4.1/update` and opens a
    Wi-Fi access point **`MeshCore-OTA`**.
 2. Join `MeshCore-OTA` from a phone or laptop, open `http://192.168.4.1/update`, upload
-   `heltec_v4_repeater-v1.18.0-pces1-update.bin`. It restarts when done.
+   `heltec_v4_repeater-v1.18.0-pces_v1.1.0-update.bin`. It restarts when done.
 
 ### Heltec V4: over USB, from the command line
 
 - First install, or replacing other firmware:
-  `esptool.py --chip esp32s3 write_flash 0x0 heltec_v4_repeater-v1.18.0-pces1-merged.bin`
+  `esptool.py --chip esp32s3 write_flash 0x0 heltec_v4_repeater-v1.18.0-pces_v1.1.0-merged.bin`
   (hold BOOT while plugging in if it doesn't connect). This keeps the saved prefs only if the
   file system partition is untouched; treat it as a first install.
-- Update only: `esptool.py --chip esp32s3 write_flash 0x10000 heltec_v4_repeater-v1.18.0-pces1-update.bin`.
+- Update only: `esptool.py --chip esp32s3 write_flash 0x10000 heltec_v4_repeater-v1.18.0-pces_v1.1.0-update.bin`.
 - Windows: `pip install esptool`, then the same with `python -m esptool --chip esp32s3 --port COM5 …`
   (the port from Device Manager > Ports (COM & LPT); no driver needed on Windows 10/11).
 - Checksums on Windows: `certutil -hashfile <file> SHA256`, compared with `SHA256SUMS`.
@@ -175,7 +168,7 @@ For a V4 already running a MeshCore repeater:
 
 | command | expect |
 |---|---|
-| `ver` | `v1.18.0-pces1 (Build: 21 Nov 2026)` (images before 2026-11-21: `v1.18.0`) |
+| `ver` | `v1.18.0-pces_v1.1.0 (Build: 6 Dec 2026)` (the release you installed) |
 | `get pces.linkstats` | `> on` |
 | `get pces.load` | `> on` |
 | `get freq`, `get radio`, `get tx` | your mesh's settings (set them if a first install) |

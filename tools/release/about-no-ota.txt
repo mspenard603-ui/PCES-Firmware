@@ -1,0 +1,4 @@
+Firmware updates over the mesh: not in this build (NO_OTA)
+- This board's build has link statistics and channel load only. Install and update it over USB,
+  Bluetooth or Wi-Fi as install.txt describes. Firmware updates over the mesh are on the SenseCAP
+  Solar and the MeshTower S1 V2 so far; more boards will follow once tested.

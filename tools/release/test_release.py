@@ -24,8 +24,44 @@ NEW_TAG = "v1.18.0-pces_v1.1.0"
 BUILD_DATE = "6 Dec 2026"
 
 
+PLAIN_BASE = 0x26000
+
+
 def boards_config():
     return json.loads((HERE / "boards.json").read_text())
+
+
+def ota_boards(config):
+    return [b for b in config["boards"] if b["kind"] == release.KIND_OTA]
+
+
+def plain_boards(config):
+    return [b for b in config["boards"] if b["kind"] != release.KIND_OTA]
+
+
+def make_plain_files(root: Path, board: dict, seed: int, new_tag: str = NEW_TAG) -> bytes:
+    """The build folder of a board without updates over the mesh; returns its image bytes."""
+    image = images.body_bytes(seed, 5_000) + new_tag.encode() + b"\0" + images.body_bytes(seed + 1, 3_000)
+    build = root / "build" / board["env"]
+    build.mkdir(parents=True)
+    if board["kind"] == release.KIND_NRF52:
+        images.write_hex(build / "firmware.hex", image, PLAIN_BASE)
+        with zipfile.ZipFile(build / "firmware.zip", "w") as zf:
+            zf.writestr("manifest.json", "{}")
+    else:
+        (build / "firmware.bin").write_bytes(image)
+        (build / "firmware-merged.bin").write_bytes(b"merged" + image)
+    return image
+
+
+def make_all_files(root: Path, config: dict, step: int, new_tag: str = NEW_TAG) -> dict:
+    pairs = {}
+    for seed, board in enumerate(config["boards"], start=10):
+        if board["kind"] == release.KIND_OTA:
+            pairs[board["env"]] = make_board_files(root, board, config, seed * step, new_tag)
+        else:
+            pairs[board["env"]] = make_plain_files(root, board, seed * step, new_tag)
+    return pairs
 
 
 def bootloader_name(board, config):
@@ -58,9 +94,7 @@ def make_board_files(root: Path, board: dict, config: dict, seed: int, new_tag: 
 def released(tmp_path_factory):
     root = tmp_path_factory.mktemp("release")
     config = boards_config()
-    pairs = {}
-    for seed, board in enumerate(config["boards"], start=10):
-        pairs[board["env"]] = make_board_files(root, board, config, seed * 10)
+    pairs = make_all_files(root, config, 10)
     code = release.main(["--tag", NEW_TAG, "--build", str(root / "build"), "--previous", str(root / "previous"),
                          "--out", str(root / "out"), "--build-date", BUILD_DATE])
     return root / "out", code, pairs, config
@@ -74,12 +108,14 @@ def test_release_succeeds(released):
 def test_one_zip_per_board(released):
     out, code, pairs, config = released
     names = sorted(p.name for p in out.glob("*.zip"))
-    assert names == sorted(f"{b['bundle']}-{NEW_TAG}.zip" for b in config["boards"])
+    expected = [f"{b['bundle']}-{NEW_TAG}.zip" for b in ota_boards(config)]
+    expected += [f"{b['env']}_NO_OTA-{NEW_TAG}.zip" for b in plain_boards(config)]
+    assert names == sorted(expected)
 
 
 def test_each_zip_holds_a_delta_from_the_earlier_image(released):
     out, code, pairs, config = released
-    for board in config["boards"]:
+    for board in ota_boards(config):
         bundle = f"{board['bundle']}-{NEW_TAG}"
         with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
             member = f"{bundle}/deltas/{board['bundle']}-{EARLIER_TAG}-to-{NEW_TAG}.mota"
@@ -135,8 +171,7 @@ def test_sums_cover_the_deltas(released):
 
 def test_an_image_built_with_another_version_is_refused(tmp_path):
     config = boards_config()
-    for seed, board in enumerate(config["boards"], start=1):
-        make_board_files(tmp_path, board, config, seed * 7, new_tag="v1.18.0-pces_v1.9.0")
+    make_all_files(tmp_path, config, 7, new_tag="v1.18.0-pces_v1.9.0")
     code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
                          str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
     assert code == 1
@@ -170,3 +205,66 @@ def test_images_json_gives_the_body_length_as_ota_image_does(released):
     entry = index["boards"][0]
     old, new = pairs[entry["env"]]
     assert entry["image"]["len"] == len(new) - release.motalib.ENDF_LEN
+
+
+def test_a_plain_image_built_with_another_version_is_refused(tmp_path):
+    config = boards_config()
+    make_all_files(tmp_path, config, 7)
+    board = plain_boards(config)[0]
+    build = tmp_path / "build" / board["env"]
+    for path in build.iterdir():
+        path.write_bytes(path.read_bytes().replace(NEW_TAG.encode(), b"v1.18.0-pces_v1.9.0"))
+    code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
+                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
+    assert code == 1
+
+
+@pytest.mark.parametrize("kind", [release.KIND_NRF52, release.KIND_ESP32])
+def test_a_no_ota_zip_holds_its_images_and_texts(released, kind):
+    out, code, pairs, config = released
+    board = next(b for b in plain_boards(config) if b["kind"] == kind)
+    bundle = f"{board['env']}_NO_OTA-{NEW_TAG}"
+    name = f"{board['env']}-{NEW_TAG}"
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        members = set(zf.namelist())
+        install = zf.read(f"{bundle}/install.txt").decode()
+        about = zf.read(f"{bundle}/about.txt").decode()
+        if kind == release.KIND_NRF52:
+            uf2 = zf.read(f"{bundle}/{name}.uf2")
+    if kind == release.KIND_NRF52:
+        files = {f"{name}.uf2", f"{name}.hex", f"{name}-dfu.zip"}
+        assert uf2 == release.uf2_from_image(pairs[board["env"]], PLAIN_BASE)
+    else:
+        files = {f"{name}-update.bin", f"{name}-merged.bin"}
+    assert {f"{bundle}/{f}" for f in files} <= members
+    assert "${" not in install
+    assert "NO_OTA" in install
+    assert "${" not in about
+    assert "ota install" not in about
+
+
+def test_ota_about_has_the_update_section(released):
+    out, code, pairs, config = released
+    board = ota_boards(config)[0]
+    bundle = f"{board['bundle']}-{NEW_TAG}"
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        about = zf.read(f"{bundle}/about.txt").decode()
+    assert "${" not in about
+    assert "ota install" in about
+    assert "What it is" in about
+    assert "How it works" in about
+
+
+def test_release_notes_list_every_zip(released):
+    out, code, pairs, config = released
+    notes = (out / "release-notes.md").read_text()
+    for path in out.glob("*.zip"):
+        assert path.name in notes
+    assert "${" not in notes
+
+
+def test_images_json_lists_the_no_ota_boards(released):
+    out, code, pairs, config = released
+    index = json.loads((out / "images.json").read_text())
+    assert len(index["boards"]) == len(ota_boards(config))
+    assert len(index["no_ota"]) == len(plain_boards(config))

@@ -1,0 +1,8 @@
+    get pces.ota                on / off (default off)
+    set pces.ota on|off         on: answers firmware-update requests, marker bit 0x0010
+    ota image                   the running image: board, version, target, body hash, length
+                                (a delta is made for one body hash)
+    ota status                  what is staged (state, blocks, version), the boot state, and
+                                "bl: ok" or why it can't install (no OTA bootloader, ...)
+    ota install                 check the complete staged firmware, then reboot to install it
+    ota abort                   drop the staged firmware

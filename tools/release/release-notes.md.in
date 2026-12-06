@@ -1,0 +1,48 @@
+## What it is
+
+A MeshCore repeater with additions for **PCES**, the Path Computation Element Service. It is the official MeshCore v1.18.0 repeater firmware: it repeats, sends adverts and takes CLI commands like any MeshCore repeater, and it works in a mesh of stock nodes. The additions:
+
+- **Link statistics**: how well this repeater hears each neighboring repeater.
+- **Channel load**: how busy the radio channel is around it, and how much it transmits.
+- **Firmware updates over the mesh**: a station sends it a new firmware over LoRa, and the repeater installs it on the admin's command. SenseCAP Solar and MeshTower S1 V2 so far; zips marked **NO_OTA** are builds without it.
+
+**Why.** A MeshCore message to a node without a stored route is flooded: every repeater in range sends it on, and the route it comes back with is whichever path the flood found first, not the strongest one. PCES (named after the IETF's Path Computation Element, RFC 4655) is a service that any app can ask *"what is the best path from node A to node B?"*. It answers from measured link quality, and the app stores the answer as the contact's route, so messages go direct along the strongest path instead of a flood.
+
+A PCES server can only measure the links it can reach from its own station. A repeater running this firmware measures its own links wherever it stands and hands them over when asked, so the measured part of the mesh, and with it the best paths, reaches far beyond the server. And a repeater on a hill, a tower or a roof can be updated from anywhere on the mesh, with no visit and no Internet.
+
+## How it works
+
+**Link statistics.** The repeater only listens. Every packet it receives names, in its path, the repeater that sent that copy; the firmware notes that neighbor and the signal it came in with (SNR, RSSI), and keeps a running average and spread per neighbor (about 1 KB), fading older measurements with a 48-hour half-life. It sends nothing on its own. A PCES server reads the table with one small anonymous request (type `0x1C`), answered only when it arrives over a direct route and within MeshCore's stock limit for anonymous requests; floods are ignored. Companions are never listed. Its adverts carry a small marker (feature field `0xC504`, `0xC50C` with channel load) so PCES servers can find it; stock nodes read past it.
+
+**Channel load.** From counters the firmware keeps anyway (its own transmit airtime, decoded airtime, packets received / sent / flooded, errors, transmit queue, packets held back by the airtime budget) plus how often the channel is busy (signal level read 20 times a second while listening, busy above the noise floor + 6 dB). Per minute for the last hour, per hour for the last day (about 3.4 KB). No wake-ups, nothing sent on its own; read with an anonymous request (type `0x1D`), direct only.
+
+**Firmware updates over the mesh** (boards without NO_OTA):
+1. The sending station holds a `.mota` file: the delta from the image the repeater runs to the new one, with a manifest and a hash of every 1 KB block. Each zip below carries a delta from every earlier release image of its board (`deltas/`).
+2. It logs in as admin and sends the file direct along a route it chooses, a block at a time in small fragments, a few windows an hour so the channel stays free. Nothing is flooded.
+3. The repeater checks every block as it arrives and keeps it in flash; a reboot or power cut loses nothing, and the transfer goes on where it stopped.
+4. Nothing installs until the admin sends `ota install`: the repeater checks every block again, and its OTA bootloader writes the new image and boots it.
+
+Safeguards: off until `set pces.ota on`; admin only, direct only; a file is accepted only for this board, this build and the exact image it runs. No rollback on nRF52: update repeaters someone can reach, with an image that has run on a bench unit first.
+
+Each addition switches off with one command (`set pces.linkstats off`, `set pces.load off`, `set pces.ota off`), and stock MeshCore installs the same way to go back. Full details: `about.txt` in each zip, [PCES.md](${repository}/blob/main/PCES.md), specs in [docs/pces](${repository}/tree/main/docs/pces).
+
+## Downloads
+
+One zip per board, with `install.txt` (the steps for that board), `about.txt` and `SHA256SUMS`.
+
+| Board | Zip | Updates over the mesh |
+|---|---|---|
+${downloads}
+
+Tested on hardware: SenseCAP Solar and MeshTower S1 V2. The other boards are built from the same source and not yet tested: please [send a beta report](${repository}/issues/new?template=beta-report.yml).
+
+## Updating over the mesh
+
+Ask the repeater which image it runs (admin CLI: `ota image`) and send the `.mota` whose "from body" matches; `deltas/README.txt` in the zip lists them, `images.json` lists them for programs.
+
+${deltas}
+A local build: make the delta with `tools/mota/make_delta.py`, or `make_delta.exe` (attached below, Windows, no Python needed): `make_delta.exe OLD.hex NEW.hex -o update.mota`. How a station sends it: [docs/pces/ota-sender.md](${repository}/blob/main/docs/pces/ota-sender.md).
+
+## Versions
+
+`v<MeshCore version>-pces_v<PCES version>`: this is ${tag}. The first part changes only when MeshCore does; the second counts the PCES additions.

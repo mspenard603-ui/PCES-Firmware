@@ -2,8 +2,13 @@ name: PCES Release
 
 # Push a tag vX.Y.Z-pces_vA.B.C (X.Y.Z: the MeshCore version it is built on; A.B.C: the PCES version) to build every
 # board in tools/release/boards.json with that version, make a delta from each earlier release's
-# image of the board to the new one, and leave a draft release with one zip per board, images.json
-# and the sums. Check the draft, edit its notes, then publish it.
+# image of the board to the new one (boards with updates over the mesh), and leave a draft release
+# with one zip per board, images.json and the sums. Check the draft, edit its notes, then publish it.
+#
+# Builds are reproducible: SOURCE_DATE_EPOCH is the time of the last commit that changed anything
+# but docs/, tools/, .github/ and *.md, so a commit to the docs alone doesn't change the images. An
+# annotated tag can pin it instead with a line "source-date-epoch: <seconds>" in its message (used
+# to rebuild a release with the images it already had).
 
 on:
   push:
@@ -20,6 +25,8 @@ jobs:
 
       - name: Clone Repo
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
@@ -27,7 +34,14 @@ jobs:
       - name: Release Settings
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
-          EPOCH=$(git log -1 --format=%ct)
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          PINNED=$(git tag -l --format='%(contents)' "$TAG" | sed -n 's/^source-date-epoch: *\([0-9]\+\) *$/\1/p' | head -1)
+          if [ -n "$PINNED" ]; then
+            EPOCH="$PINNED"
+          else
+            EPOCH=$(git log -1 --format=%ct -- . ':!docs' ':!tools' ':!.github' ':!*.md')
+          fi
+          echo "SOURCE_DATE_EPOCH $EPOCH ($(date -u -d "@$EPOCH"))"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "SOURCE_DATE_EPOCH=$EPOCH" >> "$GITHUB_ENV"
           echo "BUILD_DATE=$(date -u -d "@$EPOCH" '+%-d %b %Y')" >> "$GITHUB_ENV"
@@ -40,9 +54,15 @@ jobs:
 
       - name: Build the OTA Images
         run: |
-          ENVS=$(python3 -c "import json; print(' '.join(b['env'] for b in json.load(open('tools/release/boards.json'))['boards']))")
-          for ENV in $ENVS; do
-            PLATFORMIO_BUILD_FLAGS="-D FIRMWARE_VERSION='\"$TAG\"' -D FIRMWARE_BUILD_DATE='\"$BUILD_DATE\"'" pio run -e "$ENV"
+          export PLATFORMIO_BUILD_FLAGS="-D FIRMWARE_VERSION='\"$TAG\"' -D FIRMWARE_BUILD_DATE='\"$BUILD_DATE\"'"
+          BOARDS=$(python3 -c "import json; print(' '.join(b['kind'] + ':' + b['env'] for b in json.load(open('tools/release/boards.json'))['boards']))")
+          for BOARD in $BOARDS; do
+            KIND="${BOARD%%:*}"
+            ENV="${BOARD#*:}"
+            pio run -e "$ENV"
+            if [ "$KIND" = "esp32" ]; then
+              pio run -t mergebin -e "$ENV"
+            fi
           done
 
       - name: Download Earlier Releases
@@ -50,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p previous
-          BUNDLES=$(python3 -c "import json; print(' '.join(b['bundle'] for b in json.load(open('tools/release/boards.json'))['boards']))")
+          BUNDLES=$(python3 -c "import json; print(' '.join(b['bundle'] for b in json.load(open('tools/release/boards.json'))['boards'] if b['kind'] == 'nrf52_ota'))")
           RELEASES=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
             --jq '.[] | select(.draft | not) | .assets[] | [.name, .url] | @tsv')
           echo "$RELEASES" | while IFS=$'\t' read -r NAME URL; do
