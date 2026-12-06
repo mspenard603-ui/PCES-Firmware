@@ -1,0 +1,1990 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the open source MeshCore firmware">
+      
+      
+      
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/PCES_protocol_spec/">
+      
+      
+        <link rel="prev" href="../PCES_about/">
+      
+      
+        <link rel="next" href="../link-stats/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>PCES protocol specification - MeshCore Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../_stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#pces-protocol-specification" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MeshCore Docs" class="md-header__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MeshCore Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              PCES protocol specification
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MeshCore Docs" class="md-nav__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    MeshCore Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli_commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../companion_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kiss_modem_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MeshCore KISS Modem Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nrf52_power_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    nRF52 Power Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../number_allocations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Number Allocations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../packet_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../payloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Payload Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../qr_codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QR Codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../radio_presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radio Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stats_binary_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stats Binary Frame Structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terminal_chat_cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Chat CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path Computation Element Service (PCES)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-advert-marker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Advert marker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-pces-request-0xc5-pces-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. PCES request 0xC5 (PCES server)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. PCES request 0xC5 (PCES server)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-transport-and-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Transport and access
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-request-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Request data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-rules-for-the-ends" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Rules for the ends
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-worked-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Worked example
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-way-back-stock-path-packet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Way back (stock PATH packet)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-link-stats-0x1c-pces-firmware-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Link stats 0x1C (PCES firmware) provisional
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Link stats 0x1C (PCES firmware) provisional">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 Request
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2 Answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-channel-load-0x1d-pces-firmware-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Channel load 0x1D (PCES firmware) provisional
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Channel load 0x1D (PCES firmware) provisional">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Request
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-answer-version-1-128-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 Answer (version 1): 128 bytes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#73-version-2-tail-16-more-bytes-144-in-all-in-development" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.3 Version 2 tail: 16 more bytes, 144 in all (in development)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-firmware-update-0x1e-provisional-draft-nothing-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Firmware update 0x1E provisional, draft: nothing built
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-requester-rules-all-pces-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Requester rules (all PCES requests)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-version-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Version history
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES link statistics (firmware spec, v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES channel load (firmware spec, v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-sender/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sending a firmware update over the mesh (sender spec, draft v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh (firmware spec, draft v0)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-advert-marker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Advert marker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-pces-request-0xc5-pces-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. PCES request 0xC5 (PCES server)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. PCES request 0xC5 (PCES server)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-transport-and-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Transport and access
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-request-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Request data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-rules-for-the-ends" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Rules for the ends
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-worked-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Worked example
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-way-back-stock-path-packet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Way back (stock PATH packet)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-link-stats-0x1c-pces-firmware-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Link stats 0x1C (PCES firmware) provisional
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Link stats 0x1C (PCES firmware) provisional">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 Request
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2 Answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-channel-load-0x1d-pces-firmware-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Channel load 0x1D (PCES firmware) provisional
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Channel load 0x1D (PCES firmware) provisional">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Request
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-answer-version-1-128-bytes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 Answer (version 1): 128 bytes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#73-version-2-tail-16-more-bytes-144-in-all-in-development" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.3 Version 2 tail: 16 more bytes, 144 in all (in development)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-firmware-update-0x1e-provisional-draft-nothing-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Firmware update 0x1E provisional, draft: nothing built
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-requester-rules-all-pces-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Requester rules (all PCES requests)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-version-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Version history
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/PCES_protocol_spec.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="pces-protocol-specification">PCES protocol specification</h1>
+<p>Every packet PCES defines or uses, byte by byte. What PCES is and how it computes paths:
+<a href="../PCES_about/">PCES_about.md</a>.</p>
+<p>Status 2026-11-30. Master copy: the Commsol repository. A copy is kept in the PCES-Firmware
+repository and synced by hand.</p>
+<h2 id="1-conventions">1. Conventions</h2>
+<ul>
+<li><strong>Byte order:</strong> little-endian throughout.</li>
+<li><strong>SNR:</strong> dB × 4 as a signed byte (int8), so the range is −31.75 to +31.75 dB in 0.25 dB steps.
+  <code>−128</code> (<code>0x80</code>) means "none".</li>
+<li><strong>Node names:</strong> a public key prefix of 1 to 8 bytes. In a route, each hop is a path hash of the
+  mesh's hash width (1 to 4 bytes).</li>
+<li><strong>Path-length byte</strong> (MeshCore's encoding, used in reply paths): bits 0–5 are the hop count, bits
+  6–7 are the hash width − 1. A zero-hop path with 2-byte hashes is therefore <code>0x40</code>, not <code>0x00</code>.</li>
+<li><strong>Request types</strong> marked <em>provisional</em> are PCES's own choice, used until MeshCore allocates one.</li>
+<li><strong>Versions:</strong> each format starts with a version byte. A receiver answers or ignores a version it
+  doesn't know; it never guesses.</li>
+</ul>
+<h2 id="2-overview">2. Overview</h2>
+<table>
+<thead>
+<tr>
+<th>Packet</th>
+<th>MeshCore carrier</th>
+<th>Sent by → to</th>
+<th>Access</th>
+<th>Section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Advert marker</td>
+<td><code>ADVERT</code>, feature 1 field</td>
+<td>any PCES node, flooded or zero-hop</td>
+<td>public</td>
+<td>3</td>
+</tr>
+<tr>
+<td>PCES request <code>0xC5</code></td>
+<td><code>REQ</code> / <code>RESPONSE</code> (binary request)</td>
+<td>client → PCES server</td>
+<td>logged-in client (a blank login will do)</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Way back (PATH)</td>
+<td>stock <code>PATH</code> packet</td>
+<td>client → far end</td>
+<td>the far end's own rules</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Link stats <code>0x1C</code> <em>provisional</em></td>
+<td><code>ANON_REQ</code> / <code>RESPONSE</code></td>
+<td>anyone → PCES firmware repeater</td>
+<td>none, direct only</td>
+<td>6</td>
+</tr>
+<tr>
+<td>Channel load <code>0x1D</code> <em>provisional</em></td>
+<td><code>ANON_REQ</code> / <code>RESPONSE</code></td>
+<td>anyone → PCES firmware repeater</td>
+<td>none, direct only</td>
+<td>7</td>
+</tr>
+<tr>
+<td>Firmware update <code>0x1E</code> <em>provisional, draft</em></td>
+<td><code>REQ</code> / <code>RESPONSE</code></td>
+<td>PCES station → one repeater</td>
+<td>admin login</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-advert-marker">3. Advert marker</h2>
+<p>A PCES node puts a 16-bit code in the <strong>feature 1</strong> field of its ordinary adverts.</p>
+<p><strong>Where it sits.</strong> In the advert's app-data, the flags byte has <code>0x20</code> (<code>ADV_HAS_FEATURE1</code>) set, and
+the 2-byte value follows the location (when there is one) and comes before the name. Flag <code>0x40</code>
+would announce feature 2 the same way; PCES doesn't use it.</p>
+<pre><code>app-data: [flags u8: bits 0-3 node type][lat i32, lon i32 if flags &amp; 0x10]
+          [feature1 u16 if flags &amp; 0x20][feature2 u16 if flags &amp; 0x40][name, the rest, if flags &amp; 0x80]
+</code></pre>
+<p>App-data is 32 bytes at most, so the field takes 2 bytes from the name. MeshCore reserves the
+field and gives it no meaning: firmware parses and skips it (<code>AdvertDataParser</code>), and repeaters
+forward an advert on its signature and hop rules only.</p>
+<p><strong>The code.</strong> The high byte is <code>0xC5</code>, the PCES family. The low byte holds capability bits:</p>
+<table>
+<thead>
+<tr>
+<th>Bit</th>
+<th>Meaning</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(f &amp; 0xFF00) == 0xC500</code></td>
+<td>a PCES node</td>
+<td></td>
+</tr>
+<tr>
+<td><code>0x0001</code></td>
+<td>a Commsol room server with slash commands</td>
+<td><code>/help</code> and the other commands</td>
+</tr>
+<tr>
+<td><code>0x0002</code></td>
+<td>a PCES server</td>
+<td>request <code>0xC5</code> (section 4)</td>
+</tr>
+<tr>
+<td><code>0x0004</code></td>
+<td>PCES firmware: link stats on</td>
+<td>request <code>0x1C</code> (section 6)</td>
+</tr>
+<tr>
+<td><code>0x0008</code></td>
+<td>PCES firmware: channel load on</td>
+<td>request <code>0x1D</code> (section 7)</td>
+</tr>
+<tr>
+<td><code>0x0010</code></td>
+<td>reserved: firmware update (draft)</td>
+<td>request <code>0x1E</code> (section 8)</td>
+</tr>
+<tr>
+<td><code>0x0020</code>–<code>0x0080</code></td>
+<td>free</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Typical sender</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0xC502</code></td>
+<td>a PCES station's repeater identity</td>
+</tr>
+<tr>
+<td><code>0xC503</code></td>
+<td>a room hosted by a PCES station, with slash commands</td>
+</tr>
+<tr>
+<td><code>0xC504</code> / <code>0xC508</code> / <code>0xC50C</code></td>
+<td>a PCES firmware repeater: link stats, load, or both</td>
+</tr>
+</tbody>
+</table>
+<p>A node sets a bit only while it can answer the matching request. A client treats the marker as a
+hint about where to ask, never as proof: any node can put <code>0xC5xx</code> in its own adverts. A node
+without the marker may still answer, and one that can't simply never replies, so time out as for
+any request.</p>
+<h2 id="4-pces-request-0xc5-pces-server">4. PCES request <code>0xC5</code> (PCES server)</h2>
+<h3 id="41-transport-and-access">4.1 Transport and access</h3>
+<ul>
+<li><strong>Carrier:</strong> a MeshCore binary request. From a companion app: <code>CMD_SEND_BINARY_REQ</code> (50) with the
+  server's public key, request type <code>0xC5</code>, then the request data below. The answer arrives as
+  <code>PUSH_CODE_BINARY_RESPONSE</code> (<code>0x8C</code>).</li>
+<li><strong>Server:</strong> the PCES station's repeater identity, or a room server it hosts.</li>
+<li><strong>Access:</strong> only clients in the server's access list are answered, so <strong>log in first</strong>. The
+  station's repeater identity accepts a <strong>blank-password login</strong> as a PCES-only guest, so no password
+  needs to be shared. Such a guest gets PCES answers and nothing else, and gives way when the client
+  list is full. Rooms follow their own login rules.</li>
+<li><strong>Rate:</strong> at most 5 requests a minute per client. A request over the limit gets <strong>no answer</strong>.
+  Nothing is answered while the station can't transmit, and a request is held at most 60 s.</li>
+</ul>
+<h3 id="42-request-data">4.2 Request data</h3>
+<pre><code>[0xC5][version = 1][op] + op data
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>op</th>
+<th>Name</th>
+<th>op data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td>INFO</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>0x01</code></td>
+<td>PATH</td>
+<td><code>[width u8][lenA u8][A: lenA bytes][lenB u8][B: lenB bytes]</code></td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td>LINK</td>
+<td><code>[lenA u8][A][lenB u8][B]</code></td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td>PATH BOTH WAYS</td>
+<td>as PATH</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>A</code>, <code>B</code>: public key prefixes, 0 to 8 bytes. <strong>Length 0 means the answering station.</strong></li>
+<li><code>width</code> (PATH ops only): 1 to 4 bytes per hop in the answer. Use the mesh's path hash width, so
+  the answer is a route as-is.</li>
+<li>Padding may follow (MeshCore encrypts in 16-byte blocks); the format is self-delimiting.</li>
+</ul>
+<h3 id="43-response">4.3 Response</h3>
+<p>After the 4-byte tag MeshCore puts in front of every response:</p>
+<pre><code>[version = 1][op][status u8] + data, only when status is 0
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>ok</td>
+</tr>
+<tr>
+<td>1</td>
+<td>no path (LINK: the link isn't measured)</td>
+</tr>
+<tr>
+<td>2 / 3</td>
+<td>A / B unknown: no measured link involves it, or it is the station while not relaying</td>
+</tr>
+<tr>
+<td>4 / 5</td>
+<td>A / B ambiguous: more nodes match the prefix than can be tried</td>
+</tr>
+<tr>
+<td>6</td>
+<td>bad request (malformed)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>rate limited (reserved; today an over-limit request gets no answer)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>no link data yet</td>
+</tr>
+<tr>
+<td>9</td>
+<td>unsupported version or op</td>
+</tr>
+</tbody>
+</table>
+<p><strong>INFO (op 0):</strong></p>
+<pre><code>[window h u16][links u16][newest measurement age min u16][decode limit int8 x4][SF u8]      8 bytes
+</code></pre>
+<p><code>window</code>: how many hours of data the server searches (168). <code>age</code>: <code>0xFFFF</code> when there is none.</p>
+<p><strong>PATH (op 1) and PATH BOTH WAYS (op 3):</strong></p>
+<pre><code>[metric u8][weakest-leg SNR int8 x4][flags u8][count u8][count × width bytes]      4 + count × width
+</code></pre>
+<ul>
+<li><code>metric</code>: the path's metric, 0 to 100, which is its weakest leg's. <code>weakest-leg SNR</code>: that leg's
+  average SNR.</li>
+<li>The hops: the relays in order from A to B, with A and B included when they are relays.</li>
+<li><code>flags</code>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 (<code>0x01</code>)</td>
+<td>the path starts at the answering station (it is not in the hop list)</td>
+</tr>
+<tr>
+<td>1 (<code>0x02</code>)</td>
+<td>the path ends at the answering station (it is not in the hop list)</td>
+</tr>
+<tr>
+<td>2 (<code>0x04</code>)</td>
+<td>a leg is <strong>stale</strong>; sent only when no path over fresh links exists</td>
+</tr>
+<tr>
+<td>3–7</td>
+<td>reserved, 0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>PATH BOTH WAYS uses only links measured in both directions, and scores each leg by its weaker
+  direction. A server from before op 3 answers status 9.</li>
+</ul>
+<p><strong>LINK (op 2):</strong></p>
+<pre><code>[A-&gt;B metric u8][B-&gt;A metric u8][A-&gt;B SNR int8 x4][B-&gt;A SNR int8 x4]
+[A-&gt;B samples u16][B-&gt;A samples u16][age min u16]                                    10 bytes
+</code></pre>
+<p><code>A-&gt;B</code> is how well B hears A. A direction never measured has metric 255, SNR −128 and 0 samples.
+<code>age</code>: minutes since the newer direction was last measured.</p>
+<h3 id="44-rules-for-the-ends">4.4 Rules for the ends</h3>
+<ul>
+<li><strong>Short prefixes:</strong> for the PATH ops, every node matching A and every node matching B is tried
+  (up to 8 each), and the Best Path wins. More matches than 8 give status 4 / 5. LINK names one
+  pair, so for LINK more than one match is "ambiguous".</li>
+<li><strong>1-byte fallback:</strong> a node with no measured links may still be measured under its 1-byte hash,
+  placed on another node with that byte. A PATH op then falls back to that byte, and the answer
+  carries the hash the client gave. This doesn't apply to a node the station knows (heard
+  advertising, or a contact) but has no links for: that end is "unknown".</li>
+<li><strong>The station's own identities</strong> are no hop while it isn't relaying (repeater mode monitor or
+  no_tx). A request naming one as an end is answered "unknown" (2 / 3); ask from the next first hop
+  instead.</li>
+<li><strong>Hash width:</strong> a path is offered only if every hop is known to at least <code>width</code> bytes.</li>
+</ul>
+<h3 id="45-worked-example">4.5 Worked example</h3>
+<p>Best Path from repeater <code>3A7D…</code> to the answering station, 2-byte hops:</p>
+<pre><code>request data   C5 01 01 02 02 3A 7D 00
+               type C5, version 1, PATH, width 2, A = 3A 7D (2 bytes), B = the station (0 bytes)
+response       &lt;tag 4 bytes&gt; 01 01 00 50 1D 02 02 3A 7D B4 1E
+               version 1, PATH, ok; metric 0x50 = 80; weakest SNR 0x1D = 29 / 4 = +7.25 dB;
+               flags 0x02 (ends at the answering station); 2 hops: 3A7D, B41E
+</code></pre>
+<p>A packet from <code>3A7D</code>'s side reaches the station as <code>3A7D → B41E →</code> the station.</p>
+<h2 id="5-way-back-stock-path-packet">5. Way back (stock PATH packet)</h2>
+<p>Not a new packet: a client that installs a PATH BOTH WAYS route can teach the far end its reverse.
+It sends one stock MeshCore <code>PATH</code> packet (<code>createPathReturn</code>, the packet firmware sends to teach a
+return path) carrying the reversed route, <strong>direct</strong> along the route just installed. Stock firmware
+stores it as its route to the sender (<code>onPeerPathRecv</code>). A repeater or room stores it only for a
+client in its access list (log in first); a companion stores it only for one of its contacts.</p>
+<p>Only a PATH BOTH WAYS answer may be reversed this way; a PATH answer is scored in one direction.</p>
+<h2 id="6-link-stats-0x1c-pces-firmware-provisional">6. Link stats <code>0x1C</code> (PCES firmware) <em>provisional</em></h2>
+<p>A PCES firmware repeater measures how well it hears each neighboring repeater, from packets it
+receives anyway, and answers an anonymous request with the table.</p>
+<h3 id="61-request">6.1 Request</h3>
+<p><code>ANON_REQ</code>, plaintext after MeshCore's 4-byte timestamp:</p>
+<pre><code>[0x1C][reply_path_len u8][reply_path…][version = 1][offset u8][count u8][prefix_len u8]
+</code></pre>
+<ul>
+<li>The type must stay below <code>0x20</code>: firmware reads anything from <code>0x20</code> up as a login password.</li>
+<li><code>reply_path_len</code> / <code>reply_path</code>: as in the stock anonymous requests (the path-length byte of
+  section 1). The answer goes back on it, direct.</li>
+<li><code>offset</code>, <code>count</code>: the entries wanted, sorted by weight W (aged to now), highest first.</li>
+<li><code>prefix_len</code>: key bytes per entry, 1 to 4.</li>
+<li>Answered only when it arrives <strong>direct</strong>, link stats are on, and the stock <code>anon_limiter</code> allows
+  it (4 per 3 minutes, shared with the other anonymous requests). A flood request gets no answer.</li>
+</ul>
+<h3 id="62-answer">6.2 Answer</h3>
+<p><code>RESPONSE</code>, direct on the reply path:</p>
+<pre><code>[tag u32][clock u32][version = 1][flags u8][noise floor int8 dBm][half-life h u8]
+[uptime h u16][entries total u8][offset u8][count u8]                                17 bytes
++ count × [key prefix_len bytes][kind u8][W×4 u16][mean×4 int8][sd×4 u8][rssi int8 dBm]
+          [age min u16][n u16]                                                       prefix_len + 10 bytes
+</code></pre>
+<ul>
+<li><code>tag</code>: the request's timestamp. <code>clock</code>: the repeater's RTC time.</li>
+<li><code>flags</code>: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full.</li>
+<li><code>kind</code>: bits 0–1, hash width − 1 (unresolved key); bit 2, resolved to a key prefix; bit 3, from
+  adverts only so far.</li>
+<li><code>W</code>: sample weight aged to the moment of the answer (half-life 48 h), × 4, saturating at 65535.
+  <code>mean</code>, <code>sd</code>: SNR in dB × 4. <code>rssi</code>: −128 when there is none. <code>n</code>: samples ever, saturating.</li>
+<li>At most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones. A full table (32
+  entries) takes 3 or 4 requests.</li>
+</ul>
+<h2 id="7-channel-load-0x1d-pces-firmware-provisional">7. Channel load <code>0x1D</code> (PCES firmware) <em>provisional</em></h2>
+<p>A PCES firmware repeater keeps a history of how busy it and its channel are, and answers an
+anonymous request with it.</p>
+<h3 id="71-request">7.1 Request</h3>
+<pre><code>[0x1D][reply_path_len u8][reply_path…][version = 1 or 2]
+</code></pre>
+<p>Same rules as link stats: direct only, load on, under the <code>anon_limiter</code>. Version 2 asks for the
+packet pool tail as well (7.3).</p>
+<h3 id="72-answer-version-1-128-bytes">7.2 Answer (version 1): 128 bytes</h3>
+<pre><code>[tag u32][clock u32][version u8][flags u8][noise floor int8 dBm][busy threshold dB u8]
+[airtime factor ×10 u8][uptime h u16][queue now u8][pool free u8][peak ago h u8]      18 bytes
++ 5 × window: 1 min, 15 min, 1 h, 24 h, busiest hour                                5 × 22 bytes
+window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
+         [rx pkts u16][tx pkts u16][flood rx u16][flood dups u16][rx errors u16]
+         [queue avg ×10 u8][queue max u8]
+</code></pre>
+<ul>
+<li><code>version</code>: the version asked for.</li>
+<li><code>flags</code>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>load on (always 1 in an answer)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>busy sampling active (noise floor calibrated, power saving off)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>listen-before-talk on: it waits while the channel is busy</td>
+</tr>
+<tr>
+<td>3</td>
+<td>power saving on: busy is not sampled</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>busy</code>: share of RSSI readings above noise floor + threshold while receiving, a lower bound on
+  channel occupancy. <code>0xFFFF</code>: no sample taken.</li>
+<li><code>held</code>: share of time a packet was ready while the airtime budget held it back.</li>
+<li>A window covers only complete minutes or hours, <code>covered min</code> of them. An empty window is all
+  zero with busy <code>0xFFFF</code>. Counts saturate at 65535; rate = count / covered.</li>
+<li><code>peak ago h</code>: the busiest complete hour of the last 24, this many hours before the last complete
+  one (<code>0xFF</code>: none yet). <code>pool free</code>: free packet buffers; 0 means received packets are dropped.</li>
+</ul>
+<h3 id="73-version-2-tail-16-more-bytes-144-in-all-in-development">7.3 Version 2 tail: 16 more bytes, 144 in all (in development)</h3>
+<pre><code>[pool size u8][most in use, last hour u8][most in use, last 24 h u8][reserved u8 = 0]
+[no free buffer: 1 min u16][15 min u16][1 h u16][24 h u16][busiest hour u16]
+[queue full, 24 h u16]
+</code></pre>
+<p>A repeater without version 2 ignores a version 2 request (no answer): ask version 1 again.</p>
+<h2 id="8-firmware-update-0x1e-provisional-draft-nothing-built">8. Firmware update <code>0x1E</code> <em>provisional, draft: nothing built</em></h2>
+<p>Updates pushed by one PCES station to one repeater it administers, direct over a PCES both-ways
+path, never flooded. Admin login only.</p>
+<pre><code>[0x1E][op u8][mid 4] + op data          mid: the update manifest's id (its hash-tree root, 4 bytes)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>op</th>
+<th>Name</th>
+<th>Data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td>INFO</td>
+<td>none (mid ignored)</td>
+</tr>
+<tr>
+<td><code>0x01</code></td>
+<td>BEGIN</td>
+<td><code>[total size u32][payload size u32][block size log2 u8]</code></td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td>MANIFEST</td>
+<td><code>[frag u8][frag total u8][bytes ≤ 128]</code></td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td>LEAVES</td>
+<td><code>[first u16][n u8 ≤ 32][n × leaf 4 bytes]</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td>DATA</td>
+<td><code>[block u16][frag u8, bit 7 = answer wanted][bytes ≤ 128]</code></td>
+</tr>
+<tr>
+<td><code>0x05</code></td>
+<td>STATUS</td>
+<td><code>[from block u16]</code></td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td>ABORT</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>Answers: <code>[tag u32][version = 1][status u8][state u8]</code> + op data.</p>
+<ul>
+<li>Status: 0 ok, 1 bad state, 2 bad manifest, 3 does not fit, 4 bad leaves, 5 I/O error, 6 busy.</li>
+<li>States: idle, manifest, leaves, receiving, complete, failed.</li>
+<li>Advert marker bit <code>0x0010</code>.</li>
+</ul>
+<p>This section changes until the design is built.</p>
+<h2 id="9-requester-rules-all-pces-requests">9. Requester rules (all PCES requests)</h2>
+<ul>
+<li>Ask only nodes whose marker has the matching bit (section 3), or that answered before.</li>
+<li>Send firmware requests (<code>0x1C</code>, <code>0x1D</code>, <code>0x1E</code>) <strong>direct</strong> over a known route, never flooded:
+  they are not answered by flood, and floods cost every repeater airtime.</li>
+<li>Keep rates low:</li>
+<li>link stats: a full table at most once a day per repeater, pages a minute apart;</li>
+<li>load: at most once an hour per repeater;</li>
+<li>Commsol: at most 6 firmware requests an hour in all;</li>
+<li>PCES server: at most 5 a minute per client.</li>
+<li>Time out like any MeshCore request: a node that doesn't know a request type never replies.</li>
+</ul>
+<h2 id="10-version-history">10. Version history</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-11-15</td>
+<td><code>0xC5</code> v1: INFO, PATH, LINK; advert marker <code>0xC5xx</code> with bits <code>0x01</code>, <code>0x02</code></td>
+</tr>
+<tr>
+<td>2026-11-18</td>
+<td>link stats <code>0x1C</code> v1; marker bit <code>0x04</code></td>
+</tr>
+<tr>
+<td>2026-11-21</td>
+<td>channel load <code>0x1D</code> v1; marker bit <code>0x08</code></td>
+</tr>
+<tr>
+<td>2026-11-27</td>
+<td><code>0xC5</code> op 3, PATH BOTH WAYS</td>
+</tr>
+<tr>
+<td>2026-11-29</td>
+<td>firmware update <code>0x1E</code> drafted; marker bit <code>0x10</code> reserved</td>
+</tr>
+<tr>
+<td>2026-11-30</td>
+<td>PATH flags bit 2, stale leg; fresh links searched first</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.action.edit", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
