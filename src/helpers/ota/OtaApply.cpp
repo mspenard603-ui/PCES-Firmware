@@ -415,7 +415,12 @@ bool ota_apply_verify_slot(ApplyState&) { return false; }
 bool ota_apply_commit() { return false; }
 bool ota_apply_detools_mota(const uint8_t*, uint32_t, const SignerAllowlist&, ApplyState& st, char* msg) { st = ApplyState(); strcpy(msg, "use ota_apply_mota_nrf52"); return false; }
 
+// Called right before the reset into the bootloader. A board with an external watchdog overrides it to
+// feed the watchdog, so the full interval is left for the bootloader's in-place apply.
+__attribute__((weak)) void ota_before_reboot() {}
+
 void ota_reboot_to_apply() {                   // public: set the apply magic + reset (does not return)
+  ota_before_reboot();
   uint8_t sd_en = 0;
   sd_softdevice_is_enabled(&sd_en);
   if (sd_en) {                                 // POWER is SD-restricted while the SoftDevice runs

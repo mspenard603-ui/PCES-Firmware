@@ -62,3 +62,11 @@ void TowerV2ExternalWatchdog::feed() {
   digitalWrite(EXTERNAL_WATCHDOG_DONE_PIN, LOW);
   last_feed_watchdog = millis();
 }
+
+#ifdef PCES_OTA
+// Feeds the external watchdog just before the reset into the bootloader (OtaApply.cpp), so the
+// in-place apply starts with the whole watchdog interval ahead of it.
+void ota_before_reboot() {
+  external_watchdog.feed();
+}
+#endif
