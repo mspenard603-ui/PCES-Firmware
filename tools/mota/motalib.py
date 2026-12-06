@@ -79,28 +79,63 @@ def mh32(data: bytes) -> bytes:
 # fw_version packing
 # ---------------------------------------------------------------------------
 
-RELEASE_SUFFIX = re.compile(r"-pces(\d+)$")
+# PCES releases are named vX.Y.Z-pces_vA.B.C: X.Y.Z is the MeshCore version they are built on, A.B.C
+# the version of the PCES additions. Their packed version uses its own layout, told apart from
+# MeshCore's by the top 4 bits (MeshCore's MAJOR byte is 0x01 there: top 4 bits 0; a PCES X is >= 1):
+#     X 4 bits | Y 6 | Z 6 | A 4 | B 6 | C 6
+PCES_RELEASE = re.compile(r"(\d+)\.(\d+)\.(\d+)-pces_v(\d+)\.(\d+)\.(\d+)$")
+LEGACY_RELEASE_SUFFIX = re.compile(r"-pces\d+$")   # v1.18.0-pces1: its images carry plain 1.18.0
+PCES_FIELD_BITS = (4, 6, 6, 4, 6, 6)
+
+
+def is_pces_release(name: str) -> bool:
+    """True for a release name vX.Y.Z-pces_vA.B.C."""
+    return PCES_RELEASE.search(name.strip().lstrip("vV")) is not None
+
+
+def is_pces_packed(v: int) -> bool:
+    """True when a packed version uses the PCES layout (top 4 bits not 0)."""
+    return (v >> 28) & 0xF != 0
+
+
+def pack_pces_version(fields) -> int:
+    """(X, Y, Z, A, B, C) -> the PCES packed layout. Raises ValueError when a field doesn't fit."""
+    if fields[0] == 0:
+        raise ValueError("MeshCore major version 0 can't be told from MeshCore's own layout")
+    packed = 0
+    for value, bits in zip(fields, PCES_FIELD_BITS):
+        if value < 0 or value >= (1 << bits):
+            raise ValueError(f"version field {value} doesn't fit in {bits} bits")
+        packed = (packed << bits) | value
+    return packed
+
+
+def unpack_pces_version(v: int) -> tuple:
+    fields = []
+    shift = 32
+    for bits in PCES_FIELD_BITS:
+        shift -= bits
+        fields.append((v >> shift) & ((1 << bits) - 1))
+    return tuple(fields)
 
 
 def pack_version(s) -> int:
-    """A version string -> uint32 MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre. Ints pass through.
+    """A version string -> uint32. Ints pass through.
 
-    '1.16.0' and '1.16.0.2' as before; a PCES release name 'v1.18.0-pces2' puts its release number
-    in the pre byte (2), so every PCES release has its own packed version.
+    'v1.18.0-pces_v1.2.3' (a PCES release) -> the PCES layout above. Anything else in MeshCore's
+    layout MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre: '1.16.0', '1.16.0.2', and 'v1.18.0-pces1' (the
+    first PCES release, named before this scheme) as plain 1.18.0.
     """
     if isinstance(s, int):
         return s & 0xFFFFFFFF
     s = s.strip().lstrip("vV")
-    pre_from_suffix = None
-    suffix = RELEASE_SUFFIX.search(s)
-    if suffix:
-        pre_from_suffix = int(suffix.group(1))
-        s = s[:suffix.start()]
+    release = PCES_RELEASE.search(s)
+    if release:
+        return pack_pces_version(tuple(int(g) for g in release.groups()))
+    s = LEGACY_RELEASE_SUFFIX.sub("", s)
     parts = [int(p) for p in s.split(".")]
     parts += [0] * (4 - len(parts))
     maj, mnr, pat, pre = parts[:4]
-    if pre_from_suffix is not None:
-        pre = pre_from_suffix
     return ((maj & 0xFF) << 24) | ((mnr & 0xFF) << 16) | ((pat & 0xFF) << 8) | (pre & 0xFF)
 
 
@@ -109,12 +144,11 @@ def unpack_version(v: int) -> str:
 
 
 def version_name(v: int) -> str:
-    """The packed version as firmware's `ota status` shows it: '1.18.0', or '1.18.0-pces2' with a pre byte."""
-    base = f"{(v >> 24) & 0xFF}.{(v >> 16) & 0xFF}.{(v >> 8) & 0xFF}"
-    pre = v & 0xFF
-    if pre:
-        return f"{base}-pces{pre}"
-    return base
+    """The packed version as firmware shows it: '1.18.0-pces_v1.2.3' (PCES layout), else '1.18.0'."""
+    if is_pces_packed(v):
+        x, y, z, a, b, c = unpack_pces_version(v)
+        return f"{x}.{y}.{z}-pces_v{a}.{b}.{c}"
+    return f"{(v >> 24) & 0xFF}.{(v >> 16) & 0xFF}.{(v >> 8) & 0xFF}"
 
 
 # ---------------------------------------------------------------------------

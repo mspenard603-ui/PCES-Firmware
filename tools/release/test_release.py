@@ -20,7 +20,7 @@ import release  # noqa: E402
 import test_make_delta as images  # noqa: E402
 
 EARLIER_TAG = "v1.18.0-pces1"
-NEW_TAG = "v1.18.0-pces2"
+NEW_TAG = "v1.18.0-pces_v1.1.0"
 BUILD_DATE = "6 Dec 2026"
 
 
@@ -136,14 +136,15 @@ def test_sums_cover_the_deltas(released):
 def test_an_image_built_with_another_version_is_refused(tmp_path):
     config = boards_config()
     for seed, board in enumerate(config["boards"], start=1):
-        make_board_files(tmp_path, board, config, seed * 7, new_tag="v1.18.0-pces9")
+        make_board_files(tmp_path, board, config, seed * 7, new_tag="v1.18.0-pces_v1.9.0")
     code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
                          str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
     assert code == 1
 
 
-def test_a_tag_without_a_release_number_is_refused(tmp_path):
-    code = release.main(["--tag", "v1.18.0", "--build", str(tmp_path), "--previous", str(tmp_path),
+@pytest.mark.parametrize("tag", ["v1.18.0", "v1.18.0-pces2", "v1.18.0-pces_v16.0.0"])
+def test_a_tag_not_in_the_release_form_is_refused(tmp_path, tag):
+    code = release.main(["--tag", tag, "--build", str(tmp_path), "--previous", str(tmp_path),
                          "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
     assert code == 1
 

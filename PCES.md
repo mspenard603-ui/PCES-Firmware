@@ -70,9 +70,10 @@ Since 2026-12-06 the SenseCAP Solar and MeshTower S1 V2 zips hold the `_pces_ota
 the same repeater plus firmware updates over the mesh (off until `set pces.ota on`; see "Firmware
 updates over the mesh" below), with the OTA bootloader. It has run on air on both.
 
-Releases after v1.18.0-pces1 are built by the `PCES Release` Action from a tag `vMAJOR.MINOR.PATCH-pcesN`
-(the MeshCore base version, then the PCES release number, which `ver` shows and the packed version
-carries in its last byte). Each board's zip then also holds `deltas/`: a `.mota` from every earlier
+Releases after v1.18.0-pces1 are built by the `PCES Release` Action from a tag `vX.Y.Z-pces_vA.B.C`:
+X.Y.Z the MeshCore version it is built on (changes only when MeshCore does), A.B.C the version of the
+PCES additions (v1.18.0-pces1 counts as PCES v1.0.0). `ver` shows the tag; the image's packed version
+carries both (docs/pces/ota.md, "Versions, releases and deltas"). Each board's zip then also holds `deltas/`: a `.mota` from every earlier
 release image of that board to the new one, checked by applying it, listed by body hash in
 `deltas/README.txt` and in the release's `images.json`. A pair too big to stage is listed as USB only.
 
@@ -254,7 +255,7 @@ RAM for the additions: about 1 KB (link stats) + 3.4 KB (load). No compiler warn
 ## New MeshCore release
 
 `git fetch upstream --tags && git rebase --rebase-merges --onto <new tag> 81dbae5 main`, build, run the
-host test, check on a bench node, then a new release (`<version>-pces1`).
+host test, check on a bench node, then a new release (`v<MeshCore version>-pces_v<PCES version>`).
 
 ## Test
 

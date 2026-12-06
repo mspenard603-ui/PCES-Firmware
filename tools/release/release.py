@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble a PCES release: one zip per board, with deltas from every earlier release's image.
 
-    python3 tools/release/release.py --tag v1.18.1-pces2 --build .pio/build \
+    python3 tools/release/release.py --tag v1.18.0-pces_v1.1.0 --build .pio/build \
         --previous previous-zips/ --out out/
 
 --build holds the PlatformIO build of each board's OTA env (<env>/firmware.hex and firmware.zip),
@@ -261,15 +261,21 @@ def release_notes(tag: str, entries: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Assemble the PCES release zips with deltas.")
-    parser.add_argument("--tag", required=True, help="the release tag, e.g. v1.18.1-pces2")
+    parser.add_argument("--tag", required=True, help="the release tag, e.g. v1.18.0-pces_v1.1.0")
     parser.add_argument("--build", type=Path, required=True, help="PlatformIO build dir (.pio/build)")
     parser.add_argument("--previous", type=Path, required=True, help="earlier releases' board zips")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--build-date", required=True, help="as `ver` shows it, e.g. '6 Dec 2026'")
     args = parser.parse_args(argv)
 
-    if not motalib.RELEASE_SUFFIX.search(args.tag):
-        print(f"error: {args.tag} is not a PCES release tag (vMAJOR.MINOR.PATCH-pcesN)", file=sys.stderr)
+    if not motalib.is_pces_release(args.tag):
+        print(f"error: {args.tag} is not a PCES release tag (vX.Y.Z-pces_vA.B.C: MeshCore X.Y.Z, PCES A.B.C)",
+              file=sys.stderr)
+        return 1
+    try:
+        motalib.pack_version(args.tag)
+    except ValueError as e:
+        print(f"error: {args.tag}: {e}", file=sys.stderr)
         return 1
     config = json.loads((HERE / "boards.json").read_text())
     args.out.mkdir(parents=True, exist_ok=True)

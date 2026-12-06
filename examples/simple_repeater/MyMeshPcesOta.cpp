@@ -132,20 +132,29 @@ static bool parseOtaOnOff(const char* text, bool* value) {
   return false;
 }
 
-// "1.18.1" from the packed MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre form, "1.18.1-pces2" when the pre
-// byte holds a PCES release number; "?" when unknown (0).
+// A packed version as text. PCES releases (vX.Y.Z-pces_vA.B.C: MeshCore X.Y.Z, PCES additions A.B.C)
+// use their own layout, X 4 bits | Y 6 | Z 6 | A 4 | B 6 | C 6, told apart from MeshCore's
+// MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre by its top 4 bits (MeshCore's are 0 while MAJOR < 16).
+// "1.18.0-pces_v1.2.3" or "1.18.0"; "?" when unknown (0). `out` holds at least VERSION_TEXT_MAX.
+#define VERSION_TEXT_MAX 32
+
 static void formatVersion(char* out, uint32_t packed) {
   if (packed == 0) {
     strcpy(out, "?");
     return;
   }
-  mesh::ota::FwVersion v = mesh::ota::FwVersion::unpack(packed);
-  if (v.prerelease != 0) {
-    sprintf(out, "%u.%u.%u-pces%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch,
-            (unsigned)v.prerelease);
-  } else {
-    sprintf(out, "%u.%u.%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch);
+  if ((packed >> 28) != 0) {
+    unsigned x = (packed >> 28) & 0x0F;
+    unsigned y = (packed >> 22) & 0x3F;
+    unsigned z = (packed >> 16) & 0x3F;
+    unsigned a = (packed >> 12) & 0x0F;
+    unsigned b = (packed >> 6) & 0x3F;
+    unsigned c = packed & 0x3F;
+    snprintf(out, VERSION_TEXT_MAX, "%u.%u.%u-pces_v%u.%u.%u", x, y, z, a, b, c);
+    return;
   }
+  mesh::ota::FwVersion v = mesh::ota::FwVersion::unpack(packed);
+  snprintf(out, VERSION_TEXT_MAX, "%u.%u.%u", (unsigned)v.major, (unsigned)v.minor, (unsigned)v.patch);
 }
 
 // For `ota image`: the identity of the running image, as a delta for it must name it. A .mota is
@@ -155,7 +164,7 @@ static void formatImage(char* out, const mesh::ota::SelfFwInfo& fw) {
     strcpy(out, "Err - this image has no EndF trailer (not an OTA build)");
     return;
   }
-  char version[24];
+  char version[VERSION_TEXT_MAX];
   formatVersion(version, fw.fw_version);
   char hash[2 * sizeof(fw.body_hash) + 1];
   for (size_t i = 0; i < sizeof(fw.body_hash); i++) {
@@ -317,7 +326,7 @@ bool MyMesh::handlePcesOtaCommand(const char* command, char* reply) {
     return true;
   }
   if (strcmp(command, "ota status") == 0) {
-    char staged[16];
+    char staged[VERSION_TEXT_MAX];
     char boot[40];
     formatVersion(staged, pces_ota.fwVersion());
     formatBoot(boot, pces_ota_self);

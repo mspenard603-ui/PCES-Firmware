@@ -179,11 +179,15 @@ and the bootloader on a device are not tested.
 
 ## Versions, releases and deltas
 
-A release tag is `vMAJOR.MINOR.PATCH-pcesN`: the MeshCore base version, then the PCES release number.
-`FIRMWARE_VERSION` is set to the tag at build (`ver` shows it), and `pio_endf.py` packs it into the
-`EndF` and every `.mota` as `MAJOR<<24 | MINOR<<16 | PATCH<<8 | N` (`motalib.pack_version`), so each
-release has its own version. The version is for people; what a delta is matched against is the body
-hash.
+A release tag is `vX.Y.Z-pces_vA.B.C`: X.Y.Z is the MeshCore version it is built on and changes only
+when MeshCore does; A.B.C is the version of the PCES additions. `FIRMWARE_VERSION` is set to the tag
+at build (`ver` shows it). `pio_endf.py` packs it into the `EndF` and every `.mota` in a PCES layout,
+`X 4 bits | Y 6 | Z 6 | A 4 | B 6 | C 6` (`motalib.pack_version`; INFO, `ota status` and `ota image`
+show it as `1.18.0-pces_v1.1.0`). MeshCore's own layout, `MAJOR<<24 | MINOR<<16 | PATCH<<8 | pre`,
+has 0 in its top 4 bits; a PCES version never does (X >= 1), so both read unambiguously. The first
+release, v1.18.0-pces1, predates this and its images carry plain 1.18.0 (PCES v1.0.0). Tools that know
+only MeshCore's layout (#2864's, `motatool`) show a PCES version wrongly. The version is for people;
+what a delta is matched against is the body hash.
 
 The `PCES Release` Action (`.github/workflows/pces-release.yml`, on a pushed tag) builds every board in
 `tools/release/boards.json` with `SOURCE_DATE_EPOCH` and that version, downloads the earlier releases'

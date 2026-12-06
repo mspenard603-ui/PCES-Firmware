@@ -62,25 +62,38 @@ def pair(tmp_path_factory):
     folder = tmp_path_factory.mktemp("images")
     old_body = body_bytes(1)
     old = image_bytes(old_body, SENSECAP, "v1.18.0-pces1")
-    new = image_bytes(small_change(old_body, 2), SENSECAP, "v1.18.1-pces2")
+    new = image_bytes(small_change(old_body, 2), SENSECAP, "v1.18.1-pces_v1.2.3")
     old_hex = write_hex(folder / "old.hex", old, SENSECAP.app_base)
     new_hex = write_hex(folder / "new.hex", new, SENSECAP.app_base)
     return old, new, old_hex, new_hex
 
 
-def test_pack_version_puts_the_release_number_in_the_pre_byte():
-    assert motalib.pack_version("v1.18.0-pces2") == 0x01120002
-    assert motalib.pack_version("1.18.1-pces12") == 0x0112010C
+def test_pces_release_uses_the_pces_layout():
+    # X 4 bits | Y 6 | Z 6 | A 4 | B 6 | C 6
+    assert motalib.pack_version("v1.18.0-pces_v1.2.3") == (1 << 28) | (18 << 22) | (0 << 16) | (1 << 12) | (2 << 6) | 3
 
 
-def test_pack_version_without_a_release_number_is_unchanged():
+def test_pces_release_reads_back():
+    assert motalib.version_name(motalib.pack_version("v1.19.4-pces_v2.10.33")) == "1.19.4-pces_v2.10.33"
+
+
+def test_meshcore_versions_keep_meshcore_layout():
     assert motalib.pack_version("1.16.0") == 0x01100000
     assert motalib.pack_version("1.16.0.2") == 0x01100002
-
-
-def test_version_name_reads_the_release_number_back():
-    assert motalib.version_name(0x01120002) == "1.18.0-pces2"
     assert motalib.version_name(0x01120000) == "1.18.0"
+
+
+def test_the_first_release_name_packs_as_its_images_do():
+    assert motalib.pack_version("v1.18.0-pces1") == 0x01120000
+
+
+def test_a_later_release_orders_after_the_first():
+    assert motalib.pack_version("v1.18.0-pces_v1.0.1") > motalib.pack_version("v1.18.0-pces1")
+
+
+def test_a_field_too_large_is_refused():
+    with pytest.raises(ValueError):
+        motalib.pack_version("v1.64.0-pces_v1.0.0")
 
 
 def test_delta_applies_to_the_new_image(pair):
@@ -102,7 +115,7 @@ def test_delta_carries_the_new_image_identity(pair):
     container = make_delta.make_delta(make_delta.load_image(old_hex), make_delta.load_image(new_hex))
     manifest = motalib.parse_container(container).manifest
     assert manifest.target_id == SENSECAP.target_id
-    assert manifest.fw_version == 0x01120102
+    assert manifest.fw_version == motalib.pack_version("v1.18.1-pces_v1.2.3")
     assert manifest.codec_id == motalib.CODEC_DETOOLS_INPLACE
 
 

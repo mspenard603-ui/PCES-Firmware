@@ -83,7 +83,7 @@ struct NeighbourInfo {
 #endif
 
 #ifndef FIRMWARE_VERSION
-  #define FIRMWARE_VERSION   "v1.18.0-pces1"   // PCES build: tells it apart from stock v1.18.0 in "ver"
+  #define FIRMWARE_VERSION   "v1.18.0-pces_v1.0.0"   // MeshCore v1.18.0 + PCES v1.0.0; release builds set the tag
 #endif
 
 #define FIRMWARE_ROLE "repeater"

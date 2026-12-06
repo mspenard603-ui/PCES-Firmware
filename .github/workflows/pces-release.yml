@@ -1,6 +1,6 @@
 name: PCES Release
 
-# Push a tag vMAJOR.MINOR.PATCH-pcesN (MeshCore base version, PCES release number) to build every
+# Push a tag vX.Y.Z-pces_vA.B.C (X.Y.Z: the MeshCore version it is built on; A.B.C: the PCES version) to build every
 # board in tools/release/boards.json with that version, make a delta from each earlier release's
 # image of the board to the new one, and leave a draft release with one zip per board, images.json
 # and the sums. Check the draft, edit its notes, then publish it.
