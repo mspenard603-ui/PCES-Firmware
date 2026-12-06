@@ -147,7 +147,7 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
         f"This image: body {new.body_hash.hex()} ({new.version}, len {new.body_len}).",
         "",
         "Send the .mota whose \"from body\" is the image the repeater runs. The repeater prints it:",
-        "    ota image        <board> <version> target <id> body <hash> len <bytes>",
+        "    ota image        <board> <version> target <id> body <hash> len <body length>",
         "(v1.18.0-pces1 has no `ota image`: it is the only image of that release, listed below.",
         "Its `ota status` shows a newer release's version as numbers such as 20.128.16: it reads only",
         "MeshCore's version layout. After the install the version reads correctly.)",
