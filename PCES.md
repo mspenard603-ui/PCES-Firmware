@@ -62,6 +62,11 @@ built from the same source and not yet tested. Inside the bundles:
 | Heltec T114, with display (nRF52840) | `Heltec_t114_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
 | Heltec T114, without display | `Heltec_t114_without_display_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
 | Heltec MeshSolar (nRF52840) | `Heltec_mesh_solar_repeater-v1.18.0-pces1-ota.zip`, `.uf2`, `.hex` | as the RAK4631 (`MESH_SOLAR_OTA`) |
+| SenseCAP Solar, **with firmware updates over the mesh** | `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces1.zip`: the OTA bootloader `update-sensecap_solar_p1_bootloader-*.uf2`, the repeater `.uf2`, `-dfu.zip`, `.hex` | bootloader once over USB (UF2), then the repeater; keep the `.hex` (deltas are made from it). Added 2026-12-06, built from `main` |
+| MeshTower S1 V2, **with firmware updates over the mesh** | `Heltec_tower_v2_repeater_pces_ota-v1.18.0-pces1.zip`: `update-heltec_t114_bootloader-*.uf2`, the repeater `.uf2`, `-dfu.zip`, `.hex` | as the SenseCAP OTA bundle |
+
+The two `_pces_ota` bundles are the same repeater plus firmware updates over the mesh (off until
+`set pces.ota on`; see "Firmware updates over the mesh" below), for the two boards it has run on air.
 
 Check a download: `sha256sum -c SHA256SUMS` next to the downloaded files.
 
