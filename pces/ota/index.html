@@ -1361,7 +1361,9 @@ only MeshCore's layout (#2864's, <code>motatool</code>) show a PCES version wron
 what a delta is matched against is the body hash.</p>
 <p>The <code>PCES Release</code> Action (<code>.github/workflows/pces-release.yml</code>, on a pushed tag) builds every board in
 <code>tools/release/boards.json</code> with <code>SOURCE_DATE_EPOCH</code> and that version, downloads the earlier releases'
-zips of those boards, and runs <code>tools/release/release.py</code>: per board one zip with the images, the
+zips of the boards with updates over the mesh, and runs <code>tools/release/release.py</code>. Boards without them
+(kind <code>nrf52</code> or <code>esp32</code> in boards.json) get a zip named <code>&lt;env&gt;_NO_OTA-&lt;tag&gt;.zip</code> with their USB,
+Bluetooth or Wi-Fi images and texts. For each board with them: one zip with the images, the
 OTA bootloader (carried over from the newest earlier zip), <code>install.txt</code>, <code>about.txt</code>, <code>SHA256SUMS</code>
 and <code>deltas/</code>, a <code>.mota</code> from each earlier release image to the new one. Every delta is checked by
 applying it (detools in-place, as the bootloader does) before it is written; one too big to stage
@@ -1390,8 +1392,11 @@ installed over USB.</p>
 over USB (its <code>update-*.uf2</code>).</p>
 <p><strong>Build reproducibly.</strong> A delta is made from the exact image a node runs (its <code>EndF</code> body hash).
 Libraries compile <code>__DATE__ __TIME__</code> into the image (RadioLib, Crypto's RNG: 11 bytes), so set
-<code>SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)</code> for every build: the same source then gives the same
-image, byte for byte, and a delta can be made from a rebuild. Without it, keep each flashed
+<code>SOURCE_DATE_EPOCH</code> for every build: the same source and the same value then give the same image,
+byte for byte, and a delta can be made from a rebuild. The release Action takes the time of the last
+commit that changed anything outside <code>docs/</code>, <code>tools/</code>, <code>.github/</code> and <code>*.md</code> (so a docs commit
+doesn't change the images); an annotated tag can pin it with a line <code>source-date-epoch: &lt;seconds&gt;</code>
+in its message, to rebuild a release with the images it already had. Without it, keep each flashed
 <code>firmware.hex</code> (or the <code>.bin</code> in the DFU <code>.zip</code>, which carries <code>EndF</code>) and make the next delta from it.</p>
 <p><strong>Hashes in software on nRF52.</strong> MeshCore builds nRF52 with <code>USE_CC310_HW_CRYPTO</code>, and <code>Utils::sha256</code>
 then runs on the CryptoCell, whose DMA reads RAM only. The OTA code hashes memory-mapped flash (the
