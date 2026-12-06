@@ -173,6 +173,9 @@ For a V4 already running a MeshCore repeater:
 | `load` | percent of time spent on TX / RX (decoded) / channel busy, then queue avg/max, for `1m` `15m` `1h` `24h` and `peak-Nh` (the busiest complete hour of the day, N hours ago). After a restart a window covers only the complete minutes / hours so far: a short one says so (`15m(4)`, `24h(3h)`), one that would repeat the window before it is left out, and `peak` appears from 2 hours |
 | `load clear` | empty the load history |
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |
+| `get pces.ota` / `set pces.ota on\|off` | `*_pces_ota` builds only: firmware updates over the mesh. Default **off**; on: answers `0x1E` from an admin, marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
+| `ota status` | `*_pces_ota` builds: what is staged (state, blocks, version), the boot state, and on nRF52 `bl: ok` or why it can't install |
+| `ota install` / `ota abort` | install the complete staged firmware and reboot / drop it. More in [`docs/pces/ota.md`](docs/pces/ota.md) |
 
 Over USB serial, `linkstats` prints every entry with RSSI and sample count, and `load` adds the
 held-by-airtime-budget share and the packet counts (rx, tx, flood, dup, err) per window.
@@ -187,6 +190,25 @@ Battery: no wake-ups are added. With `powersaving` off (the default) the MCU run
 continuously and the radio receives continuously anyway; the RSSI reads add about 1 ms of SPI work a
 second. With `powersaving on` the MCU sleeps between radio events: busy is then not sampled (its
 share reads "-", answer flag bit 3), the counter-based shares (TX, RX, queue, counts) still are.
+
+## Firmware updates over the mesh (beta)
+
+Built only by the `*_pces_ota` envs (`heltec_v4_repeater_pces_ota`, `SenseCap_Solar_repeater_pces_ota`,
+`Heltec_tower_v2_repeater_pces_ota`), not in the release images. A station logged in as the repeater's
+admin sends it a firmware delta (`.mota`) over LoRa, a block of 1 KB at a time, direct along a route the
+station chooses and never flooded; the repeater checks every block against the manifest, keeps what it
+has across a reboot, and installs only on `ota install` (which checks every block again first). Nothing
+is answered unless `set pces.ota on`.
+
+- **nRF52 (SenseCAP Solar, MeshTower S1 V2):** needs the OTA bootloader
+  (vk496/Adafruit_nRF52_Bootloader_OTAFIX, branch `feature/ota-delta-apply`; boards `sensecap_solar_p1`
+  and `heltec_t114`, the MeshTower's factory bootloader being the T114's), installed once over USB. In-place
+  deltas only, **no rollback**: a failed write needs USB or BLE at the node, so update only repeaters
+  someone can reach, with an image that has run on a bench unit.
+- **ESP32 (Heltec V4):** A/B slots; built, not yet run on air.
+- On air: SenseCAP Solar (2026-12-04/05) and MeshTower S1 V2 (2026-12-05/06), several updates over one
+  relay, power cut mid-transfer, wrong-board and wrong-base files refused. Spec and details:
+  [`docs/pces/ota.md`](docs/pces/ota.md).
 
 ## Build
 

@@ -1,20 +1,34 @@
 > ## PCES repeater firmware (beta)
 >
-> This repo is **official MeshCore v1.18.0** plus two measurements for PCES, the Path Computation
-> Element Service (a best-path service for MeshCore): a repeater measures how well it hears each
-> neighboring repeater, and how busy its channel is. It **sends nothing on its own**; it answers one
-> small anonymous request, only when the request comes direct. Everything else is stock MeshCore:
-> it repeats, adverts and takes CLI commands like any repeater, and keeps its settings when you
-> update.
+> This repo is **official MeshCore v1.18.0** plus what a repeater needs for PCES, the Path Computation
+> Element Service (a best-path service for MeshCore). It **sends nothing on its own**: everything below
+> answers only a request that comes direct. Everything else is stock MeshCore: it repeats, adverts and
+> takes CLI commands like any repeater, and keeps its settings when you update.
+>
+> What it adds:
+>
+> - **Link stats:** how well it hears each neighboring repeater (SNR, spread, weight, age), from the
+>   packets it receives anyway. Anonymous request `0x1C`; CLI `linkstats`. On by default.
+> - **Channel load:** how busy its channel is (TX, decoded RX and busy shares, TX queue) per minute
+>   and hour. Anonymous request `0x1D`; CLI `load`. On by default.
+> - **PCES marker:** its adverts carry feature 1 = `0xC5xx`, so PCES can tell which repeaters answer.
+> - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
+> - **Firmware updates over the mesh** (beta, separate builds, not in the release images): an admin's
+>   station sends a firmware delta (`.mota`) to the repeater over LoRa, direct along a route it chooses,
+>   never flooded; the repeater stages and checks it, and installs it only on `ota install`. Request
+>   `0x1E`, admin login required, off until `set pces.ota on`. Built for the Heltec V4 (ESP32),
+>   SenseCAP Solar and MeshTower S1 V2 (nRF52; these need the OTA bootloader, installed once over USB,
+>   and have no rollback). Run on air on the SenseCAP Solar and the MeshTower S1 V2, power cuts mid-transfer
+>   included; not yet on the V4. Spec: [docs/pces/ota.md](docs/pces/ota.md).
 >
 > - **Download:** [release v1.18.0-pces1](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces1):
 >   one zip per board (Heltec V3, V4, T114, MeshSolar, MeshTower S1 V2; RAK4631, RAK3401 1 W; SenseCAP Solar; Station G2, G3), with
 >   `install.txt` for that board.
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats.md),
->   [channel load](docs/pces/load.md).
+>   [channel load](docs/pces/load.md), [firmware updates over the mesh](docs/pces/ota.md).
 > - **Beta testers wanted:** tell us how it runs on your board:
 >   [open a beta report](https://github.com/mspenard603-ui/PCES-Firmware/issues/new?template=beta-report.yml).
-> - **Off switch:** `set pces.linkstats off`, `set pces.load off`. **Back to stock:** install stock
+> - **Off switch:** `set pces.linkstats off`, `set pces.load off`, `set pces.ota off`. **Back to stock:** install stock
 >   MeshCore v1.18.0 the same way.
 >
 > The source is on branch `main`; `git diff 81dbae5 main` shows every change.

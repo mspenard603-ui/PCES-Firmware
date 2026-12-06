@@ -5,9 +5,12 @@ logged in as its admin, keep it staged, and install it when that admin says so. 
 the route (direct, both ways), the order and the pace. Nothing is flooded. Nothing is sent unless the
 station asks, and nothing installs without a separate command.
 
-Status: built for the Heltec V4 (env `heltec_v4_repeater_pces_ota`) and the SenseCAP Solar (env
-`SenseCap_Solar_repeater_pces_ota`, nRF52, see Install on nRF52), host-tested, **not yet run on a
-device**. Request type `0x1E` is provisional until MeshCore allocates one.
+Status: built for the Heltec V4 (env `heltec_v4_repeater_pces_ota`), the SenseCAP Solar (env
+`SenseCap_Solar_repeater_pces_ota`) and the MeshTower S1 V2 (env `Heltec_tower_v2_repeater_pces_ota`;
+both nRF52, see Install on nRF52), host-tested. Run on air on the SenseCAP Solar (2026-12-04/05) and
+the MeshTower S1 V2 (2026-12-05/06): updates over one relay, installed and booted, a power cut
+mid-transfer resumed and installed. The V4 has not been run on air. Request type `0x1E` is provisional
+until MeshCore allocates one.
 
 ## What is reused
 
@@ -149,6 +152,11 @@ codec and base hash once more, clears the approval, applies the delta in place o
 - The SenseCAP is on S140 7.3.0, so its app starts at 0x27000, not #2864's 0x26000 (RAK4631, S140
   6.1.1): its env sets `-D MOTA_NRF52_APP_BASE_ADDR=0x27000`. The bootloader takes the app start from
   the SoftDevice at run time and needs no change for it.
+- The MeshTower S1 V2 is on S140 6.1.1 (app at 0x26000, the default). It ships with Heltec's T114
+  bootloader (Board-ID HT-n5262); the OTA bootloader's board `heltec_t114` builds for it unchanged.
+  That board drives P0.21 high at every boot (the Tower's battery-divider enable) and P0.15 low in BLE
+  DFU mode only (the Tower's PA enable). The Tower's external watchdog is fed right before the reboot
+  into the bootloader (`ota_before_reboot()`), so the apply starts with its whole interval.
 
 Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
 string only): `.mota` 1.8 KB, 13 blocks; (2) to a build with `MESH_DEBUG` and packet logging: patch
@@ -179,6 +187,10 @@ The first install is over USB; later ones can come over the mesh.
 `-D MOTA_HW_ID='"SenseCap_Solar"' -D MOTA_NRF52_APP_BASE_ADDR=0x27000`. Before its first update over
 the mesh the node needs the OTA bootloader (`make BOARD=sensecap_solar_p1` in the bootloader repo),
 installed over USB.
+
+`pio run -e Heltec_tower_v2_repeater_pces_ota`: the MeshTower S1 V2 repeater with the same flags and
+`-D MOTA_HW_ID='"Heltec_tower_v2"'` (app at 0x26000). Bootloader: `make BOARD=heltec_t114`, installed
+over USB (its `update-*.uf2`).
 
 **Build reproducibly.** A delta is made from the exact image a node runs (its `EndF` body hash).
 Libraries compile `__DATE__ __TIME__` into the image (RadioLib, Crypto's RNG: 11 bytes), so set
