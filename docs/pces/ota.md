@@ -205,6 +205,10 @@ between any two OTA builds of a board in its table; exit 2 when it is too big to
 
 ## Build
 
+The `EndF` hook (`tools/mota/pio_endf.py`) needs `intelhex` in PlatformIO's own Python on nRF52
+builds: `<platformio python> -m pip install intelhex` (for a venv install of PlatformIO,
+`<venv>/bin/pip install intelhex`). Without it the build stops at the `.hex`.
+
 `pio run -e heltec_v4_repeater_pces_ota`: the V4 repeater with `-D PCES_OTA -D OTA_FLASH_STORE
 -D MOTA_HW_ID='"Heltec_V4"'`, `src/helpers/ota/`, and the `EndF` post-build hook. The target id in a
 `.mota` is sha2-256:4 of the env name, so only images built from this env are accepted by it.
