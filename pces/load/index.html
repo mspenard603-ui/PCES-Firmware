@@ -1213,6 +1213,10 @@ flood dups, TX queue length), but only after a login (an ACL slot and a login ro
 totals since boot (a rate needs two polls, and a repeater up for 40 days shows its 40-day average),
 and without how busy the <strong>channel</strong> is: RX airtime counts decoded packets only, not collisions,
 packets too weak to decode, or other users of the frequency.</p>
+<p>This provides three important aspects to a mesh as a public good: 
+1. It provides mesh ops with numeric scores on how well various repeaters are doing
+2. Reduces flood packets
+3. Improves transmission and Ack success rates for clients</p>
 <h2 id="measurements">Measurements</h2>
 <p><code>src/helpers/LoadStats.{h,cpp}</code>, fed from simple_repeater <code>MyMesh::sampleLoad()</code> in the main loop:</p>
 <table>
