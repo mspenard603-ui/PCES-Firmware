@@ -1,20 +1,25 @@
 # PCES link statistics (firmware spec, v1)
 
-A repeater running this firmware measures how well it hears each neighboring repeater, from the
-packets it receives anyway, and answers one small anonymous request with the table. It sends
-nothing on its own.
+Using the packets it receives, a repeater running this firmware measures how well it hears each
+neighboring repeater and stores these stats in a table. It can then answerer small anonymous
+request with the table. This provides congestion information. It sends nothing on its own.
 
-Status: in the `v1.18.0-pces1` images (MeshCore v1.18.0 simple_repeater). Request type `0x1C` is
+This firmware is based on MeshCore v1.18.0 simple_repeater. Its added request type `0x1C` is
 provisional until MeshCore allocates one.
 
 ## Why
 
-PCES (Path Computation Element Service, named after RFC 4655) answers "what is the best path from
+PCES (Path Computation Element Service, named after RFC 4655) answers "What is the best path from
 A to B?" from measured link quality. A PCES server can measure links only near its own station: its
 own traces, what it hears, the neighbor tables it can reach. Whereas a repeater hears its own links all
 the time. Every flood packet it receives names the hop that just sent it (the last hash in the
 path), so it can measure **neighbor → itself** on every packet without transmitting. With the
 firmware on both ends, a link is measured both ways.
+
+This provides three important aspects to a mesh as a public good: 
+1. It provides mesh ops with numeric scores on how well various repeaters are doing
+2. Reduces flood packets
+3. Improves transmission and Ack success rates for clients
 
 ## Samples
 
