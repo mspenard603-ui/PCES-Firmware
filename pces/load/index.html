@@ -874,10 +874,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#cli-admin" class="md-nav__link">
+  <a href="#cli-admin-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CLI (admin)
+        CLI Admin Commands
       
     </span>
   </a>
@@ -1093,10 +1093,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#cli-admin" class="md-nav__link">
+  <a href="#cli-admin-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CLI (admin)
+        CLI Admin Commands
       
     </span>
   </a>
@@ -1318,13 +1318,13 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
 <li>Counts saturate at 65535; a window with no data reads 0 (its <code>covered min</code> in the window says so).</li>
 </ul>
 <h2 id="advert-marker">Advert Marker</h2>
-<p>Feature 1 bit <code>0x0008</code> (the <code>0xC5xx</code> family, <code>link-stats.md</code>): this repeater answers load
-requests. With link stats as well: <code>0xC50C</code>.</p>
-<h2 id="cli-admin">CLI (admin)</h2>
+<p>FEATURE_1 bit <code>0x0008</code> signals this repeater answers load requests. I.e., the <code>0xC5xx</code> PCES family,
+see also <code>link-stats.md</code>). With link stats as well the advert would be: <code>0xC50C</code>.</p>
+<h2 id="cli-admin-commands">CLI Admin Commands</h2>
 <table>
 <thead>
 <tr>
-<th>command</th>
+<th>COMMAND</th>
 <th></th>
 </tr>
 </thead>
