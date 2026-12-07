@@ -813,10 +813,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-request" class="md-nav__link">
+  <a href="#pces-server-request" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The request
+        PCES Server Request
       
     </span>
   </a>
@@ -824,10 +824,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-answer" class="md-nav__link">
+  <a href="#repeater-reply" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The answer
+        Repeater Reply
       
     </span>
   </a>
@@ -1049,10 +1049,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-request" class="md-nav__link">
+  <a href="#pces-server-request" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The request
+        PCES Server Request
       
     </span>
   </a>
@@ -1060,10 +1060,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-answer" class="md-nav__link">
+  <a href="#repeater-reply" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The answer
+        Repeater Reply
       
     </span>
   </a>
@@ -1165,7 +1165,7 @@ path-length byte): each repeater that relays a flood appends its hash, so <code>
 repeater that sent the copy just heard. A flood arriving with path <code>6E 8B F7</code> has hops = 3, sent by
 F7. A TRACE's path field holds SNR bytes instead (<code>snrs</code> of them, one for each hop completed so far).</p>
 <p>The following table outlines where, and where not, link data comes from:
-| packet | sender of this copy | sampled |
+| PACKET | SENDER | SAMPLED? |
 |---|---|---|
 | flood with hops ≥ 1, not TRACE | <code>path[hops-1]</code>, width <code>getPathHashSize()</code> | yes |
 | ADVERT with path count 0, repeater or room server | the advert's public key | yes (SNR only) |
@@ -1190,8 +1190,8 @@ legacy neighbor table is not touched.</p>
 <table>
 <thead>
 <tr>
-<th>field</th>
-<th>type</th>
+<th>FIELD</th>
+<th>TYPE</th>
 <th></th>
 </tr>
 </thead>
@@ -1251,9 +1251,13 @@ now. Pooling two entries: both aged to now, W = W₁ + W₂, the weighted mean, 
 W₁W₂/W · (mean₁ − mean₂)².</p>
 <p>Ages are differences of the repeater's clock. Setting the clock after samples were taken shifts them:
 a jump forward ages the whole table at once (set the clock before, or <code>linkstats clear</code> after).</p>
-<h2 id="the-request">The request</h2>
-<p>An anonymous request (<code>PAYLOAD_TYPE_ANON_REQ</code>, the mechanism of the stock regions / owner / clock
-requests): no login, no ACL slot. Its sub-type must be below <code>0x20</code> (<code>onAnonDataRecv</code> treats
+<h2 id="pces-server-request">PCES Server Request</h2>
+<p>Link-stats requests use an anonymous request (PAYLOAD_TYPE_ANON_REQ, sub-type 0x1C). This is the same
+packet type a client logs in with: the first data byte is either a password (a login) or, below 0x20,
+a query sub-type. Stock firmware answers regions (0x01), owner (0x02) and clock (0x03) queries this
+way, with no login and no ACL slot. Like those, a link-stats request is answered only when it arrives
+direct, never as a flood. </p>
+<p>Its sub-type must be below <code>0x20</code> (<code>onAnonDataRecv</code> treats
 <code>data[4] == 0 || data[4] &gt;= ' '</code> as a login password); stock uses <code>0x01</code>–<code>0x03</code>.</p>
 <p><strong><code>0x1C</code> = <code>ANON_REQ_TYPE_LINK_STATS</code></strong> (provisional).</p>
 <p>It is answered only when it arrived <strong>direct</strong>, and only while the stock <code>anon_limiter</code> allows it
@@ -1268,7 +1272,7 @@ one can make a repeater answer by flood.</p>
 <li><code>offset</code>, <code>count</code>: the entries wanted, sorted by W (aged to now), highest first.</li>
 <li><code>prefix_len</code>: key bytes per entry, 1 to 4.</li>
 </ul>
-<h2 id="the-answer">The answer</h2>
+<h2 id="repeater-reply">Repeater Reply</h2>
 <p><code>PAYLOAD_TYPE_RESPONSE</code>, direct on the reply path, little-endian:</p>
 <pre><code>[tag u32][clock u32][version = 1][flags u8][noise floor int8 dBm][half-life h u8]
 [uptime h u16][entries total u8][offset u8][count u8]          17 bytes
