@@ -1164,47 +1164,15 @@ included, before routing), with <code>snr = pkt-&gt;getSNR()</code> and <code>rs
 path-length byte): each repeater that relays a flood appends its hash, so <code>path[hops-1]</code> is the
 repeater that sent the copy just heard. A flood arriving with path <code>6E 8B F7</code> has hops = 3, sent by
 F7. A TRACE's path field holds SNR bytes instead (<code>snrs</code> of them, one for each hop completed so far).</p>
-<table>
-<thead>
-<tr>
-<th>packet</th>
-<th>sender of this copy</th>
-<th>sampled</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>flood with hops ≥ 1, not TRACE</td>
-<td><code>path[hops-1]</code>, width <code>getPathHashSize()</code></td>
-<td>yes</td>
-</tr>
-<tr>
-<td>ADVERT with path count 0, repeater or room server</td>
-<td>the advert's public key</td>
-<td>yes (SNR only)</td>
-</tr>
-<tr>
-<td>ADVERT with path count 0, any other type (companion, sensor)</td>
-<td></td>
-<td><strong>no</strong>: no public list of the phones a repeater hears</td>
-</tr>
-<tr>
-<td>other flood, path count 0</td>
-<td>the originator, not named</td>
-<td>no</td>
-</tr>
-<tr>
-<td>TRACE (direct) with snrs ≥ 1 SNR bytes in its path</td>
-<td>route hop snrs-1 (width <code>1 &lt;&lt; (flags &amp; 3)</code>)</td>
-<td>yes</td>
-</tr>
-<tr>
-<td>other direct packets</td>
-<td>not in the packet (the path holds the hops still ahead)</td>
-<td>no</td>
-</tr>
-</tbody>
-</table>
+<p>The following table describes where, and where not, link data comes from:
+| packet | sender of this copy | sampled |
+|---|---|---|
+| flood with hops ≥ 1, not TRACE | <code>path[hops-1]</code>, width <code>getPathHashSize()</code> | yes |
+| ADVERT with path count 0, repeater or room server | the advert's public key | yes (SNR only) |
+| ADVERT with path count 0, any other type (companion, sensor) | | <strong>no</strong>: no public list of the phones a repeater hears |
+| other flood, path count 0 | the originator, not named | no |
+| TRACE (direct) with snrs ≥ 1 SNR bytes in its path | route hop snrs-1 (width <code>1 &lt;&lt; (flags &amp; 3)</code>) | yes |
+| other direct packets | not in the packet (the path holds the hops still ahead) | no |</p>
 <p>Last hops are always relays, so apart from zero-hop adverts only repeaters and room servers are
 counted. A hash equal to the repeater's own is skipped.</p>
 <h2 id="keys">Keys</h2>
