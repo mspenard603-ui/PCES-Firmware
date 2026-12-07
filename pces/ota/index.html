@@ -917,6 +917,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#esp32-boards-station-g3-built-2026-12-07-not-yet-run-on-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#install-on-nrf52" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1062,6 +1073,17 @@
     <span class="md-ellipsis">
       
         Rollback (ESP32)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-boards-station-g3-built-2026-12-07-not-yet-run-on-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)
       
     </span>
   </a>
@@ -1275,6 +1297,26 @@ so a new image boots <strong>pending verify</strong> and:</p>
 <code>ota status</code> and INFO say "pending verify, N min left" or "last update rolled back". This applies
 to every new image, also one installed with <code>start ota</code> over WiFi. An image flashed over USB (otadata
 erased) is not affected.</p>
+<h2 id="esp32-boards-station-g3-built-2026-12-07-not-yet-run-on-a-device">ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)</h2>
+<p>Env <code>Station_G3_ESP32_repeater_pces_ota</code> (<code>variants/station_g3_esp32</code>, hardware id <code>Station_G3_ESP32</code>).
+It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
+and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x290000.</p>
+<ul>
+<li>The image is 1,240,504 bytes with EndF (94.6 % of a slot; the release build without OTA is
+  93.1 %). A delta <code>.mota</code> is staged sector-aligned at the top of the spare slot and decoded into its
+  bottom (<code>OtaStoreFlashEsp32::layout</code>), so the room for a <code>.mota</code> is the slot less the new image,
+  rounded up to a 4 KB sector: <strong>about 68 KB</strong>. <code>make_delta</code> checks the same rule and exits 2 above it.</li>
+<li>The delta is detools <strong>sequential</strong> (codec 1, <code>crle</code>), made from the two <code>firmware.bin</code> files (the
+  release zips' <code>-update.bin</code>): no apply workspace, the old image is read from the running slot.
+  Between two builds differing only in version it is one block (1,044 bytes); the firmware's own
+  <code>detools.c</code>, compiled on the host, rebuilt the new image byte for byte from it.</li>
+<li>A full image (codec 0) fits too (payload at the slot's bottom, header at its top) but is ~1,210
+  blocks: not practical over LoRa.</li>
+<li>Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
+  30 minutes. That holds for a Wi-Fi <code>start ota</code> update of this build too.</li>
+<li><code>make_delta</code> marks the board untested and says so until it has run on a device (bench first:
+  zero hops, then one relay, a power cut mid-transfer, install, confirm, and a rollback).</li>
+</ul>
 <h2 id="install-on-nrf52">Install on nRF52</h2>
 <p>One app slot, so the firmware cannot write the new image itself. #2864's nRF52 path is used as it is:
 the received <code>.mota</code> is staged in the free flash below the file system (<code>OtaStoreFlashNrf52</code>,
