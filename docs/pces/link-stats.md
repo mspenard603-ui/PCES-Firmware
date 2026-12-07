@@ -31,6 +31,7 @@ path-length byte): each repeater that relays a flood appends its hash, so `path[
 repeater that sent the copy just heard. A flood arriving with path `6E 8B F7` has hops = 3, sent by
 F7. A TRACE's path field holds SNR bytes instead (`snrs` of them, one for each hop completed so far).
 
+The following table describes where, and where not, link data comes from:
 | packet | sender of this copy | sampled |
 |---|---|---|
 | flood with hops ≥ 1, not TRACE | `path[hops-1]`, width `getPathHashSize()` | yes |
