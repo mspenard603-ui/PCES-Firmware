@@ -145,7 +145,16 @@ The repeater's neighbours share the channel. A sender transmits only as the sess
   `min(relays + 1, 3) × (airtime + 5 × airtime × 0.3) × 2`. The factor 2 halved the fragments lost
   over one relay (15 % to 8 %, 2026-12-04/05) without lengthening the transfer.
 - **Answer timeout:** `(relays + 1) × hop(request) + 0.3 s + (relays + 1) × hop(answer) + 3 s`, with
-  hop(x) = airtime(x) × (1 + 5 × 0.3).
+  hop(x) = airtime(x) × (1 + 5 × 0.3), counted from the moment the request leaves the radio. Take
+  airtime(answer) for the **largest answer** (a full STATUS: 141 bytes before encryption), whatever was
+  asked, as Commsol does. Over one relay at SF7 / 62.5 kHz that is 7.4 s; with each op's own answer size
+  INFO would get 6.0 s, and an INFO answered after 4.3 s on air (2026-12-07, a first wadamesh run) used
+  most of that margin: the radio time is at most 2.2 s, the rest is queueing and listen-before-talk at
+  either end.
+- **A late answer still counts.** Keep listening after a timeout. An answer that arrives later matches
+  its request by the tag (the request's timestamp), and what it says is true when it arrives: use it
+  (INFO, STATUS and a DATA answer's fragment mask describe the repeater's state, and the next window is
+  planned from the newest one), rather than taking the timeout as a loss.
 - **Airtime:** the LoRa time on air of the encrypted packet: the request plus its 4-byte timestamp
   rounded up to 16-byte blocks, plus about 16 bytes of header, hashes and MAC, plus the path
   (relays × hash width), at the radio's SF, bandwidth, coding rate and preamble.
