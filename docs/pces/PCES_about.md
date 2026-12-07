@@ -11,6 +11,11 @@ end. Clients ask it for a **Best Path** and use the answer as a contact's route.
 Optionally, and the reason for the PCES firmware, repeaters can also report the links they hear
 and their channel load. With those, a Best Path can avoid overloaded repeaters.
 
+This provides three important aspects to a mesh as a public good: 
+1. It provides mesh ops with numeric scores on how well various repeaters are doing
+2. Reduces flood packets
+3. Improves transmission and Ack success rates for clients
+
 Packet formats and bit codes: [PCES_protocol_spec.md](PCES_protocol_spec.md).
 
 ## Data collection
