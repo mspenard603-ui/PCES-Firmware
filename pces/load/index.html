@@ -860,30 +860,13 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Repeater Reply">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#version-2-the-packet-pool" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Version 2: the packet pool
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
   <a href="#advert-marker" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Advert marker
+        Advert Marker
       
     </span>
   </a>
@@ -1096,30 +1079,13 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Repeater Reply">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#version-2-the-packet-pool" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Version 2: the packet pool
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
   <a href="#advert-marker" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Advert marker
+        Advert Marker
       
     </span>
   </a>
@@ -1305,8 +1271,11 @@ one can make a repeater answer by flood.</p>
 <p>Data sequencing after MeshCore's 4-byte timestamp:</p>
 <pre><code>[0x1D][reply_path_len][reply_path…][version = 1 or 2]
 </code></pre>
-<p>Version 2 asks for the packet pool tail as well (below); a repeater without it ignores the request.</p>
+<p>Version 1 is load stats; whereas,
+Version 2 asks for packet pool stats to be appended (below); a repeater without it ignores the request.</p>
 <h2 id="repeater-reply">Repeater Reply</h2>
+<p>The reply's version byte is the version asked for. </p>
+<p><strong>(Version 1: load stats)</strong></p>
 <p><code>PAYLOAD_TYPE_RESPONSE</code>, direct on the reply path, little-endian, 128 bytes:</p>
 <pre><code>[tag u32][clock u32][version = 1][flags u8][noise floor int8 dBm][busy threshold dB u8]
 [airtime factor ×10 u8][uptime h u16][queue now u8][pool free u8][peak ago h u8]     18 bytes
@@ -1316,9 +1285,11 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
          [queue avg ×10 u8][queue max u8]
 </code></pre>
 <ul>
-<li><code>flags</code>: bit 0, load on (always 1 in an answer); bit 1, busy sampling active (noise floor
-  calibrated, power saving off); bit 2, listen-before-talk on (interference threshold &gt; 0 or CAD),
-  i.e. it waits while the channel is busy; bit 3, power saving on (busy not sampled).</li>
+<li><code>flags</code>:</li>
+<li>bit 0, load on (always 1 in an answer)</li>
+<li>bit 1, busy sampling active (noise floor calibrated, power saving off) </li>
+<li>bit 2, listen-before-talk on (interference threshold &gt; 0 or CAD), i.e. it waits while the channel is busy</li>
+<li>bit 3, power saving on (busy not sampled)</li>
 <li>A window covers only complete minutes or hours; <code>covered min</code> says how many (after a reboot the
   15 min window may cover 3). An empty window is all zero with busy <code>0xFFFF</code>; busy <code>0xFFFF</code> also
   means no sample was taken.</li>
@@ -1327,14 +1298,14 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
   before the last complete one (<code>0xFF</code>: none yet).</li>
 <li><code>pool free</code>: free packet buffers; 0 means received packets are being dropped.</li>
 </ul>
-<h3 id="version-2-the-packet-pool">Version 2: the packet pool</h3>
-<p>The answer's version byte is the version asked for. Version 2 appends 16 bytes (144 in all):</p>
+<p><strong>(Version 2: packet pool stats)</strong></p>
+<p>Version 2 appends 16 bytes (144 in all):</p>
 <pre><code>[pool size u8][most in use, last hour u8][most in use, last 24 h u8][reserved u8 = 0]
 [no free buffer: 1 min u16][15 min u16][1 h u16][24 h u16][busiest hour u16]
 [queue full, 24 h u16]
 </code></pre>
 <ul>
-<li>The pool holds every packet the repeater has received and not yet handled, has queued to
+<li>A repeater's TX pool holds every packet the repeater has received and not yet handled, has queued to
   send, or is building. Stock MeshCore makes 32 (<code>PACKET_POOL_SIZE</code>, a build flag in this
   firmware: <code>-D PACKET_POOL_SIZE=64</code>). The buffers come from the heap at start, about 260 bytes
   each, so they don't show in the build's RAM figure.</li>
@@ -1346,7 +1317,7 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
 <li><code>queue full</code>: packets dropped because the send or receive queue was full.</li>
 <li>Counts saturate at 65535; a window with no data reads 0 (its <code>covered min</code> in the window says so).</li>
 </ul>
-<h2 id="advert-marker">Advert marker</h2>
+<h2 id="advert-marker">Advert Marker</h2>
 <p>Feature 1 bit <code>0x0008</code> (the <code>0xC5xx</code> family, <code>link-stats.md</code>): this repeater answers load
 requests. With link stats as well: <code>0xC50C</code>.</p>
 <h2 id="cli-admin">CLI (admin)</h2>
