@@ -27,7 +27,7 @@
     
     
       
-        <title>PCES Link Statistics (firmware spec: v1) - MeshCore Docs</title>
+        <title>PCES Link Statistics (version 1) - MeshCore Docs</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#pces-link-statistics-firmware-spec-v1" class="md-skip">
+        <a href="#pces-link-statistics-version-1" class="md-skip">
           Skip to content
         </a>
       
@@ -105,7 +105,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              PCES Link Statistics (firmware spec: v1)
+              PCES Link Statistics (version 1)
             
           </span>
         </div>
@@ -725,7 +725,7 @@
   <span class="md-ellipsis">
     
   
-    PCES Link Statistics (firmware spec: v1)
+    PCES Link Statistics (version 1)
   
 
     
@@ -743,7 +743,7 @@
   <span class="md-ellipsis">
     
   
-    PCES Link Statistics (firmware spec: v1)
+    PCES Link Statistics (version 1)
   
 
     
@@ -838,7 +838,7 @@
   <a href="#advert-marker" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Advert marker
+        Advert Marker
       
     </span>
   </a>
@@ -846,10 +846,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#cli-admin" class="md-nav__link">
+  <a href="#cli-admin-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CLI (admin)
+        CLI Admin Commands
       
     </span>
   </a>
@@ -860,7 +860,7 @@
   <a href="#requester-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Requester rules
+        Requester Rules
       
     </span>
   </a>
@@ -868,10 +868,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#open-questions" class="md-nav__link">
+  <a href="#open-development-questions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Open questions
+        Open Development Questions
       
     </span>
   </a>
@@ -1074,7 +1074,7 @@
   <a href="#advert-marker" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Advert marker
+        Advert Marker
       
     </span>
   </a>
@@ -1082,10 +1082,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#cli-admin" class="md-nav__link">
+  <a href="#cli-admin-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CLI (admin)
+        CLI Admin Commands
       
     </span>
   </a>
@@ -1096,7 +1096,7 @@
   <a href="#requester-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Requester rules
+        Requester Rules
       
     </span>
   </a>
@@ -1104,10 +1104,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#open-questions" class="md-nav__link">
+  <a href="#open-development-questions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Open questions
+        Open Development Questions
       
     </span>
   </a>
@@ -1139,7 +1139,7 @@
   
 
 
-<h1 id="pces-link-statistics-firmware-spec-v1">PCES Link Statistics (firmware spec: v1)</h1>
+<h1 id="pces-link-statistics-version-1">PCES Link Statistics (version 1)</h1>
 <p>Using the packets it receives, a repeater running this firmware measures how well it hears each
 neighboring repeater and stores these stats in a table. It can then answerer small anonymous
 request with the table. This provides important link quality information. It sends nothing on
@@ -1287,15 +1287,14 @@ one can make a repeater answer by flood.</p>
 <li>A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones. A
   full table takes 3 or 4 requests (<code>offset</code>).</li>
 </ul>
-<h2 id="advert-marker">Advert marker</h2>
-<p>With link stats on, the repeater's adverts carry feature 1 (<code>AdvertDataBuilder</code> feature field,
-flag <code>0x20</code>, 2 of the 32 appdata bytes). Stock firmware parses and skips it. The PCES marker
-family is <code>0xC5xx</code>:</p>
+<h2 id="advert-marker">Advert Marker</h2>
+<p>With link stats on, the repeater's adverts carry FEATURE 1 bytes. Stock firmware parses and 
+skips it. The PCES marker family is <code>0xC5xx</code>:</p>
 <table>
 <thead>
 <tr>
-<th>feature 1</th>
-<th>meaning</th>
+<th>FEATURE 1</th>
+<th>MEANING</th>
 </tr>
 </thead>
 <tbody>
@@ -1322,22 +1321,22 @@ family is <code>0xC5xx</code>:</p>
 </tbody>
 </table>
 <p>This firmware sets <code>0xC504</code> (link stats), <code>0xC508</code> (load) or <code>0xC50C</code> (both).</p>
-<h2 id="cli-admin">CLI (admin)</h2>
+<h2 id="cli-admin-commands">CLI Admin Commands</h2>
 <table>
 <thead>
 <tr>
-<th>command</th>
+<th>COMMAND</th>
 <th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>get pces.linkstats</code> / <code>set pces.linkstats on\|off</code></td>
-<td>default on. Off: no samples, no answers, no marker bit (from the next advert). Saved in <code>/pces_ls</code></td>
+<td>default ON. Off: no samples, no replies, no advert marker. Saved in <code>/pces_ls</code></td>
 </tr>
 <tr>
 <td><code>linkstats [N]</code></td>
-<td>the table, highest weight first, from entry N. Over the air: a legend line (<code>N links: key SNR/sd dB, w=weight, age</code>), about 4 rows, then <code>more: linkstats N</code> if rows were left out. <code>key?</code>: not resolved yet</td>
+<td>linkstats table, highest weight first, from entry N. Over the air: a legend line (<code>N links: key SNR/sd dB, w=weight, age</code>), about 4 rows, then <code>more: linkstats N</code> if rows were left out. <code>key?</code>: not resolved yet</td>
 </tr>
 <tr>
 <td><code>linkstats clear</code></td>
@@ -1346,20 +1345,19 @@ family is <code>0xC5xx</code>:</p>
 </tbody>
 </table>
 <p>Over USB serial, <code>linkstats</code> lists every entry with RSSI and sample count.</p>
-<h2 id="requester-rules">Requester rules</h2>
-<p>What a client asking for this data should do (PCES in Commsol follows these):</p>
+<h2 id="requester-rules">Requester Rules</h2>
+<p>What a client (e.g., PCES server) asking for this data should do:</p>
 <ul>
 <li>Only ask repeaters whose adverts carry the <code>0x0004</code> bit.</li>
 <li>Send <strong>direct</strong> only, over a known route; never flood the request (it would not be answered,
   and floods cost every repeater airtime).</li>
 <li>At most once a day per repeater for a full table, pages a minute apart; keep the total request
-  rate low (Commsol: at most 6 an hour, shared with the load requests).</li>
+  rate low (guidance: at most 6 an hour, shared with the load requests).</li>
 <li>Copies of one packet heard a few seconds apart are not independent samples: cap how much W counts.</li>
 </ul>
-<h2 id="open-questions">Open questions</h2>
+<h2 id="open-development-questions">Open Development Questions</h2>
 <ul>
 <li>32 entries: enough for a hilltop repeater?</li>
-<li>Should TRACE samples count for more than flood copies? (Same measurement, so for now the same.)</li>
 <li>Reboots empty the table; saving it would wear the flash, so not in v1.</li>
 </ul>
 
