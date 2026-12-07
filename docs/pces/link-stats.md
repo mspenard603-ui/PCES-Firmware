@@ -5,8 +5,8 @@ neighboring repeater and stores these stats in a table. It can then answerer sma
 request with the table. This provides important link quality information. It sends nothing on
 its own.
 
-This firmware is based on MeshCore v1.18.0 simple_repeater. Its added request type `0x1C` is
-provisional until MeshCore allocates one.
+This firmware is based on MeshCore v1.18.0 simple_repeater; 'stock' here is in reference to this.
+The added PCES request type `0x1C` is provisional until MeshCore allocates one.
 
 ## Why
 
@@ -41,7 +41,9 @@ The following table outlines where, and where not, link data comes from:
 | TRACE (direct) with snrs ≥ 1 SNR bytes in its path | route hop snrs-1 (width `1 << (flags & 3)`) | yes |
 | other direct packets | not in the packet (the path holds the hops still ahead) | no |
 
-Sample Filtering: a copy is sampled when its sender is named in the packet, is a relay (repeater or room server), and isn't this repeater itself. The only copies naming a sender that isn't a relay are zero-hop adverts from companions and sensors, which are left out for privacy.
+Sample Filtering: a copy is sampled when its sender is named in the packet, is a relay (repeater 
+or room server), and isn't this repeater itself. The only copies naming a sender that isn't a relay
+are zero-hop adverts from companions and sensors, which are left out for privacy.
 
 ## Keys
 
@@ -98,16 +100,15 @@ a query sub-type. Stock firmware answers regions (0x01), owner (0x02) and clock 
 way, with no login and no ACL slot. Like those, a link-stats request is answered only when it arrives
 direct, never as a flood. 
 
-Its sub-type must be below `0x20` (`onAnonDataRecv` treats
-`data[4] == 0 || data[4] >= ' '` as a login password); stock uses `0x01`–`0x03`.
+Its sub-type must be below `0x20` and stock firmware uses `0x01`–`0x03`. Therefore,
 
 **`0x1C` = `ANON_REQ_TYPE_LINK_STATS`** (provisional).
 
-It is answered only when it arrived **direct**, and only while the stock `anon_limiter` allows it
+It is answered only when it arrived **direct**, and only while the rate limiting `anon_limiter` allows it
 (4 per 3 minutes, shared with the other anonymous requests). A flood request gets no answer, so no
 one can make a repeater answer by flood.
 
-Plaintext after MeshCore's 4-byte timestamp:
+Data sequencing after MeshCore's 4-byte timestamp:
 
 ```
 [0x1C][reply_path_len][reply_path…][version = 1][offset u8][count u8][prefix_len u8]
