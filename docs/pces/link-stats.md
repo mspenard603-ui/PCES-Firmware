@@ -2,7 +2,8 @@
 
 Using the packets it receives, a repeater running this firmware measures how well it hears each
 neighboring repeater and stores these stats in a table. It can then answerer small anonymous
-request with the table. This provides congestion information. It sends nothing on its own.
+request with the table. This provides important link quality information. It sends nothing on
+its own.
 
 This firmware is based on MeshCore v1.18.0 simple_repeater. Its added request type `0x1C` is
 provisional until MeshCore allocates one.
