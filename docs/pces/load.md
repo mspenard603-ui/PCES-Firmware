@@ -168,22 +168,14 @@ this repeater answers load requests. With link stats as well the advert would be
 Over USB serial, `load` also prints the noise floor, the held share and the packet counts.
 
 ## Requester rules
-
+What a client (e.g., PCES server) asking for this data should do:
 - Only ask repeaters whose adverts carry the `0x0008` bit.
 - Direct only, over a known route; never flood the request.
-- At most once an hour per repeater; keep the total low (Commsol: at most 6 requests an hour,
+- At most once an hour per repeater; keep the total low (guidance: at most 6 requests an hour,
   shared with link stats). The answer holds a day of hourly history, so hourly pulls give a daily
   profile.
 
-## Planned use in PCES
-
-- Best path: a per-relay factor next to the link metric, e.g. delivery odds e^(−2b) for a relay
-  with busy share b, or ruling out relays above a busy limit.
-- Trace planning: hold a trace back when a relay on its route reported a busy hour.
-- Bots: stretch their gaps while the repeaters around the station are busy.
-
 ## Open questions
 
-- Is 6 dB the right threshold? A bench check (busy share on a quiet channel, then at a known packet
-  rate) should set it.
+- Is 6 dB the right threshold? 
 - 20 samples a second suits packets of ~100 ms and up (SF7 / 62.5 kHz); faster settings may need more.
