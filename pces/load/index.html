@@ -896,17 +896,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#planned-use-in-pces" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Planned use in PCES
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#open-questions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1108,17 +1097,6 @@
     <span class="md-ellipsis">
       
         Requester rules
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#planned-use-in-pces" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Planned use in PCES
       
     </span>
   </a>
@@ -1346,24 +1324,15 @@ this repeater answers load requests. With link stats as well the advert would be
 </table>
 <p>Over USB serial, <code>load</code> also prints the noise floor, the held share and the packet counts.</p>
 <h2 id="requester-rules">Requester rules</h2>
-<ul>
-<li>Only ask repeaters whose adverts carry the <code>0x0008</code> bit.</li>
-<li>Direct only, over a known route; never flood the request.</li>
-<li>At most once an hour per repeater; keep the total low (Commsol: at most 6 requests an hour,
+<p>What a client (e.g., PCES server) asking for this data should do:
+- Only ask repeaters whose adverts carry the <code>0x0008</code> bit.
+- Direct only, over a known route; never flood the request.
+- At most once an hour per repeater; keep the total low (guidance: at most 6 requests an hour,
   shared with link stats). The answer holds a day of hourly history, so hourly pulls give a daily
-  profile.</li>
-</ul>
-<h2 id="planned-use-in-pces">Planned use in PCES</h2>
-<ul>
-<li>Best path: a per-relay factor next to the link metric, e.g. delivery odds e^(−2b) for a relay
-  with busy share b, or ruling out relays above a busy limit.</li>
-<li>Trace planning: hold a trace back when a relay on its route reported a busy hour.</li>
-<li>Bots: stretch their gaps while the repeaters around the station are busy.</li>
-</ul>
+  profile.</p>
 <h2 id="open-questions">Open questions</h2>
 <ul>
-<li>Is 6 dB the right threshold? A bench check (busy share on a quiet channel, then at a known packet
-  rate) should set it.</li>
+<li>Is 6 dB the right threshold? </li>
 <li>20 samples a second suits packets of ~100 ms and up (SF7 / 62.5 kHz); faster settings may need more.</li>
 </ul>
 
