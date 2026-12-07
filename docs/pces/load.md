@@ -152,12 +152,12 @@ Version 2 appends 16 bytes (144 in all):
 
 ## Advert Marker
 
-Feature 1 bit `0x0008` (the `0xC5xx` family, `link-stats.md`): this repeater answers load
-requests. With link stats as well: `0xC50C`.
+FEATURE_1 bit `0x0008` signals this repeater answers load requests. I.e., the `0xC5xx` PCES family,
+see also `link-stats.md`). With link stats as well the advert would be: `0xC50C`.
 
-## CLI (admin)
+## CLI Admin Commands
 
-| command | |
+| COMMAND | |
 |---|---|
 | `get pces.load` / `set pces.load on\|off` | default on. Off: no sampling, no answers, no marker bit (from the next advert). Saved with `pces.linkstats` in `/pces_ls` |
 | `load` | `tx/rx/busy` % and queue `avg/max` for `1m` `15m` `1h` `24h` and `peak-Nh`. A window shorter than its name says what it covers (`15m(4)`, `24h(3h)`); one that would repeat the window before it is left out; `peak` from 2 complete hours |
