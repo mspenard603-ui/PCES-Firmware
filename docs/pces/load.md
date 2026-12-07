@@ -1,26 +1,26 @@
-# PCES channel load (firmware spec, v1)
+# PCES Channel Load (version 1)
 
 A repeater running this firmware keeps a history of how busy it and its channel are: its own TX
 airtime, the airtime of packets it decodes, how often the channel is busy, its TX queue and packet
-counts, per minute for the last hour and per hour for the last day. Anyone can read it with one
-small anonymous request. It sends nothing on its own.
+counts, per minute for the last hour and per hour for the last day. This provides important
+congestion information. Anyone can read it with one small anonymous request. It sends nothing on
+its own.
 
-Status: in the `v1.18.0-pces1` images (MeshCore v1.18.0 simple_repeater); first run on hardware
-2026-11-21. Request type `0x1D` is provisional until MeshCore allocates one.
+This firmware is based on MeshCore v1.18.0 simple_repeater; 'stock' here is in reference to this.
+The added PCES request type 0x1D is provisional until MeshCore allocates one.
 
 ## Why
 
-PCES picks paths by link quality. A path over strong links through a repeater whose channel is
+PCES picks best paths by link quality. A path over strong links through a repeater whose channel is
 busy still loses packets to collisions and waits: LoRa behaves roughly like ALOHA, where the share
-of packets that get through falls as e^(−2G) with offered load G. PCES can't make other nodes send
-less, but it can route around busy repeaters and hold its own traffic back where and when the
+of packets that get through falls as e<sup>−2G</sup> with offered load G. PCES can't make other nodes
+send less, but it can route around busy repeaters and hold its own traffic back where and when the
 channel is busy.
 
 Stock MeshCore counts much of this already (the status response: airtime totals, packet counts,
-flood dups, TX queue length), but only after a login (an ACL slot and a login round trip), only as
-totals since boot (a rate needs two polls, and a repeater up for 40 days shows its 40-day average),
-and without how busy the **channel** is: RX airtime counts decoded packets only, not collisions,
-packets too weak to decode, or other users of the frequency.
+flood dups, TX queue length), but only after a login, only as totals since boot (a rate needs 
+two polls), and without how busy the **channel** is: RX airtime counts decoded packets only, not 
+collisions, packets too weak to decode, or other users of the frequency.
 
 This provides three important aspects to a mesh as a public good: 
 1. It provides mesh ops with numeric scores on how well various repeaters are doing
@@ -29,9 +29,9 @@ This provides three important aspects to a mesh as a public good:
 
 ## Measurements
 
-`src/helpers/LoadStats.{h,cpp}`, fed from simple_repeater `MyMesh::sampleLoad()` in the main loop:
+Measurements take place in `src/helpers/LoadStats.{h,cpp}`, fed from `MyMesh::sampleLoad()` in the main loop:
 
-| | how | from |
+| | HOW | FROM |
 |---|---|---|
 | TX share | own transmit airtime | `Dispatcher::getTotalAirTime()` differences |
 | RX share | airtime of decoded packets (estimated from their length) | `getReceiveAirTime()` |
@@ -42,27 +42,40 @@ This provides three important aspects to a mesh as a public good:
 
 - Busy is sampled only while the radio is receiving (so its own TX never counts as busy) and only
   once the noise floor is calibrated.
-- The 6 dB threshold misses LoRa packets weaker than about SNR +5 dB (RSSI over the channel
-  bandwidth rises by 10·log10(1 + 10^(SNR/10)) dB). Weak packets it decodes are still in the RX
-  share. Busy is a lower bound on channel occupancy.
+- A packet only lifts the measured RSSI by 6 dB once its SNR is about +5 dB or better, so weaker
+  packets aren't counted as busy. Packets the radio actually decodes are still counted, in the RX
+  share. Busy is a lower bound on channel occupancy. (RSSI rises by 10·log10(1 + 10<sup>SNR/10</sup>) dB.)
 - Interference (another system, a noisy neighbor) shows as busy without RX.
 
-## Battery
+## Battery Consumption
 
 No wake-ups, timers or transmissions are added; sampling runs inside the existing main loop.
 
 - `powersaving off` (the default): the MCU loops continuously and the radio receives continuously
-  anyway. 20 RSSI reads a second are about 1 ms of SPI work a second.
+  anyway. The 20 RSSI reads a second needed for busy_share are about 1 ms of SPI work per second.
 - `powersaving on`: the MCU sleeps between radio events, so the loop runs mostly right after a
   packet; busy samples would be biased high, and sampling on a timer would add wake-ups. Busy is
   therefore **not sampled** (busy `0xFFFF`, flag bit 3). TX, RX, held, queue and counts come from
   counters and stay exact.
 
-## History
+## Statistical History
 
-One bucket per minute for the last 60 minutes and one per hour for the last 24 hours (complete
-ones; the open bucket is never reported). About 3.4 KB of RAM. Emptied on reboot and by `load
-clear`. The first second after start is a baseline only (the counters ran since boot).
+The repeater keeps load figures for two time scales:
+- Per minute, last hour: 60 buckets, one per minute.
+- Per hour, last day: 24 buckets, one per hour.
+
+Each bucket holds totals for its period: TX and RX airtime, busy samples, packet counts (received,
+sent, flood, duplicates, errors), TX queue length and the time held by the airtime budget. Only
+finished buckets are reported. The minute or hour still in progress is left out, so every figure
+covers a full period.
+
+The history takes about 3.4 KB of RAM. It is lost on a reboot, and load clear empties it.
+
+How the counts are taken: the firmware already keeps running totals (packets received, airtime 
+and so on) that count up from boot. Once a second, load stats reads those totals and adds the 
+increase since the last reading to the current bucket. The first reading after start has nothing
+to compare with, so it is only stored as the starting point. Everything counted before that
+moment stays out of the history.
 
 ## The request
 
