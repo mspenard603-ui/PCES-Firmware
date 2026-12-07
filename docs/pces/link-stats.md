@@ -97,8 +97,7 @@ a jump forward ages the whole table at once (set the clock before, or `linkstats
 Link-stats requests use an anonymous request (PAYLOAD_TYPE_ANON_REQ, sub-type 0x1C). This is the same
 packet type a client logs in with: the first data byte is either a password (a login) or, below 0x20,
 a query sub-type. Stock firmware answers regions (0x01), owner (0x02) and clock (0x03) queries this
-way, with no login and no ACL slot. Like those, a link-stats request is answered only when it arrives
-direct, never as a flood. 
+way, with no login and no ACL slot. 
 
 Its sub-type must be below `0x20` and stock firmware uses `0x01`–`0x03`. Therefore,
 
