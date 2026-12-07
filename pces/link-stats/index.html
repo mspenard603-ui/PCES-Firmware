@@ -1140,18 +1140,22 @@
 
 
 <h1 id="pces-link-statistics-firmware-spec-v1">PCES link statistics (firmware spec, v1)</h1>
-<p>A repeater running this firmware measures how well it hears each neighboring repeater, from the
-packets it receives anyway, and answers one small anonymous request with the table. It sends
-nothing on its own.</p>
-<p>Status: in the <code>v1.18.0-pces1</code> images (MeshCore v1.18.0 simple_repeater). Request type <code>0x1C</code> is
+<p>Using the packets it receives, a repeater running this firmware measures how well it hears each
+neighboring repeater and stores these stats in a table. It can then answerer small anonymous
+request with the table. This provides congestion information. It sends nothing on its own.</p>
+<p>This firmware is based on MeshCore v1.18.0 simple_repeater. Its added request type <code>0x1C</code> is
 provisional until MeshCore allocates one.</p>
 <h2 id="why">Why</h2>
-<p>PCES (Path Computation Element Service, named after RFC 4655) answers "what is the best path from
+<p>PCES (Path Computation Element Service, named after RFC 4655) answers "What is the best path from
 A to B?" from measured link quality. A PCES server can measure links only near its own station: its
 own traces, what it hears, the neighbor tables it can reach. Whereas a repeater hears its own links all
 the time. Every flood packet it receives names the hop that just sent it (the last hash in the
 path), so it can measure <strong>neighbor → itself</strong> on every packet without transmitting. With the
 firmware on both ends, a link is measured both ways.</p>
+<p>This provides three important aspects to a mesh as a public good: 
+1. It provides mesh ops with numeric scores on how well various repeaters are doing
+2. Reduces flood packets
+3. Improves transmission and Ack success rates for clients</p>
 <h2 id="samples">Samples</h2>
 <p>Taken in <code>logRx()</code>, which <code>Dispatcher::checkRecv()</code> calls for every packet parsed (duplicates
 included, before routing), with <code>snr = pkt-&gt;getSNR()</code> and <code>rssi = _radio-&gt;getLastRSSI()</code>.
