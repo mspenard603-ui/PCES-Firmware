@@ -63,7 +63,6 @@ The others are built from the same source and not yet tested.
 | RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | NO_OTA | `RAK_3401_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`RAK3401_OTA`); the 22 dBm setting gives about 1 W out of the RAK13302 |
 | Heltec T114, with display (nRF52840) | NO_OTA | `Heltec_t114_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
 | Heltec T114, without display | NO_OTA | `Heltec_t114_without_display_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
-| Heltec MeshSolar (nRF52840) | NO_OTA | `Heltec_mesh_solar_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`MESH_SOLAR_OTA`) |
 
 `make_delta.exe` (Windows) is attached to the release too: it makes a `.mota` between two builds of a
 board with updates over the mesh, without Python.
@@ -232,7 +231,7 @@ PLATFORMIO_BUILD_FLAGS="-D PACKET_POOL_SIZE=64" pio run -e heltec_v4_repeater
 pio run -e SenseCap_Solar_repeater
 pio run -e RAK_4631_repeater          # and Heltec_v3_repeater, Heltec_t114_repeater,
                                       # Heltec_t114_without_display_repeater,
-                                      # Heltec_mesh_solar_repeater, Station_G2_repeater
+                                      # Station_G2_repeater
 ```
 
 Output in `.pio/build/<env>/`: `firmware.bin` (ESP32) or `firmware.zip` / `.hex` (nRF52).
@@ -247,7 +246,7 @@ esptool.py --chip esp32s3 merge_bin -o firmware-merged.bin --flash_mode keep --f
 nRF52 `.uf2`: `uf2conv.py -c -f 0xADA52840 firmware.hex` (Adafruit nRF52 package).
 
 Flash used (2026-11-21): SenseCAP Solar 46.5 %, RAK4631 55.5 %, T114 50.2 % / 46.3 % (without display),
-MeshSolar 46.2 %, Heltec V3 35.5 %, Heltec V4 18.1 %, Station G2 93.0 % (of its 1.25 MB app partition).
+Heltec V3 35.5 %, Heltec V4 18.1 %, Station G2 93.0 % (of its 1.25 MB app partition).
 RAM for the additions: about 1 KB (link stats) + 3.4 KB (load). No compiler warnings from the changed files.
 
 ## New MeshCore release

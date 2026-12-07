@@ -134,18 +134,6 @@
       "notes": [
         "For a T114 without the TFT display."
       ]
-    },
-    {
-      "kind": "nrf52",
-      "env": "Heltec_mesh_solar_repeater",
-      "bundle": "Heltec_mesh_solar_repeater",
-      "title": "Heltec MeshSolar (nRF52840)",
-      "ble": "MESH_SOLAR_OTA",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
-      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec_Mesh_Solar Repeater\"",
-      "notes": [
-        "Heltec's solar repeater unit."
-      ]
     }
   ]
 }

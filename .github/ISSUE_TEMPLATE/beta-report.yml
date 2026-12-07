@@ -17,10 +17,12 @@ body:
         - Heltec V3
         - Heltec T114 (with display)
         - Heltec T114 (without display)
-        - Heltec MeshSolar
+        - Heltec MeshTower S1 V2
         - RAK WisBlock RAK4631
+        - RAK WisBlock RAK3401 + RAK13302 1 W
         - Seeed SenseCAP Solar
         - B&Q Station G2
+        - B&Q Station G3
         - Other (say below)
     validations:
       required: true
