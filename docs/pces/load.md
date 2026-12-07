@@ -22,6 +22,11 @@ totals since boot (a rate needs two polls, and a repeater up for 40 days shows i
 and without how busy the **channel** is: RX airtime counts decoded packets only, not collisions,
 packets too weak to decode, or other users of the frequency.
 
+This provides three important aspects to a mesh as a public good: 
+1. It provides mesh ops with numeric scores on how well various repeaters are doing
+2. Reduces flood packets
+3. Improves transmission and Ack success rates for clients
+
 ## Measurements
 
 `src/helpers/LoadStats.{h,cpp}`, fed from simple_repeater `MyMesh::sampleLoad()` in the main loop:
