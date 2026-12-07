@@ -26,7 +26,7 @@ Uses the repo's Python venv (`meshcore/`). Dependencies: `detools` (delta), `cry
 | `pio_endf.py` | **PlatformIO post-build hook** (wired in `platformio.ini`) that injects the `EndF` self-identity trailer into the flashed firmware (`-D ENABLE_OTA`). |
 | `gen_vectors.py` | Generates `test/test_ota/mota_vectors.h` — the cross-check vectors the native C++ tests run against. |
 | `gen_targets.py` | Generates `src/helpers/ota/OtaTargets.h` — the `target_id → env-name` table (every `ENABLE_OTA` env, resolved from `pio project config`). Shared by the firmware and `motatool` so a node can name a target seen over the air without sending the string. Regenerate when the OTA env set changes. |
-| `make_delta.py` | Makes a firmware delta (`.mota`) from one OTA image to another (`.hex` or release zip), checks it by applying it, and refuses one too big to stage (exit 2). Board table: `BOARDS`. Tests: `test_make_delta.py` (pytest). Windows: `make_delta.exe` on each release (no Python needed; detools has no Windows wheels, so `pip install detools` there needs the MSVC Build Tools). |
+| `make_delta.py` | Makes a firmware delta (`.mota`) from one OTA image to another (`.hex` for nRF52, `.bin` for ESP32, or a release zip): in-place on nRF52, sequential on ESP32, checks it by applying it, and refuses one too big to stage (exit 2). Board table: `BOARDS`. Tests: `test_make_delta.py` (pytest). Windows: `make_delta.exe` on each release (no Python needed; detools has no Windows wheels, so `pip install detools` there needs the MSVC Build Tools). |
 | `check_exe.py` | Checks a packaged `make_delta.exe` gives the same `.mota` as `make_delta.py` (run by the `make_delta for Windows` workflow). |
 | `test_mota.py` | Unit tests for `motalib` (run directly or via pytest). |
 

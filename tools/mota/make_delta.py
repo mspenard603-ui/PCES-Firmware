@@ -6,9 +6,14 @@ images and checked here by applying it, as the bootloader will:
 
     python3 tools/mota/make_delta.py FROM TO -o delta.mota
 
-FROM and TO are each a firmware .hex of an OTA build (the `_pces_ota` env's firmware.hex, or the
-.hex in a release zip) or a release zip itself. Both must be builds for the same board. The
-repeater's `ota image` command prints the body hash of the image it runs: FROM must have that hash.
+FROM and TO are each an image of an OTA build or a release zip holding one: for an nRF52 board the
+`_pces_ota` env's firmware.hex (or the .hex in a release zip), for an ESP32 board its firmware.bin (or
+the -update.bin in a release zip). Both must be builds for the same board. The repeater's `ota image`
+command prints the body hash of the image it runs: FROM must have that hash.
+
+nRF52 boards take an in-place delta, applied by the OTA bootloader over the running image. ESP32 boards
+take a sequential delta, decoded by the firmware into the spare app slot, which boots pending verify
+and rolls back unless an admin logs in over LoRa within 30 minutes.
 
 Exit status: 0 written; 1 an error (wrong files, the check by applying failed); 2 the delta is too
 big to stage on the board (update that one over USB). No network, no Commsol: detools and intelhex
@@ -33,6 +38,11 @@ INPLACE_MEMORY = 0x98000      # the bootloader's apply workspace from the app ba
 FS_START = 0xD4000            # staging ceiling: the filesystem starts here (OtaFlashLayout_nrf52.h)
 FLASH_PAGE = 4096
 COMPRESSION = "crle"
+ESP32_SECTOR = 4096           # flash erase unit; the .mota is staged sector-aligned (OtaStoreFlashEsp32)
+ESP32_META_CAP = 65536        # header, manifest and leaves held in RAM while staging (OTA_ESP32_META_CAP)
+
+KIND_NRF52 = "nrf52"
+KIND_ESP32 = "esp32"
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -41,21 +51,30 @@ EXIT_TOO_BIG = 2
 
 @dataclass(frozen=True)
 class Board:
-    """A board with a PCES OTA build: its env name and where its application starts in flash."""
+    """A board with a PCES OTA build. nRF52: where its application starts in flash. ESP32: the size of
+    its app slots (the stock partition table: two of 0x140000)."""
     env: str
     app_base: int
     title: str
+    kind: str = KIND_NRF52
+    slot_size: int = 0
+    tested: bool = True
 
     @property
     def target_id(self) -> int:
         return motalib.target_id_for_env(self.env)
 
 
-# Boards tested with firmware updates over the mesh. Add a board here once its OTA env has been
-# tested on a device (an update over the air, and a power cut during one).
+# Boards with an OTA build. tested: an update over the air and a power cut during one have run on a
+# device; make_delta warns for the others (a bench unit first).
+ESP32_APP_BASE = 0x10000      # app0 in the stock partition table (the image itself is position-free)
+ESP32_DEFAULT_SLOT = 0x140000
+
 BOARDS = [
     Board("SenseCap_Solar_repeater_pces_ota", 0x27000, "Seeed SenseCAP Solar"),
     Board("Heltec_tower_v2_repeater_pces_ota", 0x26000, "Heltec MeshTower S1 V2"),
+    Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
+          slot_size=ESP32_DEFAULT_SLOT, tested=False),
 ]
 
 
@@ -90,16 +109,32 @@ def board_for_target(target_id: int) -> Board:
     for board in BOARDS:
         if board.target_id == target_id:
             return board
-    raise DeltaError(f"target {target_id:08x} is not a board with tested PCES OTA support")
+    raise DeltaError(f"target {target_id:08x} is not a board with PCES OTA support")
 
 
-def hex_from_zip(path: Path) -> tuple[str, str]:
-    """The OTA image .hex inside a release zip: (its name, its text)."""
+def image_from_zip(path: Path) -> Image:
+    """The OTA image inside a release zip: the _pces_ota .hex (nRF52) or -update.bin (ESP32)."""
     with zipfile.ZipFile(path) as zf:
-        names = [n for n in zf.namelist() if n.endswith(".hex") and "_pces_ota" in n]
+        names = [n for n in zf.namelist() if "_pces_ota" in n and (n.endswith(".hex") or n.endswith("-update.bin"))]
         if len(names) != 1:
-            raise DeltaError(f"{path.name}: expected one _pces_ota .hex inside, found {len(names)}")
-        return names[0], zf.read(names[0]).decode("ascii")
+            raise DeltaError(f"{path.name}: expected one _pces_ota .hex or -update.bin inside, found {len(names)}")
+        name = names[0]
+        data = zf.read(name)
+    if name.endswith(".hex"):
+        return image_from_hex_text(f"{path.name}:{name}", data.decode("ascii"))
+    return image_from_bin(f"{path.name}:{name}", data)
+
+
+def image_from_bin(name: str, data: bytes) -> Image:
+    """Read an ESP32 application .bin, ending in EndF."""
+    ident = motalib.parse_endf_ident(data)
+    if ident is None:
+        raise DeltaError(f"{name}: no EndF trailer at the end (not an OTA build)")
+    board = board_for_target(ident.target_id)
+    if board.kind != KIND_ESP32:
+        raise DeltaError(f"{name}: a .bin, but {board.title} images are .hex")
+    _, body_hash = motalib.parse_endf(data)
+    return Image(name=name, data=data, board=board, ident=ident, body_hash=body_hash)
 
 
 def image_from_hex_text(name: str, text: str) -> Image:
@@ -116,6 +151,8 @@ def image_from_hex_text(name: str, text: str) -> Image:
     if ident is None:
         raise DeltaError(f"{name}: no EndF trailer at the end (not an OTA build)")
     board = board_for_target(ident.target_id)
+    if board.kind != KIND_NRF52:
+        raise DeltaError(f"{name}: a .hex, but {board.title} images are .bin (firmware.bin or -update.bin)")
     if start != board.app_base:
         raise DeltaError(f"{name}: starts at 0x{start:x}; {board.title} applications start at 0x{board.app_base:x}")
     _, body_hash = motalib.parse_endf(data)
@@ -123,21 +160,59 @@ def image_from_hex_text(name: str, text: str) -> Image:
 
 
 def load_image(path: Path) -> Image:
-    if path.suffix.lower() == ".zip":
-        name, text = hex_from_zip(path)
-        return image_from_hex_text(f"{path.name}:{name}", text)
-    if path.suffix.lower() == ".hex":
+    suffix = path.suffix.lower()
+    if suffix == ".zip":
+        return image_from_zip(path)
+    if suffix == ".hex":
         return image_from_hex_text(path.name, path.read_text(encoding="ascii"))
-    raise DeltaError(f"{path.name}: give a .hex or a release .zip")
+    if suffix == ".bin":
+        return image_from_bin(path.name, path.read_bytes())
+    raise DeltaError(f"{path.name}: give a .hex, a .bin or a release .zip")
 
 
 def make_patch(old: bytes, new: bytes) -> bytes:
+    """An in-place patch, as the nRF52 OTA bootloader applies it."""
     import detools
 
     patch = io.BytesIO()
     detools.create_patch(io.BytesIO(old), io.BytesIO(new), patch, compression=COMPRESSION,
                          patch_type="in-place", memory_size=INPLACE_MEMORY, segment_size=SEGMENT_SIZE)
     return patch.getvalue()
+
+
+def make_sequential_patch(old: bytes, new: bytes) -> bytes:
+    """A sequential patch, as the ESP32 firmware decodes it into the spare app slot."""
+    import detools
+
+    patch = io.BytesIO()
+    detools.create_patch(io.BytesIO(old), io.BytesIO(new), patch, compression=COMPRESSION)
+    return patch.getvalue()
+
+
+def apply_sequential_patch(old: bytes, patch: bytes) -> bytes:
+    import detools
+
+    out = io.BytesIO()
+    detools.apply_patch(io.BytesIO(old), io.BytesIO(patch), out)
+    return out.getvalue()
+
+
+def esp32_fits(board: Board, new_size: int, container_size: int, meta_bytes: int) -> bool:
+    """Whether the ESP32 firmware stages this .mota (OtaStoreFlashEsp32::layout for a delta): the whole
+    container sector-aligned at the top of the spare slot, the new image decoded below it, and the
+    header, manifest and leaves within the RAM it holds them in."""
+    if meta_bytes + ESP32_SECTOR > ESP32_META_CAP:
+        return False
+    if container_size > board.slot_size:
+        return False
+    write_start = (board.slot_size - container_size) & ~(ESP32_SECTOR - 1)
+    return new_size <= write_start
+
+
+def esp32_room(board: Board, new_size: int) -> int:
+    """The largest .mota the ESP32 board can stage beside a new image of this size."""
+    image_end = (new_size + ESP32_SECTOR - 1) & ~(ESP32_SECTOR - 1)
+    return board.slot_size - image_end
 
 
 def apply_patch(old: bytes, patch: bytes) -> bytes:
@@ -169,12 +244,40 @@ def staging_room(board: Board) -> int:
     return FS_START - (board.app_base + INPLACE_MEMORY)
 
 
+def make_esp32_delta(old: Image, new: Image) -> bytes:
+    """The sequential .mota for an ESP32 board, checked by applying it."""
+    board = new.board
+    if len(new.data) > board.slot_size:
+        raise DeltaError(f"{new.name}: {len(new.data)} bytes, more than the app slot ({board.slot_size})")
+    patch = make_sequential_patch(old.data, new.data)
+    if apply_sequential_patch(old.data, patch) != new.data:
+        raise DeltaError("the delta, applied to the old image, does not give the new one")
+
+    manifest = motalib.build_manifest(
+        target_id=new.ident.target_id, fw_version=new.ident.fw_version, image_size=len(new.data),
+        payload=patch, block_size=BLOCK_SIZE, image_hash=motalib.sha256(new.data),
+        codec_id=motalib.CODEC_DETOOLS_SEQUENTIAL, is_full=False, base_hash=old.body_hash, hw_id=new.ident.hw_id)
+    container = motalib.build_container(manifest, patch)
+
+    parsed = motalib.parse_container(container)
+    problems = motalib.verify(parsed)
+    if problems:
+        raise DeltaError("the container does not check: " + "; ".join(problems))
+    meta_bytes = len(container) - len(patch) - len(motalib.TRAILER)
+    if not esp32_fits(board, len(new.data), len(container), meta_bytes):
+        raise TooBigError(f"the delta is {len(container)} bytes; {board.title} can stage at most "
+                          f"{esp32_room(board, len(new.data))} beside the new image: update over USB or Wi-Fi")
+    return container
+
+
 def make_delta(old: Image, new: Image) -> bytes:
     """The .mota taking `old` to `new`, checked by applying it. Raises DeltaError / TooBigError."""
     if old.board != new.board:
         raise DeltaError(f"{old.name} is for {old.board.title}, {new.name} for {new.board.title}")
     if old.body_hash == new.body_hash:
         raise DeltaError("both files are the same image (same body hash)")
+    if new.board.kind == KIND_ESP32:
+        return make_esp32_delta(old, new)
     if len(new.data) > INPLACE_MEMORY:
         raise DeltaError(f"{new.name}: {len(new.data)} bytes, more than the apply workspace ({INPLACE_MEMORY})")
 
@@ -217,6 +320,9 @@ def main(argv: list[str] | None = None) -> int:
         new = load_image(args.new)
         print(f"from {describe(old)}")
         print(f"to   {describe(new)}")
+        if not new.board.tested:
+            print(f"note: {new.board.title} updates over the mesh are not yet tested on a device: "
+                  "try this delta on a bench unit first", file=sys.stderr)
         container = make_delta(old, new)
     except TooBigError as e:
         print(f"too big: {e}", file=sys.stderr)

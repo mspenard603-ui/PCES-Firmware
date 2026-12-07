@@ -190,3 +190,85 @@ def test_staging_starts_above_the_apply_workspace():
     image = make_delta.Image("x", b"\0" * 1000, SENSECAP, motalib.FwIdent(), b"\0" * 8)
     start = make_delta.stage_start(SENSECAP, image, 20_000)
     assert start >= SENSECAP.app_base + make_delta.INPLACE_MEMORY
+
+
+# ---- ESP32 boards: sequential deltas from .bin images ---------------------------------------------
+
+STATION_G3 = next(b for b in make_delta.BOARDS if b.kind == make_delta.KIND_ESP32)
+ESP32_IMAGE_SIZE = 200_000
+
+
+@pytest.fixture(scope="module")
+def esp32_pair(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("esp32")
+    old_body = body_bytes(5, ESP32_IMAGE_SIZE)
+    old = image_bytes(old_body, STATION_G3, "v1.18.0-pces_v1.1.0")
+    new = image_bytes(small_change(old_body, 6), STATION_G3, "v1.18.0-pces_v1.1.1")
+    old_bin = folder / "old.bin"
+    new_bin = folder / "new.bin"
+    old_bin.write_bytes(old)
+    new_bin.write_bytes(new)
+    return old, new, old_bin, new_bin
+
+
+def test_esp32_delta_is_sequential_and_applies(esp32_pair):
+    old, new, old_bin, new_bin = esp32_pair
+    container = make_delta.make_delta(make_delta.load_image(old_bin), make_delta.load_image(new_bin))
+    parsed = motalib.parse_container(container)
+    assert parsed.manifest.codec_id == motalib.CODEC_DETOOLS_SEQUENTIAL
+    assert make_delta.apply_sequential_patch(old, parsed.payload) == new
+
+
+def test_esp32_delta_names_the_old_image_as_its_base(esp32_pair):
+    old, new, old_bin, new_bin = esp32_pair
+    container = make_delta.make_delta(make_delta.load_image(old_bin), make_delta.load_image(new_bin))
+    manifest = motalib.parse_container(container).manifest
+    assert manifest.base_hash == motalib.parse_endf(old)[1]
+    assert manifest.image_size == len(new)
+
+
+def test_esp32_release_zip_is_read_from_its_update_bin(esp32_pair, tmp_path):
+    old, new, old_bin, new_bin = esp32_pair
+    zip_path = tmp_path / "Station_G3_ESP32_repeater-v1.18.0-pces_v1.1.0.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        folder = "Station_G3_ESP32_repeater-v1.18.0-pces_v1.1.0"
+        zf.writestr(f"{folder}/Station_G3_ESP32_repeater_pces_ota-v1.18.0-pces_v1.1.0-update.bin", old)
+        zf.writestr(f"{folder}/Station_G3_ESP32_repeater_pces_ota-v1.18.0-pces_v1.1.0-merged.bin", b"merged")
+    assert make_delta.load_image(zip_path).body_hash == make_delta.load_image(old_bin).body_hash
+
+
+def test_esp32_image_as_hex_is_refused(esp32_pair, tmp_path):
+    old, new, old_bin, new_bin = esp32_pair
+    hex_path = write_hex(tmp_path / "old.hex", old, make_delta.ESP32_APP_BASE)
+    with pytest.raises(make_delta.DeltaError):
+        make_delta.load_image(hex_path)
+
+
+def test_nrf52_image_as_bin_is_refused(pair, tmp_path):
+    old, new, old_hex, new_hex = pair
+    bin_path = tmp_path / "old.bin"
+    bin_path.write_bytes(old)
+    with pytest.raises(make_delta.DeltaError):
+        make_delta.load_image(bin_path)
+
+
+def test_esp32_delta_too_big_to_stage_exits_2(tmp_path):
+    # A new image near the slot's size leaves little room above it; an unrelated build can't fit there.
+    size = STATION_G3.slot_size - 40_000
+    old = image_bytes(random.Random(7).randbytes(size), STATION_G3, "v1.18.0-pces_v1.1.0")
+    new = image_bytes(random.Random(8).randbytes(size), STATION_G3, "v1.18.0-pces_v1.1.1")
+    (tmp_path / "old.bin").write_bytes(old)
+    (tmp_path / "new.bin").write_bytes(new)
+    code = make_delta.main([str(tmp_path / "old.bin"), str(tmp_path / "new.bin"), "-o", str(tmp_path / "x.mota")])
+    assert code == make_delta.EXIT_TOO_BIG
+    assert not (tmp_path / "x.mota").exists()
+
+
+def test_esp32_fit_follows_the_firmware_layout():
+    # The container is staged sector-aligned at the slot's top; the new image must end below it.
+    slot = STATION_G3.slot_size
+    image = 1_240_504
+    room = make_delta.esp32_room(STATION_G3, image)
+    assert room == slot - 1_241_088
+    assert make_delta.esp32_fits(STATION_G3, image, room, 1_000)
+    assert not make_delta.esp32_fits(STATION_G3, image, room + 1, 1_000)

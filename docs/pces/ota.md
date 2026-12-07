@@ -125,6 +125,27 @@ A power cut in those 30 minutes rolls back a good image (the safe direction): `o
 to every new image, also one installed with `start ota` over WiFi. An image flashed over USB (otadata
 erased) is not affected.
 
+## ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)
+
+Env `Station_G3_ESP32_repeater_pces_ota` (`variants/station_g3_esp32`, hardware id `Station_G3_ESP32`).
+It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
+and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x290000.
+
+- The image is 1,240,504 bytes with EndF (94.6 % of a slot; the release build without OTA is
+  93.1 %). A delta `.mota` is staged sector-aligned at the top of the spare slot and decoded into its
+  bottom (`OtaStoreFlashEsp32::layout`), so the room for a `.mota` is the slot less the new image,
+  rounded up to a 4 KB sector: **about 68 KB**. `make_delta` checks the same rule and exits 2 above it.
+- The delta is detools **sequential** (codec 1, `crle`), made from the two `firmware.bin` files (the
+  release zips' `-update.bin`): no apply workspace, the old image is read from the running slot.
+  Between two builds differing only in version it is one block (1,044 bytes); the firmware's own
+  `detools.c`, compiled on the host, rebuilt the new image byte for byte from it.
+- A full image (codec 0) fits too (payload at the slot's bottom, header at its top) but is ~1,210
+  blocks: not practical over LoRa.
+- Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
+  30 minutes. That holds for a Wi-Fi `start ota` update of this build too.
+- `make_delta` marks the board untested and says so until it has run on a device (bench first:
+  zero hops, then one relay, a power cut mid-transfer, install, confirm, and a rollback).
+
 ## Install on nRF52
 
 One app slot, so the firmware cannot write the new image itself. #2864's nRF52 path is used as it is:
