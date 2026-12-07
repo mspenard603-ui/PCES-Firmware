@@ -31,7 +31,7 @@ path-length byte): each repeater that relays a flood appends its hash, so `path[
 repeater that sent the copy just heard. A flood arriving with path `6E 8B F7` has hops = 3, sent by
 F7. A TRACE's path field holds SNR bytes instead (`snrs` of them, one for each hop completed so far).
 
-The following table describes where, and where not, link data comes from:
+The following table outlines where, and where not, link data comes from:
 | packet | sender of this copy | sampled |
 |---|---|---|
 | flood with hops ≥ 1, not TRACE | `path[hops-1]`, width `getPathHashSize()` | yes |
@@ -41,15 +41,14 @@ The following table describes where, and where not, link data comes from:
 | TRACE (direct) with snrs ≥ 1 SNR bytes in its path | route hop snrs-1 (width `1 << (flags & 3)`) | yes |
 | other direct packets | not in the packet (the path holds the hops still ahead) | no |
 
-Last hops are always relays, so apart from zero-hop adverts only repeaters and room servers are
-counted. A hash equal to the repeater's own is skipped.
+Sample Filtering: a copy is sampled when its sender is named in the packet, is a relay (repeater or room server), and isn't this repeater itself. The only copies naming a sender that isn't a relay are zero-hop adverts from companions and sensors, which are left out for privacy.
 
 ## Keys
 
 A sample is stored against the neighbor's **public key prefix** (4 bytes) when its hash matches
 exactly one entry of the legacy neighbor table (filled from zero-hop repeater adverts). Otherwise it
-is stored against the **hash as heard** (1 to 3 bytes) and flagged unresolved; the requester places
-it, for example by location.
+is stored against the **hash as heard** (1 to 3 bytes) and flagged unresolved. The upstream PCES server
+may opt to make the hash unambiguous using its location.
 
 One neighbor can be heard under several keys: its 1-, 2- or 3-byte path hash (each packet's
 originator chooses the width) and, once resolved, its key prefix. A key that extends another
