@@ -69,7 +69,7 @@ sent, flood, duplicates, errors), TX queue length and the time held by the airti
 finished buckets are reported. The minute or hour still in progress is left out, so every figure
 covers a full period.
 
-The history takes about 3.4 KB of RAM. It is lost on a reboot, and load clear empties it.
+The history takes about 3.4 KB of RAM. It is lost on a reboot, and 'load clear' command empties it.
 
 How the counts are taken: the firmware already keeps running totals (packets received, airtime 
 and so on) that count up from boot. Once a second, load stats reads those totals and adds the 
@@ -77,21 +77,29 @@ increase since the last reading to the current bucket. The first reading after s
 to compare with, so it is only stored as the starting point. Everything counted before that
 moment stays out of the history.
 
-## The request
+## PCES Server Request
 
-An anonymous request, as link stats (`link-stats.md`): no login, answered only when it arrived
-**direct**, under the stock `anon_limiter` (4 per 3 minutes, shared with the other anonymous
-requests).
+Load requests use an anonymous request (PAYLOAD_TYPE_ANON_REQ, sub-type 0x1D). This is the same
+packet type a client logs in with: the first data byte is either a password (a login) or, below
+0x20, a query sub-type. Stock firmware answers regions (0x01), owner (0x02) and clock (0x03)
+queries this way, with no login and no ACL slot. 
+
+Its sub-type must be below `0x20` and stock firmware uses `0x01`–`0x03`. Therefore,
 
 **`0x1D` = `ANON_REQ_TYPE_LOAD`** (provisional).
 
+It is answered only when it arrived **direct**, and only while the rate limiting `anon_limiter` allows it
+(4 per 3 minutes, shared with the other anonymous requests). A flood request gets no answer, so no
+one can make a repeater answer by flood.
+
+Data sequencing after MeshCore's 4-byte timestamp:
 ```
 [0x1D][reply_path_len][reply_path…][version = 1 or 2]
 ```
 
 Version 2 asks for the packet pool tail as well (below); a repeater without it ignores the request.
 
-## The answer
+## Repeater Reply
 
 `PAYLOAD_TYPE_RESPONSE`, direct on the reply path, little-endian, 128 bytes:
 
