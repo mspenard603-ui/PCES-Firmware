@@ -32,7 +32,7 @@ repeater that sent the copy just heard. A flood arriving with path `6E 8B F7` ha
 F7. A TRACE's path field holds SNR bytes instead (`snrs` of them, one for each hop completed so far).
 
 The following table outlines where, and where not, link data comes from:
-| packet | sender of this copy | sampled |
+| PACKET | SENDER | SAMPLED? |
 |---|---|---|
 | flood with hops ≥ 1, not TRACE | `path[hops-1]`, width `getPathHashSize()` | yes |
 | ADVERT with path count 0, repeater or room server | the advert's public key | yes (SNR only) |
@@ -61,7 +61,7 @@ is pooled into the longer one. A short hash that two longer entries extend stays
 Table `LinkStats`, 32 entries (`MAX_LINK_STATS`), RAM only (about 1 KB), emptied on reboot. The
 legacy neighbor table is not touched.
 
-| field | type | |
+| FIELD | TYPE | |
 |---|---|---|
 | key | 4 bytes | key prefix (resolved) or the hash as heard, zero-padded |
 | kind | u8 | bits 0-1: hash width − 1 (unresolved); bit 2: resolved; bit 3: from adverts only so far |
@@ -90,10 +90,15 @@ W₁W₂/W · (mean₁ − mean₂)².
 Ages are differences of the repeater's clock. Setting the clock after samples were taken shifts them:
 a jump forward ages the whole table at once (set the clock before, or `linkstats clear` after).
 
-## The request
+## PCES Server Request
 
-An anonymous request (`PAYLOAD_TYPE_ANON_REQ`, the mechanism of the stock regions / owner / clock
-requests): no login, no ACL slot. Its sub-type must be below `0x20` (`onAnonDataRecv` treats
+Link-stats requests use an anonymous request (PAYLOAD_TYPE_ANON_REQ, sub-type 0x1C). This is the same
+packet type a client logs in with: the first data byte is either a password (a login) or, below 0x20,
+a query sub-type. Stock firmware answers regions (0x01), owner (0x02) and clock (0x03) queries this
+way, with no login and no ACL slot. Like those, a link-stats request is answered only when it arrives
+direct, never as a flood. 
+
+Its sub-type must be below `0x20` (`onAnonDataRecv` treats
 `data[4] == 0 || data[4] >= ' '` as a login password); stock uses `0x01`–`0x03`.
 
 **`0x1C` = `ANON_REQ_TYPE_LINK_STATS`** (provisional).
@@ -113,7 +118,7 @@ Plaintext after MeshCore's 4-byte timestamp:
 - `offset`, `count`: the entries wanted, sorted by W (aged to now), highest first.
 - `prefix_len`: key bytes per entry, 1 to 4.
 
-## The answer
+## Repeater Reply
 
 `PAYLOAD_TYPE_RESPONSE`, direct on the reply path, little-endian:
 
