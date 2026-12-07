@@ -841,10 +841,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-request" class="md-nav__link">
+  <a href="#pces-server-request" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The request
+        PCES Server Request
       
     </span>
   </a>
@@ -852,15 +852,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-answer" class="md-nav__link">
+  <a href="#repeater-reply" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The answer
+        Repeater Reply
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="The answer">
+    <nav class="md-nav" aria-label="Repeater Reply">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1077,10 +1077,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-request" class="md-nav__link">
+  <a href="#pces-server-request" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The request
+        PCES Server Request
       
     </span>
   </a>
@@ -1088,15 +1088,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-answer" class="md-nav__link">
+  <a href="#repeater-reply" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The answer
+        Repeater Reply
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="The answer">
+    <nav class="md-nav" aria-label="Repeater Reply">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1286,21 +1286,27 @@ collisions, packets too weak to decode, or other users of the frequency.</p>
 sent, flood, duplicates, errors), TX queue length and the time held by the airtime budget. Only
 finished buckets are reported. The minute or hour still in progress is left out, so every figure
 covers a full period.</p>
-<p>The history takes about 3.4 KB of RAM. It is lost on a reboot, and load clear empties it.</p>
+<p>The history takes about 3.4 KB of RAM. It is lost on a reboot, and 'load clear' command empties it.</p>
 <p>How the counts are taken: the firmware already keeps running totals (packets received, airtime 
 and so on) that count up from boot. Once a second, load stats reads those totals and adds the 
 increase since the last reading to the current bucket. The first reading after start has nothing
 to compare with, so it is only stored as the starting point. Everything counted before that
 moment stays out of the history.</p>
-<h2 id="the-request">The request</h2>
-<p>An anonymous request, as link stats (<code>link-stats.md</code>): no login, answered only when it arrived
-<strong>direct</strong>, under the stock <code>anon_limiter</code> (4 per 3 minutes, shared with the other anonymous
-requests).</p>
+<h2 id="pces-server-request">PCES Server Request</h2>
+<p>Load requests use an anonymous request (PAYLOAD_TYPE_ANON_REQ, sub-type 0x1D). This is the same
+packet type a client logs in with: the first data byte is either a password (a login) or, below
+0x20, a query sub-type. Stock firmware answers regions (0x01), owner (0x02) and clock (0x03)
+queries this way, with no login and no ACL slot. </p>
+<p>Its sub-type must be below <code>0x20</code> and stock firmware uses <code>0x01</code>–<code>0x03</code>. Therefore,</p>
 <p><strong><code>0x1D</code> = <code>ANON_REQ_TYPE_LOAD</code></strong> (provisional).</p>
+<p>It is answered only when it arrived <strong>direct</strong>, and only while the rate limiting <code>anon_limiter</code> allows it
+(4 per 3 minutes, shared with the other anonymous requests). A flood request gets no answer, so no
+one can make a repeater answer by flood.</p>
+<p>Data sequencing after MeshCore's 4-byte timestamp:</p>
 <pre><code>[0x1D][reply_path_len][reply_path…][version = 1 or 2]
 </code></pre>
 <p>Version 2 asks for the packet pool tail as well (below); a repeater without it ignores the request.</p>
-<h2 id="the-answer">The answer</h2>
+<h2 id="repeater-reply">Repeater Reply</h2>
 <p><code>PAYLOAD_TYPE_RESPONSE</code>, direct on the reply path, little-endian, 128 bytes:</p>
 <pre><code>[tag u32][clock u32][version = 1][flags u8][noise floor int8 dBm][busy threshold dB u8]
 [airtime factor ×10 u8][uptime h u16][queue now u8][pool free u8][peak ago h u8]     18 bytes
