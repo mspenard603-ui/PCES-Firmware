@@ -1,4 +1,4 @@
-# PCES Link Statistics (firmware spec: v1)
+# PCES Link Statistics (version 1)
 
 Using the packets it receives, a repeater running this firmware measures how well it hears each
 neighboring repeater and stores these stats in a table. It can then answerer small anonymous
@@ -136,13 +136,12 @@ Data sequencing after MeshCore's 4-byte timestamp:
 - A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones. A
   full table takes 3 or 4 requests (`offset`).
 
-## Advert marker
+## Advert Marker
 
-With link stats on, the repeater's adverts carry feature 1 (`AdvertDataBuilder` feature field,
-flag `0x20`, 2 of the 32 appdata bytes). Stock firmware parses and skips it. The PCES marker
-family is `0xC5xx`:
+With link stats on, the repeater's adverts carry FEATURE 1 bytes. Stock firmware parses and 
+skips it. The PCES marker family is `0xC5xx`:
 
-| feature 1 | meaning |
+| FEATURE 1 | MEANING |
 |---|---|
 | `0xC500` family | PCES |
 | `f & 0x0001` | room server answers slash commands (Commsol rooms) |
@@ -152,29 +151,28 @@ family is `0xC5xx`:
 
 This firmware sets `0xC504` (link stats), `0xC508` (load) or `0xC50C` (both).
 
-## CLI (admin)
+## CLI Admin Commands
 
-| command | |
+| COMMAND | |
 |---|---|
-| `get pces.linkstats` / `set pces.linkstats on\|off` | default on. Off: no samples, no answers, no marker bit (from the next advert). Saved in `/pces_ls` |
-| `linkstats [N]` | the table, highest weight first, from entry N. Over the air: a legend line (`N links: key SNR/sd dB, w=weight, age`), about 4 rows, then `more: linkstats N` if rows were left out. `key?`: not resolved yet |
+| `get pces.linkstats` / `set pces.linkstats on\|off` | default ON. Off: no samples, no replies, no advert marker. Saved in `/pces_ls` |
+| `linkstats [N]` | linkstats table, highest weight first, from entry N. Over the air: a legend line (`N links: key SNR/sd dB, w=weight, age`), about 4 rows, then `more: linkstats N` if rows were left out. `key?`: not resolved yet |
 | `linkstats clear` | empty the table |
 
 Over USB serial, `linkstats` lists every entry with RSSI and sample count.
 
-## Requester rules
+## Requester Rules
 
-What a client asking for this data should do (PCES in Commsol follows these):
+What a client (e.g., PCES server) asking for this data should do:
 
 - Only ask repeaters whose adverts carry the `0x0004` bit.
 - Send **direct** only, over a known route; never flood the request (it would not be answered,
   and floods cost every repeater airtime).
 - At most once a day per repeater for a full table, pages a minute apart; keep the total request
-  rate low (Commsol: at most 6 an hour, shared with the load requests).
+  rate low (guidance: at most 6 an hour, shared with the load requests).
 - Copies of one packet heard a few seconds apart are not independent samples: cap how much W counts.
 
-## Open questions
+## Open Development Questions
 
 - 32 entries: enough for a hilltop repeater?
-- Should TRACE samples count for more than flood copies? (Same measurement, so for now the same.)
 - Reboots empty the table; saving it would wear the flash, so not in v1.
