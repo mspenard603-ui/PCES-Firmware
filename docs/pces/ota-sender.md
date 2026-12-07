@@ -181,6 +181,13 @@ version being installed and ask the operator to confirm it first.
 - `Err - nothing complete staged`: an earlier install ran. Send `ver` and compare with the session's
   version; `ota status` then says `boot normal` (or `last install failed`: the bootloader refused it
   before writing, and the old image still runs).
+- **Set the clock.** The install reboots the repeater, and a board without a battery-backed clock
+  (the nRF52 boards so far) comes back at MeshCore's default date, 15/5/2024. Its adverts are then
+  dated older than ones other nodes already heard from it, and they ignore them. Once it is back
+  (about 90 s after the `OK`; check `ver` if you like), send the CLI command `time <seconds>` with the
+  sender's own Unix time. `OK - clock set: ...` it is; `clock cannot go backwards` means it was
+  already set later, which is as good. No answer: try again a minute later, a few times, then tell the
+  operator to send `clock sync`.
 - After the install, `ota image` shows the new body hash: the next delta is made from that image.
 
 ## 8. Abort
