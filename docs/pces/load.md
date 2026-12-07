@@ -96,10 +96,13 @@ Data sequencing after MeshCore's 4-byte timestamp:
 ```
 [0x1D][reply_path_len][reply_path…][version = 1 or 2]
 ```
-
-Version 2 asks for the packet pool tail as well (below); a repeater without it ignores the request.
+Version 1 is load stats; whereas,
+Version 2 asks for packet pool stats to be appended (below); a repeater without it ignores the request.
 
 ## Repeater Reply
+The reply's version byte is the version asked for. 
+
+**(Version 1: load stats)**
 
 `PAYLOAD_TYPE_RESPONSE`, direct on the reply path, little-endian, 128 bytes:
 
@@ -112,9 +115,11 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
          [queue avg ×10 u8][queue max u8]
 ```
 
-- `flags`: bit 0, load on (always 1 in an answer); bit 1, busy sampling active (noise floor
-  calibrated, power saving off); bit 2, listen-before-talk on (interference threshold > 0 or CAD),
-  i.e. it waits while the channel is busy; bit 3, power saving on (busy not sampled).
+- `flags`:
+  - bit 0, load on (always 1 in an answer)
+  - bit 1, busy sampling active (noise floor calibrated, power saving off) 
+  - bit 2, listen-before-talk on (interference threshold > 0 or CAD), i.e. it waits while the channel is busy
+  - bit 3, power saving on (busy not sampled)
 - A window covers only complete minutes or hours; `covered min` says how many (after a reboot the
   15 min window may cover 3). An empty window is all zero with busy `0xFFFF`; busy `0xFFFF` also
   means no sample was taken.
@@ -123,9 +128,9 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
   before the last complete one (`0xFF`: none yet).
 - `pool free`: free packet buffers; 0 means received packets are being dropped.
 
-### Version 2: the packet pool
+**(Version 2: packet pool stats)**
 
-The answer's version byte is the version asked for. Version 2 appends 16 bytes (144 in all):
+Version 2 appends 16 bytes (144 in all):
 
 ```
 [pool size u8][most in use, last hour u8][most in use, last 24 h u8][reserved u8 = 0]
@@ -133,7 +138,7 @@ The answer's version byte is the version asked for. Version 2 appends 16 bytes (
 [queue full, 24 h u16]
 ```
 
-- The pool holds every packet the repeater has received and not yet handled, has queued to
+- A repeater's TX pool holds every packet the repeater has received and not yet handled, has queued to
   send, or is building. Stock MeshCore makes 32 (`PACKET_POOL_SIZE`, a build flag in this
   firmware: `-D PACKET_POOL_SIZE=64`). The buffers come from the heap at start, about 260 bytes
   each, so they don't show in the build's RAM figure.
@@ -145,7 +150,7 @@ The answer's version byte is the version asked for. Version 2 appends 16 bytes (
 - `queue full`: packets dropped because the send or receive queue was full.
 - Counts saturate at 65535; a window with no data reads 0 (its `covered min` in the window says so).
 
-## Advert marker
+## Advert Marker
 
 Feature 1 bit `0x0008` (the `0xC5xx` family, `link-stats.md`): this repeater answers load
 requests. With link stats as well: `0xC50C`.
