@@ -1038,6 +1038,10 @@ adds a metric (0–100) for each link, per direction, computed from the SNR meas
 end. Clients ask it for a <strong>Best Path</strong> and use the answer as a contact's route.</p>
 <p>Optionally, and the reason for the PCES firmware, repeaters can also report the links they hear
 and their channel load. With those, a Best Path can avoid overloaded repeaters.</p>
+<p>This provides three important aspects to a mesh as a public good: 
+1. It provides mesh ops with numeric scores on how well various repeaters are doing
+2. Reduces flood packets
+3. Improves transmission and Ack success rates for clients</p>
 <p>Packet formats and bit codes: <a href="../PCES_protocol_spec/">PCES_protocol_spec.md</a>.</p>
 <h2 id="data-collection">Data collection</h2>
 <ol>
