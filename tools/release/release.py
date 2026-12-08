@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import struct
 import sys
@@ -237,7 +238,7 @@ def image_from_plain_hex(path: Path) -> tuple[bytes, int]:
     return ih.tobinstr(start=start, end=end - 1), start
 
 
-def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]) -> str:
+def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict], has_tests: bool = False) -> str:
     lines = [
         f"Firmware deltas to {tag} for {board['title']}",
         "",
@@ -261,6 +262,8 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
             lines.append(f"from {row['from_tag']}  body {row['from_body_hash']}  ->  USB only ({row['reason']})")
     if not rows:
         lines.append("No earlier release image of this board: install over USB (install.txt).")
+    if has_tests:
+        lines.append("To try an update over the mesh on it: test/README.txt (there and back to this release).")
     image_file = ".hex"
     if board["kind"] == KIND_ESP32_OTA:
         image_file = "-update.bin"
@@ -276,8 +279,85 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
     return "\n".join(lines)
 
 
+TEST_DIR = "deltas/test"
+
+
+def load_test_image(board: dict, tag: str, new: make_delta.Image, test_build: Path) -> make_delta.Image:
+    """The test build of this board: the same release built with another build date, so its body differs."""
+    env = board["env"]
+    file_name = "firmware.hex"
+    if board["kind"] == KIND_ESP32_OTA:
+        file_name = "firmware.bin"
+    test = make_delta.load_image(test_build / env / file_name)
+    if test.board.env != env:
+        raise ReleaseError(f"test build of {env}: the image is for {test.board.env}")
+    if test.ident.fw_version != motalib.pack_version(tag):
+        raise ReleaseError(f"test build of {env}: built as {test.version}, not {tag}")
+    if test.body_hash == new.body_hash:
+        raise ReleaseError(f"test build of {env}: the same image as the release (build it with another build date)")
+    return test
+
+
+def test_deltas(board: dict, tag: str, new: make_delta.Image, test: make_delta.Image, folder: Path) -> list[dict]:
+    """deltas/test/: this release to its test build and back, for a first release with no earlier image
+    to make a delta from. Sending both exercises a whole update and leaves the node on this release."""
+    (folder / TEST_DIR).mkdir()
+    rows = []
+    steps = [("release", new, "test", test), ("test", test, "release", new)]
+    for from_name, old_image, to_name, new_image in steps:
+        container = make_delta.make_delta(old_image, new_image)
+        file_name = f"{TEST_DIR}/{board['bundle']}-{tag}-{from_name}-to-{to_name}.mota"
+        (folder / file_name).write_bytes(container)
+        rows.append({"from": from_name, "to": to_name, "from_body_hash": old_image.body_hash.hex(),
+                     "to_body_hash": new_image.body_hash.hex(), "file": file_name, "size": len(container),
+                     "blocks": motalib.parse_container(container).manifest.block_count,
+                     "sha256": hashlib.sha256(container).hexdigest()})
+    (folder / TEST_DIR / "README.txt").write_text(test_readme(board, tag, new, test, rows))
+    return rows
+
+
+def test_readme(board: dict, tag: str, new: make_delta.Image, test: make_delta.Image, rows: list[dict]) -> str:
+    first = rows[0]
+    second = rows[1]
+    lines = [
+        f"Test deltas for {board['title']}, {tag}",
+        "",
+        "This is the first release with updates over the mesh for this board, so there is no earlier image to",
+        "make a delta from. These two try a whole update over the mesh and leave the node where it started:",
+        "",
+        f"1. {first['file'].split('/')[-1]}  ({first['size']} bytes, {first['blocks']} blocks)",
+        f"   from this release (body {new.body_hash.hex()}) to its test build (body {test.body_hash.hex()}).",
+        "   Send it, install it, then check:",
+        f"       ver            {tag} (Build: {test_build_date_of(test)})",
+        f"       ota image      ... body {test.body_hash.hex()} ...",
+        f"2. {second['file'].split('/')[-1]}  ({second['size']} bytes, {second['blocks']} blocks)",
+        "   from the test build back to this release. Send it, install it, and `ota image` shows",
+        f"   body {new.body_hash.hex()} again.",
+        "",
+        "The test build is this release's source and settings, built with another build date: nothing else",
+        "differs. A node left on it works like the release.",
+    ]
+    if board["kind"] == KIND_ESP32_OTA:
+        lines += [
+            "Each install is on trial for an hour: it is kept once the node hears its own advert relayed",
+            "or an admin logs in to it over LoRa (`ota status`: \"confirmed by ...\"). Wait for that before step 2.",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def test_build_date_of(image: make_delta.Image) -> str:
+    """The build date the test image's `ver` shows, read from the image (the release's date + TEST_SUFFIX)."""
+    found = re.search(rb"\d{1,2} [A-Z][a-z]{2} \d{4}" + re.escape(TEST_SUFFIX.encode()), image.data)
+    if found is None:
+        return "<date>" + TEST_SUFFIX
+    return found.group(0).decode()
+
+
+TEST_SUFFIX = " test"
+
+
 def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: Path, previous: Path,
-                    out: Path) -> dict:
+                    out: Path, test_build: Path | None = None) -> dict:
     """A board with firmware updates over the mesh: its images, deltas from every earlier release's
     image, install.txt and about.txt. nRF52 (nrf52_ota): .hex, .uf2, DFU zip and the OTA bootloader
     carried over. ESP32 (esp32_ota): -update.bin (the image) and -merged.bin (USB)."""
@@ -334,7 +414,11 @@ def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: P
         row["sha256"] = hashlib.sha256(container).hexdigest()
         rows.append(row)
 
-    (folder / "deltas" / "README.txt").write_text(deltas_readme(board, tag, new, rows))
+    tests = []
+    if not rows and test_build is not None and (test_build / env).is_dir():
+        test = load_test_image(board, tag, new, test_build)
+        tests = test_deltas(board, tag, new, test, folder)
+    (folder / "deltas" / "README.txt").write_text(deltas_readme(board, tag, new, rows, bool(tests)))
     (folder / "install.txt").write_text(render_install(board, tag, name, build_date, blname, blver))
     (folder / "about.txt").write_text(render_about(board, tag))
     zip_path = write_zip(folder, out, bundle)
@@ -350,6 +434,7 @@ def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: P
                   "body_hash": new.body_hash.hex(), "len": new.body_len},
         "bootloader": bootloader,
         "deltas": [dict(row, file=f"{bundle}/{row['file']}") if row.get("file") else row for row in rows],
+        "test_deltas": [dict(row, file=f"{bundle}/{row['file']}") for row in tests],
         "skipped": notes,
     }
 
@@ -401,6 +486,8 @@ def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict]) 
                 deltas.append(f"- from {row['from_tag']} (body `{row['from_body_hash']}`): USB only")
         if not entry["deltas"]:
             deltas.append("- none: no earlier release image of this board")
+        if entry.get("test_deltas"):
+            deltas.append("- to try an update over the mesh: `deltas/test/`, to a test build and back")
         deltas.append("")
     return template.substitute(tag=tag, repository=REPOSITORY, downloads="\n".join(rows),
                                deltas="\n".join(deltas).rstrip() + "\n")
@@ -413,6 +500,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--previous", type=Path, required=True, help="earlier releases' board zips")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--build-date", required=True, help="as `ver` shows it, e.g. '6 Dec 2026'")
+    parser.add_argument("--test-build", type=Path, default=None,
+                        help="build dir of the OTA boards built with the build date + ' test': deltas/test/ "
+                             "for a board with no earlier release image")
     args = parser.parse_args(argv)
 
     if not motalib.is_pces_release(args.tag):
@@ -432,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
         for board in config["boards"]:
             if board["kind"] in OTA_KINDS:
                 entry = build_ota_board(board, config["bootloader_version"], args.tag, args.build_date,
-                                        args.build, args.previous, args.out)
+                                        args.build, args.previous, args.out, args.test_build)
                 ota_entries.append(entry)
                 print(f"{entry['zip']}: {len(entry['deltas'])} earlier image(s)")
                 for note in entry["skipped"]:

@@ -113,8 +113,26 @@ jobs:
           done
           ls -l previous
 
+      - name: Build the Test Images
+        # Only for a board with updates over the mesh and no earlier release zip: its build again with
+        # " test" after the build date, so the release can carry deltas/test/ (to it and back).
+        run: |
+          export PLATFORMIO_BUILD_FLAGS="-D FIRMWARE_VERSION='\"$TAG\"' -D FIRMWARE_BUILD_DATE='\"$BUILD_DATE test\"'"
+          export PLATFORMIO_BUILD_DIR="$PWD/.pio/build-test"
+          BOARDS=$(python3 -c "import json; print(' '.join(b['bundle'] + ':' + b['env'] for b in json.load(open('tools/release/boards.json'))['boards'] if b['kind'] in ('nrf52_ota', 'esp32_ota')))")
+          for BOARD in $BOARDS; do
+            BUNDLE="${BOARD%%:*}"
+            ENV="${BOARD#*:}"
+            if ls previous/"$BUNDLE"-v*.zip > /dev/null 2>&1; then
+              echo "$ENV: an earlier release exists, no test images"
+              continue
+            fi
+            pio run -e "$ENV"
+          done
+          mkdir -p .pio/build-test
+
       - name: Assemble the Release
-        run: python3 tools/release/release.py --tag "$TAG" --build .pio/build --previous previous --out out --build-date "$BUILD_DATE"
+        run: python3 tools/release/release.py --tag "$TAG" --build .pio/build --test-build .pio/build-test --previous previous --out out --build-date "$BUILD_DATE"
 
       - name: Push the Tag
         if: env.MAKE_TAG == '1'

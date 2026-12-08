@@ -354,3 +354,68 @@ def test_the_kept_bootloader_is_used_without_an_earlier_zip(tmp_path):
     name = bootloader_name(board, config)
     copied = release.carried_bootloader([], name, tmp_path)
     assert copied.read_bytes() == (release.BOOTLOADERS / name).read_bytes()
+
+
+TEST_BUILD_DATE = BUILD_DATE + release.TEST_SUFFIX
+
+
+@pytest.fixture(scope="module")
+def first_release(tmp_path_factory):
+    """A release with no earlier zips, and a test build of every OTA board."""
+    root = tmp_path_factory.mktemp("first")
+    config = boards_config()
+    pairs = make_all_files(root, config, 7)
+    for path in (root / "previous").glob("*.zip"):
+        path.unlink()
+    tests = {}
+    for board in ota_boards(config):
+        target = next(b for b in release.make_delta.BOARDS if b.env == board["env"])
+        old, new = pairs[board["env"]]
+        marker = (BUILD_DATE + release.TEST_SUFFIX).encode()
+        body_len = len(new) - len(release.motalib.build_endf(b"", release.motalib.parse_endf_ident(new)))
+        test = images.image_bytes(new[:body_len] + marker, target, NEW_TAG)
+        tests[board["env"]] = test
+        folder = root / "build-test" / board["env"]
+        folder.mkdir(parents=True)
+        if board["kind"] == release.KIND_ESP32_OTA:
+            (folder / "firmware.bin").write_bytes(test)
+        else:
+            images.write_hex(folder / "firmware.hex", test, target.app_base)
+    code = release.main(["--tag", NEW_TAG, "--build", str(root / "build"), "--previous", str(root / "previous"),
+                         "--test-build", str(root / "build-test"), "--out", str(root / "out"),
+                         "--build-date", BUILD_DATE])
+    return root / "out", code, pairs, tests, config
+
+
+def test_a_first_release_carries_test_deltas_there_and_back(first_release):
+    out, code, pairs, tests, config = first_release
+    assert code == 0
+    for board in ota_boards(config):
+        old, new = pairs[board["env"]]
+        test = tests[board["env"]]
+        bundle = f"{board['bundle']}-{NEW_TAG}"
+        base = f"{bundle}/deltas/test/{board['bundle']}-{NEW_TAG}"
+        with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+            there = zf.read(f"{base}-release-to-test.mota")
+            back = zf.read(f"{base}-test-to-release.mota")
+            readme = zf.read(f"{bundle}/deltas/test/README.txt").decode()
+            deltas_readme = zf.read(f"{bundle}/deltas/README.txt").decode()
+        assert apply_container(new, there) == test
+        assert apply_container(test, back) == new
+        assert TEST_BUILD_DATE in readme
+        assert "test/README.txt" in deltas_readme
+
+
+def test_images_json_lists_test_deltas_apart(first_release):
+    out, code, pairs, tests, config = first_release
+    index = json.loads((out / "images.json").read_text())
+    for entry in index["boards"]:
+        assert entry["deltas"] == []
+        assert [row["from"] for row in entry["test_deltas"]] == ["release", "test"]
+
+
+def test_no_test_deltas_when_an_earlier_release_exists(released):
+    out, code, pairs, config = released
+    index = json.loads((out / "images.json").read_text())
+    for entry in index["boards"]:
+        assert entry["test_deltas"] == []
