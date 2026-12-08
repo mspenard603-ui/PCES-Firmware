@@ -190,6 +190,27 @@ static void formatBoot(char* out, const PcesOtaSelf& self) {
   }
 }
 
+// For the display: the update's state ("off", "idle", "12/32 blocks", "complete") and the boot
+// state, each short enough for one line after a label.
+void MyMesh::formatOtaDisplay(char* state, char* boot, size_t len) {
+  if (!pces_ota_on) {
+    snprintf(state, len, "off");
+  } else if (pces_ota.state() == PCES_OTA_RECEIVING) {
+    snprintf(state, len, "%u/%u blocks", (unsigned)pces_ota.have(), (unsigned)pces_ota.blockCount());
+  } else {
+    snprintf(state, len, "%s", PcesOta::stateName(pces_ota.state()));
+  }
+  if (pces_ota_self.boot_state == PCES_OTA_BOOT_PENDING) {
+    snprintf(boot, len, "verify: %u min", (unsigned)pces_ota_self.minutes_left);
+  } else if (pces_ota_self.boot_state == PCES_OTA_BOOT_ROLLED_BACK) {
+    snprintf(boot, len, "rolled back");
+  } else if (pces_ota_self.boot_state == PCES_OTA_BOOT_INSTALL_FAILED) {
+    snprintf(boot, len, "install failed");
+  } else {
+    snprintf(boot, len, "normal");
+  }
+}
+
 #if defined(PCES_OTA_ESP32)
 
 void MyMesh::pcesOtaBegin() {

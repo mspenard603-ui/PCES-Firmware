@@ -308,6 +308,16 @@ public:
   // To check if there is pending work
   bool hasPendingWork() const;
 
+  // For the display (UITask)
+  void getStats(RepeaterStats& stats);
+  int getRecentNeighbours(const NeighbourInfo* out[], int max);
+  int getNeighbourCount() const;
+  bool isLinkStatsOn() const { return link_stats_on; }
+  bool isLoadOn() const { return load_on; }
+#if defined(PCES_OTA)
+  void formatOtaDisplay(char* state, char* boot, size_t len);
+#endif
+
   bool setRxBoostedGain(bool enable) override;
 
   #if defined(USE_LR2021)
