@@ -60,7 +60,7 @@ jobs:
             KIND="${BOARD%%:*}"
             ENV="${BOARD#*:}"
             pio run -e "$ENV"
-            if [ "$KIND" = "esp32" ]; then
+            if [ "$KIND" = "esp32" ] || [ "$KIND" = "esp32_ota" ]; then
               pio run -t mergebin -e "$ENV"
             fi
           done
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p previous
-          BUNDLES=$(python3 -c "import json; print(' '.join(b['bundle'] for b in json.load(open('tools/release/boards.json'))['boards'] if b['kind'] == 'nrf52_ota'))")
+          BUNDLES=$(python3 -c "import json; print(' '.join(b['bundle'] for b in json.load(open('tools/release/boards.json'))['boards'] if b['kind'] in ('nrf52_ota', 'esp32_ota')))")
           RELEASES=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
             --jq '.[] | select(.draft | not) | .assets[] | [.name, .url] | @tsv')
           echo "$RELEASES" | while IFS=$'\t' read -r NAME URL; do

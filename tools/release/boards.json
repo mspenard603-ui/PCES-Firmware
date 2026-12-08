@@ -3,7 +3,8 @@
   "kinds": {
     "nrf52_ota": "nRF52 with firmware updates over the mesh (the _pces_ota build and the OTA bootloader)",
     "nrf52": "nRF52, no firmware updates over the mesh: USB or Bluetooth only (zip marked NO_OTA)",
-    "esp32": "ESP32, no firmware updates over the mesh: USB or Wi-Fi only (zip marked NO_OTA)"
+    "esp32": "ESP32, no firmware updates over the mesh: USB or Wi-Fi only (zip marked NO_OTA)",
+    "esp32_ota": "ESP32 with firmware updates over the mesh (the _pces_ota build: two app slots, rollback until confirmed)"
   },
   "boards": [
     {
@@ -74,12 +75,12 @@
       ]
     },
     {
-      "kind": "esp32",
-      "env": "Station_G3_ESP32_repeater",
+      "kind": "esp32_ota",
+      "env": "Station_G3_ESP32_repeater_pces_ota",
       "bundle": "Station_G3_ESP32_repeater",
       "title": "B&Q Consulting Station G3 (ESP32-S3)",
       "chip": "esp32s3",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "2026-12-08: updates over one relay (LZMA deltas), power cut mid-transfer and resume, rollback when not confirmed, self-confirm on its own advert relayed",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 7 dBm, name \"Station G3 ESP32 Repeater\"",
       "notes": [
         "The Station G3 (not the G2: that has its own build).",

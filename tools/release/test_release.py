@@ -1,7 +1,8 @@
 """Tests for release.py (pytest tools/release): a release assembled from made-up images.
 
-Each board gets a build folder (firmware.hex, firmware.zip) and an earlier release zip holding the
-earlier image and the OTA bootloader file, as GitHub serves them. Needs detools, intelhex, pytest.
+Each board gets a build folder (nRF52: firmware.hex, firmware.zip; ESP32: firmware.bin,
+firmware-merged.bin) and an earlier release zip holding the earlier image (and, for nRF52, the OTA
+bootloader file), as GitHub serves them. Needs detools, intelhex, pytest.
 """
 
 import json
@@ -32,11 +33,15 @@ def boards_config():
 
 
 def ota_boards(config):
-    return [b for b in config["boards"] if b["kind"] == release.KIND_OTA]
+    return [b for b in config["boards"] if b["kind"] in release.OTA_KINDS]
 
 
 def plain_boards(config):
-    return [b for b in config["boards"] if b["kind"] != release.KIND_OTA]
+    return [b for b in config["boards"] if b["kind"] not in release.OTA_KINDS]
+
+
+def esp32_ota_board(config):
+    return next(b for b in config["boards"] if b["kind"] == release.KIND_ESP32_OTA)
 
 
 def make_plain_files(root: Path, board: dict, seed: int, new_tag: str = NEW_TAG) -> bytes:
@@ -57,11 +62,24 @@ def make_plain_files(root: Path, board: dict, seed: int, new_tag: str = NEW_TAG)
 def make_all_files(root: Path, config: dict, step: int, new_tag: str = NEW_TAG) -> dict:
     pairs = {}
     for seed, board in enumerate(config["boards"], start=10):
-        if board["kind"] == release.KIND_OTA:
+        if board["kind"] in release.OTA_KINDS:
             pairs[board["env"]] = make_board_files(root, board, config, seed * step, new_tag)
         else:
             pairs[board["env"]] = make_plain_files(root, board, seed * step, new_tag)
     return pairs
+
+
+def apply_container(old: bytes, container: bytes) -> bytes:
+    """The image a .mota makes from old, by its codec."""
+    motalib = release.motalib
+    parsed = motalib.parse_container(container)
+    codec = parsed.manifest.codec_id
+    if codec == motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA:
+        patch = release.make_delta.lzma_patch(parsed.payload)
+        return release.make_delta.apply_sequential_patch(old, patch)
+    if codec == motalib.CODEC_DETOOLS_SEQUENTIAL:
+        return release.make_delta.apply_sequential_patch(old, parsed.payload)
+    return release.make_delta.apply_patch(old, parsed.payload)
 
 
 def bootloader_name(board, config):
@@ -77,13 +95,23 @@ def make_board_files(root: Path, board: dict, config: dict, seed: int, new_tag: 
 
     build = root / "build" / board["env"]
     build.mkdir(parents=True)
-    images.write_hex(build / "firmware.hex", new, target.app_base)
-    with zipfile.ZipFile(build / "firmware.zip", "w") as zf:
-        zf.writestr("manifest.json", "{}")
-
     previous = root / "previous"
     previous.mkdir(exist_ok=True)
     bundle = f"{board['bundle']}-{EARLIER_TAG}"
+    if board["kind"] == release.KIND_ESP32_OTA:
+        # Both images carry the codecs marker of LZMA-capable firmware, as the real ones do.
+        old_body = images.LZMA_MARKER + old_body
+        old = images.image_bytes(old_body, target, EARLIER_TAG)
+        new = images.image_bytes(images.small_change(old_body, seed + 1), target, new_tag)
+        (build / "firmware.bin").write_bytes(new)
+        (build / "firmware-merged.bin").write_bytes(b"merged" + new)
+        with zipfile.ZipFile(previous / f"{bundle}.zip", "w") as zf:
+            zf.writestr(f"{bundle}/{board['env']}-{EARLIER_TAG}-update.bin", old)
+        return old, new
+
+    images.write_hex(build / "firmware.hex", new, target.app_base)
+    with zipfile.ZipFile(build / "firmware.zip", "w") as zf:
+        zf.writestr("manifest.json", "{}")
     with zipfile.ZipFile(previous / f"{bundle}.zip", "w") as zf:
         zf.writestr(f"{bundle}/{board['env']}-{EARLIER_TAG}.hex", images.hex_text(old, target.app_base))
         zf.writestr(f"{bundle}/{bootloader_name(board, config)}", b"bootloader")
@@ -121,8 +149,7 @@ def test_each_zip_holds_a_delta_from_the_earlier_image(released):
             member = f"{bundle}/deltas/{board['bundle']}-{EARLIER_TAG}-to-{NEW_TAG}.mota"
             container = zf.read(member)
         old, new = pairs[board["env"]]
-        payload = release.motalib.parse_container(container).payload
-        assert release.make_delta.apply_patch(old, payload) == new
+        assert apply_container(old, container) == new
 
 
 def test_bootloader_is_carried_over(released):
@@ -268,3 +295,46 @@ def test_images_json_lists_the_no_ota_boards(released):
     index = json.loads((out / "images.json").read_text())
     assert len(index["boards"]) == len(ota_boards(config))
     assert len(index["no_ota"]) == len(plain_boards(config))
+
+
+def test_an_esp32_ota_zip_holds_both_images_and_no_bootloader(released):
+    out, code, pairs, config = released
+    board = esp32_ota_board(config)
+    bundle = f"{board['bundle']}-{NEW_TAG}"
+    name = f"{board['env']}-{NEW_TAG}"
+    old, new = pairs[board["env"]]
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        members = set(zf.namelist())
+        assert zf.read(f"{bundle}/{name}-update.bin") == new
+        assert zf.read(f"{bundle}/{name}-merged.bin") == b"merged" + new
+        install = zf.read(f"{bundle}/install.txt").decode()
+        about = zf.read(f"{bundle}/about.txt").decode()
+        readme = zf.read(f"{bundle}/deltas/README.txt").decode()
+    assert not any(m.endswith(".uf2") or m.endswith(".hex") for m in members)
+    assert "$" not in install
+    assert board["chip"] in install
+    assert "ota confirm" in about
+    assert "-update.bin" in readme
+    assert "pces1 has no" not in readme
+
+
+def test_images_json_gives_an_esp32_ota_board_no_bootloader(released):
+    out, code, pairs, config = released
+    board = esp32_ota_board(config)
+    index = json.loads((out / "images.json").read_text())
+    entry = next(e for e in index["boards"] if e["env"] == board["env"])
+    assert entry["kind"] == release.KIND_ESP32_OTA
+    assert entry["bootloader"] is None
+    assert entry["image"]["file"].endswith("-update.bin")
+    assert len(entry["deltas"]) == 1
+
+
+def test_an_esp32_ota_delta_is_lzma_when_the_earlier_image_decodes_it(released):
+    out, code, pairs, config = released
+    board = esp32_ota_board(config)
+    bundle = f"{board['bundle']}-{NEW_TAG}"
+    member = f"{bundle}/deltas/{board['bundle']}-{EARLIER_TAG}-to-{NEW_TAG}.mota"
+    with zipfile.ZipFile(out / f"{bundle}.zip") as zf:
+        container = zf.read(member)
+    codec = release.motalib.parse_container(container).manifest.codec_id
+    assert codec == release.motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA

@@ -3,6 +3,9 @@
     ota image                   the running image: board, version, target, body hash, length
                                 (a delta is made for one body hash)
     ota status                  what is staged (state, blocks, version), the boot state, and
-                                "bl: ok" or why it can't install (no OTA bootloader, ...)
+                                nRF52: "bl: ok" or why it can't install (no OTA bootloader, ...);
+                                ESP32: "slots: A/B", and an image on trial ("pending verify,
+                                N min left") or how it was kept ("confirmed by ...")
     ota install                 check the complete staged firmware, then reboot to install it
     ota abort                   drop the staged firmware
+    ota confirm                 ESP32: keep an image on trial now (at the node)

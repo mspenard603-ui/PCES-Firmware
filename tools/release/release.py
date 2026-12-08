@@ -10,6 +10,9 @@ boards.json lists the boards, each of one kind:
   GitHub); each one's .hex is the image a repeater runs after installing it, and the delta to the
   new image is made from it. The OTA bootloader file is carried over from the newest earlier zip
   that has it (boards.json names its version).
+- esp32_ota: firmware updates over the mesh on ESP32 (two app slots, no bootloader to carry). --build
+  holds its OTA env's firmware.bin and firmware-merged.bin; earlier zips' -update.bin are the images
+  the deltas are made from.
 - nrf52 and esp32: no firmware updates over the mesh. Their zips are named <env>_NO_OTA-<tag>.zip
   and hold the images for USB, Bluetooth or Wi-Fi (nrf52: firmware.hex and firmware.zip; esp32:
   firmware.bin and firmware-merged.bin from `pio run -t mergebin`).
@@ -51,6 +54,8 @@ RULE_WIDTH = 100
 KIND_OTA = "nrf52_ota"
 KIND_NRF52 = "nrf52"
 KIND_ESP32 = "esp32"
+KIND_ESP32_OTA = "esp32_ota"
+OTA_KINDS = (KIND_OTA, KIND_ESP32_OTA)
 NO_OTA_SUFFIX = "_NO_OTA"
 REPOSITORY = "https://github.com/mspenard603-ui/PCES-Firmware"
 
@@ -151,7 +156,7 @@ def nrf52_ways(name: str, ble: str) -> str:
 def render_install(board: dict, tag: str, name: str, build_date: str, blname: str = "", blver: str = "") -> str:
     """The board's install.txt, from the template of its kind."""
     template_files = {KIND_OTA: "install.txt.in", KIND_NRF52: "install-nrf52.txt.in",
-                      KIND_ESP32: "install-esp32.txt.in"}
+                      KIND_ESP32: "install-esp32.txt.in", KIND_ESP32_OTA: "install-esp32-ota.txt.in"}
     template = Template((HERE / template_files[board["kind"]]).read_text())
     values = {
         "title": board["title"], "tag": tag, "name": name, "tested": board["tested"],
@@ -164,7 +169,7 @@ def render_install(board: dict, tag: str, name: str, build_date: str, blname: st
     if board["kind"] == KIND_OTA:
         for key in ("blboard", "sd", "appstart", "drive", "ble"):
             values[key] = board[key]
-    if board["kind"] == KIND_ESP32:
+    if board["kind"] in (KIND_ESP32, KIND_ESP32_OTA):
         values["chip"] = board["chip"]
     return template.substitute(values)
 
@@ -172,8 +177,10 @@ def render_install(board: dict, tag: str, name: str, build_date: str, blname: st
 def render_about(board: dict, tag: str) -> str:
     """about.txt: what the firmware is and how it works, with the part on updates over the mesh
     that fits this board's build."""
-    if board["kind"] == KIND_OTA:
+    if board["kind"] in OTA_KINDS:
         ota_section = (HERE / "about-ota.txt").read_text()
+        if board["kind"] == KIND_ESP32_OTA:
+            ota_section = (HERE / "about-ota-esp32.txt").read_text()
         ota_off = "    set pces.ota off            (firmware updates over the mesh; off by default)\n"
         ota_cli = (HERE / "about-ota-cli.txt").read_text()
     else:
@@ -230,11 +237,14 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
         "",
         "Send the .mota whose \"from body\" is the image the repeater runs. The repeater prints it:",
         "    ota image        <board> <version> target <id> body <hash> len <body length>",
-        "(v1.18.0-pces1 has no `ota image`: it is the only image of that release, listed below.",
-        "Its `ota status` shows a newer release's version as numbers such as 20.128.16: it reads only",
-        "MeshCore's version layout. After the install the version reads correctly.)",
-        "",
     ]
+    if board["kind"] == KIND_OTA:
+        lines += [
+            "(v1.18.0-pces1 has no `ota image`: it is the only image of that release, listed below.",
+            "Its `ota status` shows a newer release's version as numbers such as 20.128.16: it reads only",
+            "MeshCore's version layout. After the install the version reads correctly.)",
+        ]
+    lines.append("")
     for row in rows:
         if row.get("file"):
             lines.append(f"from {row['from_tag']}  body {row['from_body_hash']}  ->  {row['file']}  "
@@ -243,11 +253,16 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
             lines.append(f"from {row['from_tag']}  body {row['from_body_hash']}  ->  USB only ({row['reason']})")
     if not rows:
         lines.append("No earlier release image of this board: install over USB (install.txt).")
+    image_file = ".hex"
+    if board["kind"] == KIND_ESP32_OTA:
+        image_file = "-update.bin"
+    old_name = f"OLD{image_file}"
+    new_name = f"NEW{image_file}"
     lines += [
         "",
-        "Not listed (your own build): make one with tools/mota/make_delta.py from that image's .hex",
+        f"Not listed (your own build): make one with tools/mota/make_delta.py from that image's {image_file}",
         "(Windows: make_delta.exe from the release page, no Python needed):",
-        "    make_delta.exe OLD.hex NEW.hex -o update.mota",
+        f"    make_delta.exe {old_name} {new_name} -o update.mota",
         "",
     ]
     return "\n".join(lines)
@@ -255,25 +270,38 @@ def deltas_readme(board: dict, tag: str, new: make_delta.Image, rows: list[dict]
 
 def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: Path, previous: Path,
                     out: Path) -> dict:
+    """A board with firmware updates over the mesh: its images, deltas from every earlier release's
+    image, install.txt and about.txt. nRF52 (nrf52_ota): .hex, .uf2, DFU zip and the OTA bootloader
+    carried over. ESP32 (esp32_ota): -update.bin (the image) and -merged.bin (USB)."""
     env = board["env"]
     bundle = f"{board['bundle']}-{tag}"
     name = f"{env}-{tag}"
-    blname = f"update-{board['blboard']}_bootloader-{blver}_nosd.uf2"
+    is_esp32 = board["kind"] == KIND_ESP32_OTA
+    blname = ""
+    if not is_esp32:
+        blname = f"update-{board['blboard']}_bootloader-{blver}_nosd.uf2"
     folder = fresh_folder(out / bundle)
     (folder / "deltas").mkdir()
 
-    hex_path = folder / f"{name}.hex"
-    shutil.copy(build / env / "firmware.hex", hex_path)
-    shutil.copy(build / env / "firmware.zip", folder / f"{name}-dfu.zip")
-    new = make_delta.load_image(hex_path)
+    if is_esp32:
+        image_path = folder / f"{name}-update.bin"
+        shutil.copy(build / env / "firmware.bin", image_path)
+        shutil.copy(build / env / "firmware-merged.bin", folder / f"{name}-merged.bin")
+    else:
+        image_path = folder / f"{name}.hex"
+        shutil.copy(build / env / "firmware.hex", image_path)
+        shutil.copy(build / env / "firmware.zip", folder / f"{name}-dfu.zip")
+    new = make_delta.load_image(image_path)
     if new.board.env != env:
-        raise ReleaseError(f"{hex_path.name}: the image is for {new.board.env}")
+        raise ReleaseError(f"{image_path.name}: the image is for {new.board.env}")
     if new.ident.fw_version != motalib.pack_version(tag):
-        raise ReleaseError(f"{hex_path.name}: built as {new.version}, not {tag} (set FIRMWARE_VERSION)")
-    (folder / f"{name}.uf2").write_bytes(uf2_from_image(new.data, new.board.app_base))
+        raise ReleaseError(f"{image_path.name}: built as {new.version}, not {tag} (set FIRMWARE_VERSION)")
+    if not is_esp32:
+        (folder / f"{name}.uf2").write_bytes(uf2_from_image(new.data, new.board.app_base))
 
     earlier, notes = earlier_images(previous, board["bundle"], tag)
-    carried_bootloader(earlier, blname, folder)
+    if not is_esp32:
+        carried_bootloader(earlier, blname, folder)
 
     rows = []
     seen = set()
@@ -303,13 +331,16 @@ def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: P
     (folder / "about.txt").write_text(render_about(board, tag))
     zip_path = write_zip(folder, out, bundle)
 
+    bootloader = None
+    if not is_esp32:
+        bootloader = {"file": f"{bundle}/{blname}", "version": blver}
     return {
-        "board": board["title"], "env": env, "hw_id": new.ident.hw_id,
+        "board": board["title"], "env": env, "kind": board["kind"], "hw_id": new.ident.hw_id,
         "target_id": f"{new.ident.target_id:08x}", "app_base": f"0x{new.board.app_base:x}",
         "zip": zip_path.name, "zip_sha256": sha256_file(zip_path),
-        "image": {"file": f"{bundle}/{name}.hex", "version": new.version, "fw_version": new.ident.fw_version,
+        "image": {"file": f"{bundle}/{image_path.name}", "version": new.version, "fw_version": new.ident.fw_version,
                   "body_hash": new.body_hash.hex(), "len": new.body_len},
-        "bootloader": {"file": f"{bundle}/{blname}", "version": blver},
+        "bootloader": bootloader,
         "deltas": [dict(row, file=f"{bundle}/{row['file']}") if row.get("file") else row for row in rows],
         "skipped": notes,
     }
@@ -391,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     plain_entries = []
     try:
         for board in config["boards"]:
-            if board["kind"] == KIND_OTA:
+            if board["kind"] in OTA_KINDS:
                 entry = build_ota_board(board, config["bootloader_version"], args.tag, args.build_date,
                                         args.build, args.previous, args.out)
                 ota_entries.append(entry)

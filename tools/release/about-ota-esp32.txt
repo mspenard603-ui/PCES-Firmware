@@ -1,0 +1,21 @@
+Firmware updates over the mesh
+- The station that sends the update holds a .mota file: the difference (a delta) between the image
+  the repeater runs and the new one, compressed, with a manifest and a hash of every 1 KB block.
+  Each release zip carries a delta from every earlier release image of the board (deltas/); for
+  other images, tools/mota/make_delta.py (Windows: make_delta.exe) makes one from the two
+  -update.bin files.
+- The station logs in to the repeater as admin and sends the file direct along a route it chooses,
+  a block at a time in small fragments, a few requests per window and a few windows an hour
+  (Commsol's default: 6), so the channel stays free for everyone else. Nothing is flooded.
+- The repeater checks every block against the manifest as it arrives and stores it in its spare
+  app slot. A reboot or power cut loses nothing: the station asks where the transfer stood and
+  goes on.
+- Nothing installs until the admin sends `ota install`. The repeater checks every block again,
+  decodes the new image into the spare slot, checks its hash and restarts into it. `ver` then
+  shows the new version.
+- The new image is on trial for an hour: it keeps itself once it hears its own advert relayed by a
+  neighbour (proof that it transmits and receives) or an admin logs in to it over LoRa. Otherwise,
+  or after a crash or hang, it goes back to the image it ran before.
+- Safeguards: off until `set pces.ota on`; admin only and direct only; a file is accepted only for
+  this board (hardware id), this build and the exact image the repeater runs (its body hash).
+  Spec: docs/pces/ota.md in the repository.

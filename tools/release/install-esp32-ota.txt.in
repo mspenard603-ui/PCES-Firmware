@@ -1,0 +1,82 @@
+Install: ${title}, MeshCore repeater ${tag} with firmware updates over the mesh
+${rule}
+
+Files
+-----
+${name}-merged.bin
+        bootloader, partitions and the repeater, from 0x0: USB, first install or update
+${name}-update.bin
+        the exact image: keep it. A delta from this image to a later one is made from it.
+        (Also the Wi-Fi update file, see below.)
+deltas/
+        firmware updates over the mesh (.mota) to this image from earlier releases (deltas/README.txt)
+SHA256SUMS    check the files:  sha256sum -c SHA256SUMS
+              (Windows: certutil -hashfile <file> SHA256, and compare with SHA256SUMS)
+
+This is the PCES repeater (link stats, channel load) with firmware updates over the mesh
+(about.txt). Its images are named _pces_ota so a kept image is never mistaken for one without
+firmware updates. Tested on air: ${tested}. Firmware updates stay off until you switch them on.
+
+Before you start
+----------------
+- Updating a node that already runs a MeshCore repeater keeps its settings (name, passwords,
+  frequency, power). A first install starts from MeshCore's defaults: ${defaults},
+  admin password "password". Set your mesh's settings and a new admin password before it goes up.
+- Keep a stock MeshCore ${stock_version} image for this board (flasher.meshcore.co.uk) and a way back over USB.
+${notes}
+1. The repeater (over USB)
+--------------------------
+  pip install esptool
+  python -m esptool --chip ${chip} --port <port> write_flash 0x0 ${name}-merged.bin
+<port>: /dev/ttyACM0 or /dev/ttyUSB0 on Linux; COMx on Windows (Device Manager > Ports (COM & LPT)).
+If it doesn't connect, hold BOOT while plugging it in (or hold BOOT, press reset, let go of BOOT);
+press reset afterwards. The port can change between BOOT mode and the running repeater.
+
+Written this way (no erase), the merged file keeps the node's identity and settings, and it starts
+the board from its first app slot, whichever slot an earlier update over the mesh left it on. Don't
+write the -update.bin at 0x10000 over USB on a node that has been updated over the mesh: it may be
+running from the other slot, and would go on booting the old image.
+The MeshCore web flasher (flasher.meshcore.co.uk, "Custom Firmware") takes the -merged.bin too, but
+erases the whole flash first: identity and settings are gone.
+
+2. Check, then switch it on
+---------------------------
+Over USB serial (115200) or a MeshCore app's admin console:
+    ver                       ${tag} (Build: ${build_date})
+    ota status                ota off, idle; boot normal; slots: A/B
+    set pces.ota on           OK - advert marker from the next advert
+    get pces.ota              > on   (still on after a restart)
+    get pces.linkstats        > on
+    get pces.load             > on
+
+Updating over the mesh
+----------------------
+A .mota delta takes a repeater from the exact image it runs to this one. To find yours, ask the
+repeater (admin, CLI):
+    ota image                 <board> <version> target <id> body <hash> len <body length>
+deltas/README.txt lists, for each earlier release image, the .mota to send and its body hash: send
+the one whose body hash matches. Your own build, or an image no release lists: make the delta from
+its -update.bin with tools/mota/make_delta.py in the repository (Windows: make_delta.exe, a
+download on the release page). A delta too big to stage (listed as USB only) means that update
+goes over USB, as in step 1.
+
+A sender (Commsol, or any that follows docs/pces/ota-sender.md) logs in as admin, sends the .mota
+direct along a route, and after the transfer `ota install` checks every block, decodes the new
+image into the spare app slot, checks its hash, answers, and restarts into it. The new image is on
+trial for an hour ("pending verify"):
+- it keeps itself once it hears its own advert relayed by a neighbour (it floods one 20 s after the
+  restart, then every 15 minutes while on trial), or once an admin logs in to it over LoRa
+  (Commsol does that by itself after Install);
+- with neither within the hour, or after any reset before that, it goes back to the image it ran
+  before, and `ota status` says "last update rolled back".
+Check `ver` and `ota status`: "boot normal, confirmed by ..." says how it was kept.
+
+Over the air (Wi-Fi), at the node
+---------------------------------
+MeshCore's own Wi-Fi update works too: log in as admin and send  start ota , join the Wi-Fi
+network MeshCore-OTA, open http://192.168.4.1/update and upload
+    ${name}-update.bin
+The new image is on trial in the same way: it keeps itself on its own advert relayed or an admin login within the
+hour, otherwise it goes back.
+
+To go back to stock: write the stock MeshCore image over USB as in step 1.

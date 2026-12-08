@@ -464,7 +464,8 @@ bool MyMesh::handlePcesOtaCommand(const char* command, char* reply) {
     ota_reboot_at = futureMillis(OTA_REBOOT_GRACE_MS);
     ota_reboot_latest = futureMillis(OTA_REBOOT_LATEST_MS);
 #if defined(PCES_OTA_ESP32)
-    snprintf(reply, OTA_CLI_REPLY_MAX, "OK - %s; rebooting, log in within %u min to keep it",
+    // Kept once an admin logs in or its own advert comes back relayed, within the hour.
+    snprintf(reply, OTA_CLI_REPLY_MAX, "OK - %s; kept on admin login or own advert relayed (%u min)",
              msg, (unsigned)OTA_VERIFY_MINUTES);
 #else
     strcpy(reply, "OK - verified; the bootloader writes it at this reboot (no rollback)");
