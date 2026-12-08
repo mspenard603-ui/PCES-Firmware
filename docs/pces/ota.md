@@ -119,14 +119,24 @@ The bootloader in the Arduino core 2.0.17 build has rollback, but the core confi
 in `initArduino()` before `setup()`. This firmware defines `verifyRollbackLater()` to return true,
 so a new image boots **pending verify** and:
 
+- confirms itself when it hears **its own advert relayed** by a neighbour (v1.1.8 and later): 20 s
+  after boot it floods an advert (the usual boot advert is zero-hop, which no one relays), then
+  again every 15 minutes until confirmed, and keeps the first 8 bytes of each one's signature. A
+  received flood advert with its own key, that signature and at least one hop in its path proves
+  the new image transmits on the right channel and receives. Hearing any packet would prove only
+  the receiver: a broken transmit side (PA enable, RF switch, power setting) would then be kept,
+  and a repeater that can't answer can't be updated again without a site visit;
 - is confirmed by the first **admin login received over LoRa** (it proves the radio receives and
-  decodes and the operator can reach it), or by `ota confirm` at the node;
+  decodes and the operator can reach it; Commsol logs in by itself after Install), or by
+  `ota confirm` at the node;
 - is rolled back (`esp_ota_mark_app_invalid_rollback_and_reboot`) if not confirmed within an hour (60 minutes, `OTA_VERIFY_MINUTES`; 30 before v1.1.3);
 - runs with the loop watchdog on (`enableLoopWDT`, 5 s) until confirmed, so a hung loop resets, and
   any reset before confirmation boots the previous image.
 
 A power cut in that hour rolls back a good image (the safe direction): `ota install` again.
-`ota status` and INFO say "pending verify, N min left" or "last update rolled back". This applies
+`ota status` and INFO say "pending verify, N min left" or "last update rolled back"; once
+confirmed, `ota status` says how until the next reboot ("normal, confirmed by own advert relayed",
+"by admin login" or "by ota confirm"). This applies
 to every new image, also one installed with `start ota` over WiFi. An image flashed over USB (otadata
 erased) is not affected.
 

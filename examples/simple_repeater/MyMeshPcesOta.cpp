@@ -34,6 +34,12 @@
 #endif
 
 #define OTA_VERIFY_MINUTES      60      // ESP32: a new image not confirmed in this time rolls back
+// ESP32, pending verify: the new image floods an advert this long after boot (the boot advert is only
+// zero-hop), then again every OTA_VERIFY_ADVERT_EVERY_MS until confirmed. Hearing one of them relayed
+// by a neighbour proves it transmits and receives, and confirms it (Mike 2026-12-08: no login needed).
+#define OTA_VERIFY_ADVERT_FIRST_MS  20000UL
+#define OTA_VERIFY_ADVERT_EVERY_MS  (15UL * 60UL * 1000UL)
+#define OTA_VERIFY_SIG_BYTES        8
 #define OTA_REBOOT_GRACE_MS     1500    // after `ota install`: time for the reply to be queued
 #define OTA_REBOOT_LATEST_MS    15000   // reboot by then even if the TX queue never empties
 #define OTA_MAX_REPLY           167     // MAX_PACKET_PAYLOAD - CIPHER_MAC_SIZE - (CIPHER_BLOCK_SIZE - 1)
@@ -237,6 +243,7 @@ void MyMesh::pcesOtaBegin() {
     pces_ota_self.boot_state = PCES_OTA_BOOT_PENDING;
     pces_ota_self.minutes_left = OTA_VERIFY_MINUTES;
     ota_verify_deadline = futureMillis((unsigned long)OTA_VERIFY_MINUTES * 60000UL);
+    ota_verify_advert_at = futureMillis(OTA_VERIFY_ADVERT_FIRST_MS);
     enableLoopWDT();
   } else if (esp_ota_get_last_invalid_partition() != NULL) {
     pces_ota_self.boot_state = PCES_OTA_BOOT_ROLLED_BACK;
@@ -245,14 +252,17 @@ void MyMesh::pcesOtaBegin() {
   pces_ota.begin(&ota_store, &pces_ota_self, OTA_CODECS);
 }
 
-// The new image receives, decodes and can be reached by its operator: keep it.
-void MyMesh::pcesOtaConfirm() {
+// The new image transmits and receives (its advert came back relayed) or can be reached by its
+// operator (an admin login): keep it.
+void MyMesh::pcesOtaConfirm(const char* by) {
   if (pces_ota_self.boot_state != PCES_OTA_BOOT_PENDING) {
     return;
   }
   esp_ota_mark_app_valid_cancel_rollback();
   disableLoopWDT();
   ota_verify_deadline = 0;
+  ota_verify_advert_at = 0;
+  ota_confirmed_by = by;
   pces_ota_self.boot_state = PCES_OTA_BOOT_NORMAL;
   pces_ota_self.minutes_left = 0;
 }
@@ -282,7 +292,8 @@ void MyMesh::pcesOtaBegin() {
 }
 
 // Nothing to confirm: the bootloader has already written the new image over the old one.
-void MyMesh::pcesOtaConfirm() {
+void MyMesh::pcesOtaConfirm(const char* by) {
+  (void)by;
 }
 
 // Checks the complete staged delta and marks it approved; the bootloader applies it at the next
@@ -294,11 +305,48 @@ static bool installStaged(mesh::ota::OtaStoreFlashNrf52& store, const mesh::ota:
 
 #endif
 
+// Pending verify: a flood advert whose signature is kept, to know a copy relayed back by a neighbour.
+void MyMesh::pcesOtaSendVerifyAdvert() {
+  mesh::Packet* pkt = createSelfAdvert();
+  if (pkt == NULL) {
+    return;
+  }
+  // The advert's payload: public key, timestamp (4), signature.
+  memcpy(ota_verify_sig, &pkt->payload[PUB_KEY_SIZE + 4], OTA_VERIFY_SIG_BYTES);
+  ota_verify_sig_set = true;
+  sendFloodScoped(default_scope, pkt, 0, _prefs.path_hash_mode + 1);
+}
+
+// A flood packet heard while pending verify: our own latest verify advert, relayed (one hop or more),
+// confirms the new image.
+void MyMesh::pcesOtaCheckRelayed(const mesh::Packet* packet) {
+  if (pces_ota_self.boot_state != PCES_OTA_BOOT_PENDING || !ota_verify_sig_set) {
+    return;
+  }
+  if (packet->getPayloadType() != PAYLOAD_TYPE_ADVERT || packet->getPathHashCount() == 0) {
+    return;
+  }
+  if (packet->payload_len < PUB_KEY_SIZE + 4 + SIGNATURE_SIZE) {
+    return;
+  }
+  if (memcmp(packet->payload, self_id.pub_key, PUB_KEY_SIZE) != 0) {
+    return;
+  }
+  if (memcmp(&packet->payload[PUB_KEY_SIZE + 4], ota_verify_sig, OTA_VERIFY_SIG_BYTES) != 0) {
+    return;
+  }
+  pcesOtaConfirm("own advert relayed");
+}
+
 void MyMesh::pcesOtaLoop() {
 #if defined(PCES_OTA_ESP32)
   if (ota_verify_deadline != 0) {
     if (millisHasNowPassed(ota_verify_deadline)) {
       esp_ota_mark_app_invalid_rollback_and_reboot();   // does not return
+    }
+    if (ota_verify_advert_at != 0 && millisHasNowPassed(ota_verify_advert_at)) {
+      pcesOtaSendVerifyAdvert();
+      ota_verify_advert_at = futureMillis(OTA_VERIFY_ADVERT_EVERY_MS);
     }
     long left_ms = (long)(ota_verify_deadline - _ms->getMillis());
     pces_ota_self.minutes_left = (uint8_t)((left_ms + 59999L) / 60000L);
@@ -357,9 +405,14 @@ bool MyMesh::handlePcesOtaCommand(const char* command, char* reply) {
   }
   if (strcmp(command, "ota status") == 0) {
     char staged[VERSION_TEXT_MAX];
-    char boot[40];
+    char boot[64];
     formatVersion(staged, pces_ota.fwVersion());
     formatBoot(boot, pces_ota_self);
+    if (pces_ota_self.boot_state == PCES_OTA_BOOT_NORMAL && ota_confirmed_by != NULL) {
+      // This boot's new image was confirmed: say how ("normal, confirmed by own advert relayed").
+      size_t used = strlen(boot);
+      snprintf(boot + used, sizeof(boot) - used, ", confirmed by %s", ota_confirmed_by);
+    }
     const uint8_t* mid = pces_ota.mid();
     if (pces_ota.state() == PCES_OTA_IDLE) {
       snprintf(reply, OTA_CLI_REPLY_MAX, "ota %s, idle; boot %s; %s", pces_ota_on ? "on" : "off", boot,
@@ -386,7 +439,7 @@ bool MyMesh::handlePcesOtaCommand(const char* command, char* reply) {
     if (pces_ota_self.boot_state != PCES_OTA_BOOT_PENDING) {
       strcpy(reply, "Err - nothing pending verify");
     } else {
-      pcesOtaConfirm();
+      pcesOtaConfirm("ota confirm");
       strcpy(reply, "OK - image confirmed");
     }
     return true;

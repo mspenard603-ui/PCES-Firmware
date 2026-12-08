@@ -138,6 +138,10 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool ota_reboot_pending;
   unsigned long ota_reboot_at, ota_reboot_latest;
   unsigned long ota_verify_deadline;   // pending verify: millis after which the new image rolls back
+  unsigned long ota_verify_advert_at;  // pending verify: when the next self-check flood advert goes (0: none)
+  uint8_t ota_verify_sig[8];           // the start of that advert's signature, to know a relayed copy of it
+  bool ota_verify_sig_set;
+  const char* ota_confirmed_by;        // how this boot's new image was confirmed (`ota status`), or NULL
 #endif
   CayenneLPP telemetry;
   unsigned long set_radio_at, revert_radio_at;
@@ -172,7 +176,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 #if defined(PCES_OTA)
   void pcesOtaBegin();
   void pcesOtaLoop();
-  void pcesOtaConfirm();
+  void pcesOtaConfirm(const char* by);
+  void pcesOtaSendVerifyAdvert();
+  void pcesOtaCheckRelayed(const mesh::Packet* packet);
   void handlePcesOtaReq(mesh::Packet* packet, ClientInfo* client, const uint8_t* secret, uint32_t timestamp,
                         const uint8_t* req, size_t len);
   bool handlePcesOtaCommand(const char* command, char* reply);
@@ -189,6 +195,7 @@ protected:
   }
 
   bool allowPacketForward(const mesh::Packet* packet) override;
+  bool filterRecvFloodPacket(mesh::Packet* packet) override;
   const char* getLogDateTime() override;
   void logRxRaw(float snr, float rssi, const uint8_t raw[], int len) override;
 

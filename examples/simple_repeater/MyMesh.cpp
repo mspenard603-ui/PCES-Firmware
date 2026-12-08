@@ -169,7 +169,7 @@ uint8_t MyMesh::handleLoginReq(const mesh::Identity& sender, const uint8_t* secr
   }
 #if defined(PCES_OTA)
   if (client->isAdmin()) {
-    pcesOtaConfirm();   // an admin login over LoRa confirms a new image (docs/pces/ota.md, Rollback)
+    pcesOtaConfirm("admin login");   // an admin login over LoRa confirms a new image (docs/pces/ota.md, Rollback)
   }
 #endif
 
@@ -934,6 +934,15 @@ void MyMesh::sendFloodReply(mesh::Packet* packet, unsigned long delay_millis, ui
   }
 }
 
+// Every flood packet passes here first. Nothing is filtered: a new image pending verify only looks for
+// its own advert relayed back (pcesOtaCheckRelayed), which the mesh then drops as its own.
+bool MyMesh::filterRecvFloodPacket(mesh::Packet *packet) {
+#if defined(PCES_OTA)
+  pcesOtaCheckRelayed(packet);
+#endif
+  return false;
+}
+
 bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
   if (_prefs.disable_fwd) return false;
   if (packet->isRouteFlood()
@@ -1460,7 +1469,7 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       last_load_tick(0)
 #if defined(PCES_OTA)
       , pces_ota_on(false), ota_reboot_pending(false), ota_reboot_at(0), ota_reboot_latest(0),
-      ota_verify_deadline(0)
+      ota_verify_deadline(0), ota_verify_advert_at(0), ota_verify_sig_set(false), ota_confirmed_by(NULL)
 #endif
 #if defined(WITH_RS232_BRIDGE)
       , bridge(&_prefs, WITH_RS232_BRIDGE, _mgr, &rtc)
