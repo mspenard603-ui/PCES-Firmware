@@ -1291,14 +1291,24 @@ signer is in the allowlist, which is empty: the <code>ota key</code> commands ar
 in <code>initArduino()</code> before <code>setup()</code>. This firmware defines <code>verifyRollbackLater()</code> to return true,
 so a new image boots <strong>pending verify</strong> and:</p>
 <ul>
+<li>confirms itself when it hears <strong>its own advert relayed</strong> by a neighbour (v1.1.8 and later): 20 s
+  after boot it floods an advert (the usual boot advert is zero-hop, which no one relays), then
+  again every 15 minutes until confirmed, and keeps the first 8 bytes of each one's signature. A
+  received flood advert with its own key, that signature and at least one hop in its path proves
+  the new image transmits on the right channel and receives. Hearing any packet would prove only
+  the receiver: a broken transmit side (PA enable, RF switch, power setting) would then be kept,
+  and a repeater that can't answer can't be updated again without a site visit;</li>
 <li>is confirmed by the first <strong>admin login received over LoRa</strong> (it proves the radio receives and
-  decodes and the operator can reach it), or by <code>ota confirm</code> at the node;</li>
+  decodes and the operator can reach it; Commsol logs in by itself after Install), or by
+  <code>ota confirm</code> at the node;</li>
 <li>is rolled back (<code>esp_ota_mark_app_invalid_rollback_and_reboot</code>) if not confirmed within an hour (60 minutes, <code>OTA_VERIFY_MINUTES</code>; 30 before v1.1.3);</li>
 <li>runs with the loop watchdog on (<code>enableLoopWDT</code>, 5 s) until confirmed, so a hung loop resets, and
   any reset before confirmation boots the previous image.</li>
 </ul>
 <p>A power cut in that hour rolls back a good image (the safe direction): <code>ota install</code> again.
-<code>ota status</code> and INFO say "pending verify, N min left" or "last update rolled back". This applies
+<code>ota status</code> and INFO say "pending verify, N min left" or "last update rolled back"; once
+confirmed, <code>ota status</code> says how until the next reboot ("normal, confirmed by own advert relayed",
+"by admin login" or "by ota confirm"). This applies
 to every new image, also one installed with <code>start ota</code> over WiFi. An image flashed over USB (otadata
 erased) is not affected.</p>
 <h2 id="esp32-boards-station-g3-first-update-over-the-mesh-2026-12-08">ESP32 boards: Station G3 (first update over the mesh 2026-12-08)</h2>
