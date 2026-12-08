@@ -1253,7 +1253,7 @@ a STATUS answer is 4 + 3 + 10 + 128 = 145 of the 167 a response carries.</p>
 <li><strong>MANIFEST</strong>, two fragments (the manifest is a fixed 197 bytes). Refused (status 2) unless:
    <code>merkle_root</code> = mid; the target id and <code>hw_id</code> are this image's (from its <code>EndF</code>; skipped when
    either side is unknown); the codec is one this platform applies (ESP32: full, detools sequential,
-   detools in-place); a delta's <code>base_hash</code> is the running image's body hash; blocks of 128 to 1024
+   detools in-place, and from PCES v1.1.3 detools sequential with LZMA); a delta's <code>base_hash</code> is the running image's body hash; blocks of 128 to 1024
    bytes. Then the store places the container (status 3 if it doesn't fit) and the header, manifest
    and trailer are written; every leaf slot is erased (= no block present).</li>
 <li><strong>LEAVES</strong>: all <code>leaves[]</code> (4 bytes per block; 37 requests for a 1157-block V4 image), kept in
@@ -1302,14 +1302,28 @@ erased) is not affected.</p>
 It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
 and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x290000.</p>
 <ul>
-<li>The image is 1,240,504 bytes with EndF (94.6 % of a slot; the release build without OTA is
-  93.1 %). A delta <code>.mota</code> is staged sector-aligned at the top of the spare slot and decoded into its
-  bottom (<code>OtaStoreFlashEsp32::layout</code>), so the room for a <code>.mota</code> is the slot less the new image,
-  rounded up to a 4 KB sector: <strong>about 68 KB</strong>. <code>make_delta</code> checks the same rule and exits 2 above it.</li>
-<li>The delta is detools <strong>sequential</strong> (codec 1, <code>crle</code>), made from the two <code>firmware.bin</code> files (the
-  release zips' <code>-update.bin</code>): no apply workspace, the old image is read from the running slot.
-  Between two builds differing only in version it is one block (1,044 bytes); the firmware's own
-  <code>detools.c</code>, compiled on the host, rebuilt the new image byte for byte from it.</li>
+<li>The image is about 1,251,000 bytes with EndF (95.4 % of a slot with the display pages and the
+  LZMA decoder). A delta <code>.mota</code> is staged sector-aligned at the top of the spare slot and decoded
+  into its bottom (<code>OtaStoreFlashEsp32::layout</code>), so the room for a <code>.mota</code> is the slot less the new
+  image, rounded up to a 4 KB sector: <strong>about 56 KB</strong>. <code>make_delta</code> checks the same rule and exits 2
+  above it.</li>
+<li>The delta is detools <strong>sequential</strong>, made from the two <code>firmware.bin</code> files (the release zips'
+  <code>-update.bin</code>): no apply workspace, the old image is read from the running slot. On ESP32 a code
+  change moves addresses all through the image, so the patch is large before compression: for the
+  display pages (v1.1.2 to v1.1.3) 175 KB with crle, 66 KB with heatshrink, <strong>37 KB with LZMA</strong>.</li>
+<li><strong>Codec 3, LZMA</strong> (from PCES v1.1.3, ESP32): the patch is made with compression "none" and the
+  whole of it compressed as one LZMA "alone" stream (dictionary 16 KB, lc 3, lp 0, pb 2), with the
+  patch's length in front as a u32 (little-endian). The firmware decompresses it as detools reads
+  it (<code>OtaLzmaReader.h</code>, LZMA SDK <code>LzmaDec</code>, <code>src/helpers/ota/lzma</code>), reading the staged payload in
+  256-byte chunks: about 16 KB of tables plus the dictionary, allocated before the slot is erased, so
+  a <code>.mota</code> asking for more (dictionary over 64 KB, lc + lp over 3) is refused with nothing touched.
+  The image carries the text <code>pces-ota-codecs=0,1,2,3</code>; <code>make_delta</code> uses LZMA only when the image
+  the delta is made from has it (a node running an earlier build lists codecs 0 to 2, refuses an LZMA
+  manifest before any block, and gets crle), and <code>--crle</code> forces crle.
+  Checked on the host: the firmware's reader and <code>detools.c</code> rebuilt v1.1.3 from v1.1.2 and the
+  36,856-byte payload byte for byte; under AddressSanitizer, flipped bits, cut payloads, bad
+  properties, a 1 MB dictionary and a wrong length were all refused without a fault.</li>
+<li>Between two builds differing only in version the delta is one block (331 to 1,044 bytes).</li>
 <li>A full image (codec 0) fits too (payload at the slot's bottom, header at its top) but is ~1,210
   blocks: not practical over LoRa.</li>
 <li>Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
