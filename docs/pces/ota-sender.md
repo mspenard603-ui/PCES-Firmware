@@ -38,9 +38,16 @@ Refuse to send it unless: `total` is the file length and the sizes add up; `hash
 blocks are 128..1024 bytes and at most 65535; every leaf is sha2-256:4 of its block and the leaves
 give `merkle_root` (pairs hashed level by level, an odd last node promoted unchanged); no leaf is
 `FFFFFFFF` (the repeater reads that as "not present": rebuild the image); `approval` is `FFFFFFFF`;
-`flags` bit 0 agrees with the codec (0 full, 1 detools sequential, 2 detools in-place); a full image's
-payload hashes to `image_hash`; a signature, if present, verifies (Ed25519 over the first 129 bytes).
-`merkle_root` is the session id, `mid`, in every request.
+`flags` bit 0 agrees with the codec (0 full, 1 detools sequential, 2 detools in-place, 3 detools
+sequential with LZMA); a full image's payload hashes to `image_hash`; a signature, if present,
+verifies (Ed25519 over the first 129 bytes). `merkle_root` is the session id, `mid`, in every request.
+
+Codec 3 (ESP32, PCES v1.1.3 and later): the payload is a u32 LE patch size, then an LZMA-alone stream
+(13-byte header) of a detools sequential patch. A sender doesn't decode the payload: it sends the
+blocks as they are, as for any codec. `make_delta` uses codec 3 only when the image the delta is made
+from can decode it (that image carries the text `pces-ota-codecs=0,1,2,3`), so a delta made from the
+image the repeater runs (INFO's body hash = the manifest's `base_hash`) always suits it. A repeater
+that can't apply a file's codec answers MANIFEST with bad manifest (step 2 below).
 
 ## 2. The route
 
