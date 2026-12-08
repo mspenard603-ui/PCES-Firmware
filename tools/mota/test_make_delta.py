@@ -272,3 +272,80 @@ def test_esp32_fit_follows_the_firmware_layout():
     assert room == slot - 1_241_088
     assert make_delta.esp32_fits(STATION_G3, image, room, 1_000)
     assert not make_delta.esp32_fits(STATION_G3, image, room + 1, 1_000)
+
+
+# ---- ESP32 LZMA deltas (codec 3) -----------------------------------------------------------------
+
+LZMA_MARKER = b"\x00pces-ota-codecs=0,1,2,3\x00"
+
+
+@pytest.fixture(scope="module")
+def lzma_pair(tmp_path_factory):
+    """Two ESP32 images whose firmware decodes LZMA (the codecs marker lists 3)."""
+    folder = tmp_path_factory.mktemp("lzma")
+    old_body = body_bytes(9, ESP32_IMAGE_SIZE)
+    old_body[1000:1000 + len(LZMA_MARKER)] = LZMA_MARKER
+    old = image_bytes(old_body, STATION_G3, "v1.18.0-pces_v1.1.3")
+    new = image_bytes(small_change(old_body, 10), STATION_G3, "v1.18.0-pces_v1.1.4")
+    old_bin = folder / "old.bin"
+    new_bin = folder / "new.bin"
+    old_bin.write_bytes(old)
+    new_bin.write_bytes(new)
+    return old, new, old_bin, new_bin
+
+
+def test_the_codecs_marker_is_read():
+    assert make_delta.image_codecs(b"abc" + LZMA_MARKER + b"def") == {0, 1, 2, 3}
+
+
+def test_an_image_without_the_marker_lists_no_codecs():
+    assert make_delta.image_codecs(b"no marker here") == set()
+
+
+def test_lzma_is_used_when_the_old_image_decodes_it(lzma_pair):
+    old, new, old_bin, new_bin = lzma_pair
+    container = make_delta.make_delta(make_delta.load_image(old_bin), make_delta.load_image(new_bin))
+    parsed = motalib.parse_container(container)
+    assert parsed.manifest.codec_id == motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA
+    patch = make_delta.lzma_patch(parsed.payload)
+    assert make_delta.apply_sequential_patch(old, patch) == new
+
+
+def test_crle_is_used_when_the_old_image_has_no_lzma(esp32_pair):
+    old, new, old_bin, new_bin = esp32_pair
+    container = make_delta.make_delta(make_delta.load_image(old_bin), make_delta.load_image(new_bin))
+    assert motalib.parse_container(container).manifest.codec_id == motalib.CODEC_DETOOLS_SEQUENTIAL
+
+
+def test_crle_can_be_forced(lzma_pair):
+    old, new, old_bin, new_bin = lzma_pair
+    container = make_delta.make_delta(make_delta.load_image(old_bin), make_delta.load_image(new_bin),
+                                      allow_lzma=False)
+    assert motalib.parse_container(container).manifest.codec_id == motalib.CODEC_DETOOLS_SEQUENTIAL
+
+
+def test_the_lzma_payload_fits_the_firmware_decoder(lzma_pair):
+    # The firmware takes a dictionary of at most 64 KB and lc + lp <= 3 (OtaLzmaReader.h).
+    old, new, old_bin, new_bin = lzma_pair
+    container = make_delta.make_delta(make_delta.load_image(old_bin), make_delta.load_image(new_bin))
+    payload = motalib.parse_container(container).payload
+    props = payload[4]
+    lc = props % 9
+    lp = (props // 9) % 5
+    dict_size = int.from_bytes(payload[5:9], "little")
+    assert lc + lp <= 3
+    assert dict_size <= 64 * 1024
+
+
+def test_a_wrong_lzma_size_prefix_is_caught():
+    payload = bytearray(make_delta.lzma_payload(b"some patch bytes"))
+    payload[0] += 1
+    with pytest.raises(make_delta.DeltaError):
+        make_delta.lzma_patch(bytes(payload))
+
+
+def test_main_names_the_codec(lzma_pair, tmp_path, capsys):
+    old, new, old_bin, new_bin = lzma_pair
+    code = make_delta.main([str(old_bin), str(new_bin), "-o", str(tmp_path / "d.mota")])
+    assert code == make_delta.EXIT_OK
+    assert "detools-sequential-lzma" in capsys.readouterr().out

@@ -15,6 +15,7 @@
   #if defined(OTA_FLASH_STORE)
     #include "OtaStoreFlashEsp32.h"   // flash-staged container (delta patch / full image in the slot)
     #include "OtaSelf.h"              // SelfFwInfo / ota_self_firmware (running-image base_hash gate)
+    #include "OtaLzmaReader.h"        // codec 3: the LZMA-compressed sequential patch
   #endif
 #elif defined(NRF52_PLATFORM)
   #include "OtaVerify.h"
@@ -95,6 +96,7 @@ struct DetoolsCtx {
 #if defined(OTA_FLASH_STORE)
   OtaStoreFlashEsp32* store;      // staged container; patch = payload region [patch_base, +patch_len)
   uint32_t       patch_base;      // container offset where the payload (patch) begins
+  LzmaPatchReader* lzma;          // codec 3: the patch is decompressed from the payload; else NULL
 #else
   const uint8_t* patch;           // .mota payload held wholly in RAM (RAM store; bring-up/host)
 #endif
@@ -123,6 +125,14 @@ static int dt_patch_read(void* arg, uint8_t* buf, size_t size) {
   DetoolsCtx* c = (DetoolsCtx*)arg;
   if (c->patch_pos + size > c->patch_len) return -DETOOLS_IO_FAILED;
 #if defined(OTA_FLASH_STORE)
+  if (c->lzma != NULL) {
+    // Codec 3: patch_len is the decompressed length; a corrupt stream fails like a bad read.
+    if (!c->lzma->read(buf, (uint32_t)size)) {
+      return -DETOOLS_IO_FAILED;
+    }
+    c->patch_pos += (uint32_t)size;
+    return DETOOLS_OK;
+  }
   if (!c->store->read(c->patch_base + c->patch_pos, buf, size)) { c->io_ok = false; return -DETOOLS_IO_FAILED; }
 #else
   memcpy(buf, c->patch + c->patch_pos, size);
@@ -130,6 +140,19 @@ static int dt_patch_read(void* arg, uint8_t* buf, size_t size) {
   c->patch_pos += (uint32_t)size;
   return DETOOLS_OK;
 }
+#if defined(OTA_FLASH_STORE)
+// Codec 3: where the LZMA reader gets its compressed bytes, the staged payload.
+struct LzmaPayload {
+  OtaStoreFlashEsp32* store;
+  uint32_t base;   // container offset of the payload
+};
+
+static bool lzma_payload_read(void* arg, uint32_t offset, uint8_t* buf, uint32_t len) {
+  LzmaPayload* p = (LzmaPayload*)arg;
+  return p->store->read(p->base + offset, buf, len);
+}
+#endif
+
 static int dt_to_write(void* arg, const uint8_t* buf, size_t size) {
   DetoolsCtx* c = (DetoolsCtx*)arg;
   if (esp_ota_write(c->out, buf, size) != ESP_OK) { c->io_ok = false; return -DETOOLS_IO_FAILED; }
@@ -317,7 +340,8 @@ bool ota_apply_detools_mota(OtaStoreFlashEsp32& store, const SignerAllowlist& al
 
   // ---- DELTA ----
   if (m.codec_id == CODEC_DETOOLS_INPLACE) return esp32_inplace_apply(store, m, st, msg);  // single-artifact codec
-  if (m.codec_id != CODEC_DETOOLS_SEQUENTIAL) { strcpy(msg, "unknown delta codec"); return false; }
+  bool lzma = m.codec_id == CODEC_DETOOLS_SEQUENTIAL_LZMA;
+  if (m.codec_id != CODEC_DETOOLS_SEQUENTIAL && !lzma) { strcpy(msg, "unknown delta codec"); return false; }
 
   // delta must be built for the running firmware (cheap early gate; image_hash is the definitive check)
   if (m.base_hash) {
@@ -328,17 +352,36 @@ bool ota_apply_detools_mota(OtaStoreFlashEsp32& store, const SignerAllowlist& al
 
   const esp_partition_t* base = esp_ota_get_running_partition();
   if (!base) { strcpy(msg, "no running partition"); return false; }
+
+  // Codec 3: set the decoder up (its tables and dictionary) before the slot is touched, so a .mota
+  // asking for more memory than there is fails here with nothing erased.
+  LzmaPatchReader reader;
+  LzmaPayload payload;
+  payload.store = &store;
+  payload.base = store.meta_bytes();
+  uint32_t patch_len = m.payload_size;
+  if (lzma) {
+    if (!reader.begin(lzma_payload_read, &payload, m.payload_size, msg)) {
+      return false;
+    }
+    patch_len = reader.patchSize();
+  }
+
   esp_ota_handle_t h;
   if (esp_ota_begin(slot, m.image_size, &h) != ESP_OK) { strcpy(msg, "ota_begin failed"); return false; }
 
   SHA256 sha;
   DetoolsCtx ctx;
   ctx.base = base; ctx.from_pos = 0;
-  ctx.store = &store; ctx.patch_base = store.meta_bytes(); ctx.patch_len = m.payload_size; ctx.patch_pos = 0;
+  ctx.store = &store; ctx.patch_base = store.meta_bytes(); ctx.patch_len = patch_len; ctx.patch_pos = 0;
+  ctx.lzma = NULL;
+  if (lzma) {
+    ctx.lzma = &reader;
+  }
   ctx.out = h; ctx.sha = &sha; ctx.out_pos = 0; ctx.io_ok = true;
 
   int r = detools_apply_patch_callbacks(dt_from_read, dt_from_seek, dt_patch_read,
-                                        (size_t)m.payload_size, dt_to_write, &ctx);
+                                        (size_t)patch_len, dt_to_write, &ctx);
   if (r < 0 || !ctx.io_ok) { esp_ota_abort(h); sprintf(msg, "detools err %d @%u/%u",
                              ctx.io_ok ? r : -DETOOLS_IO_FAILED, (unsigned)ctx.out_pos, (unsigned)m.image_size); return false; }
   if ((uint32_t)r != m.image_size || ctx.out_pos != m.image_size) {

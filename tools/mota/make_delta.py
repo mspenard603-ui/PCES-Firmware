@@ -13,7 +13,9 @@ command prints the body hash of the image it runs: FROM must have that hash.
 
 nRF52 boards take an in-place delta, applied by the OTA bootloader over the running image. ESP32 boards
 take a sequential delta, decoded by the firmware into the spare app slot, which boots pending verify
-and rolls back unless an admin logs in over LoRa within an hour.
+and rolls back unless an admin logs in over LoRa within an hour. For ESP32 the delta is compressed with
+LZMA (codec 3, about a quarter the size) when the image FROM can decode it (its codecs marker lists 3),
+else with crle (codec 1); --crle forces crle.
 
 Exit status: 0 written; 1 an error (wrong files, the check by applying failed); 2 the delta is too
 big to stage on the board (update that one over USB). No network, no Commsol: detools and intelhex
@@ -24,6 +26,9 @@ from __future__ import annotations
 
 import argparse
 import io
+import lzma
+import re
+import struct
 import sys
 import zipfile
 from dataclasses import dataclass
@@ -40,6 +45,14 @@ FLASH_PAGE = 4096
 COMPRESSION = "crle"
 ESP32_SECTOR = 4096           # flash erase unit; the .mota is staged sector-aligned (OtaStoreFlashEsp32)
 ESP32_META_CAP = 65536        # header, manifest and leaves held in RAM while staging (OTA_ESP32_META_CAP)
+
+# Codec 3 (ESP32): the patch as one LZMA "alone" stream. The firmware's decoder takes a dictionary of
+# at most 64 KB and lc + lp <= 3 (OtaLzmaReader.h); 16 KB costs under 1 % against 64 KB.
+LZMA_DICT_SIZE = 16 * 1024
+LZMA_FILTERS = [{"id": lzma.FILTER_LZMA1, "preset": 9 | lzma.PRESET_EXTREME, "dict_size": LZMA_DICT_SIZE,
+                 "lc": 3, "lp": 0, "pb": 2}]
+# The codecs an image applies, as its firmware writes them into the image (MyMeshPcesOta.cpp).
+CODECS_MARKER = re.compile(rb"pces-ota-codecs=([0-9,]+)")
 
 KIND_NRF52 = "nrf52"
 KIND_ESP32 = "esp32"
@@ -180,13 +193,36 @@ def make_patch(old: bytes, new: bytes) -> bytes:
     return patch.getvalue()
 
 
-def make_sequential_patch(old: bytes, new: bytes) -> bytes:
+def make_sequential_patch(old: bytes, new: bytes, compression: str = COMPRESSION) -> bytes:
     """A sequential patch, as the ESP32 firmware decodes it into the spare app slot."""
     import detools
 
     patch = io.BytesIO()
-    detools.create_patch(io.BytesIO(old), io.BytesIO(new), patch, compression=COMPRESSION)
+    detools.create_patch(io.BytesIO(old), io.BytesIO(new), patch, compression=compression)
     return patch.getvalue()
+
+
+def image_codecs(data: bytes) -> set[int]:
+    """The codecs the firmware in this image applies, from its marker; empty for builds without one
+    (those apply codecs 0, 1 and 2)."""
+    found = CODECS_MARKER.search(data)
+    if found is None:
+        return set()
+    return {int(c) for c in found.group(1).split(b",") if c}
+
+
+def lzma_payload(patch: bytes) -> bytes:
+    """Codec 3's payload: the patch's length (u32 little-endian), then the patch in one LZMA stream."""
+    return struct.pack("<I", len(patch)) + lzma.compress(patch, format=lzma.FORMAT_ALONE, filters=LZMA_FILTERS)
+
+
+def lzma_patch(payload: bytes) -> bytes:
+    """The patch inside a codec 3 payload, checked against its length prefix."""
+    (size,) = struct.unpack_from("<I", payload)
+    patch = lzma.decompress(payload[4:], format=lzma.FORMAT_ALONE)
+    if len(patch) != size:
+        raise DeltaError(f"the LZMA payload holds {len(patch)} bytes, its prefix says {size}")
+    return patch
 
 
 def apply_sequential_patch(old: bytes, patch: bytes) -> bytes:
@@ -244,40 +280,51 @@ def staging_room(board: Board) -> int:
     return FS_START - (board.app_base + INPLACE_MEMORY)
 
 
-def make_esp32_delta(old: Image, new: Image) -> bytes:
-    """The sequential .mota for an ESP32 board, checked by applying it."""
+def make_esp32_delta(old: Image, new: Image, allow_lzma: bool = True) -> bytes:
+    """The sequential .mota for an ESP32 board, checked by applying it: LZMA (codec 3) when the old
+    image's firmware decodes it and allow_lzma, else crle (codec 1)."""
     board = new.board
     if len(new.data) > board.slot_size:
         raise DeltaError(f"{new.name}: {len(new.data)} bytes, more than the app slot ({board.slot_size})")
-    patch = make_sequential_patch(old.data, new.data)
+    use_lzma = allow_lzma and motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA in image_codecs(old.data)
+    if use_lzma:
+        patch = make_sequential_patch(old.data, new.data, compression="none")
+        payload = lzma_payload(patch)
+        if lzma_patch(payload) != patch:
+            raise DeltaError("the LZMA payload does not decompress to the patch")
+        codec = motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA
+    else:
+        patch = make_sequential_patch(old.data, new.data)
+        payload = patch
+        codec = motalib.CODEC_DETOOLS_SEQUENTIAL
     if apply_sequential_patch(old.data, patch) != new.data:
         raise DeltaError("the delta, applied to the old image, does not give the new one")
 
     manifest = motalib.build_manifest(
         target_id=new.ident.target_id, fw_version=new.ident.fw_version, image_size=len(new.data),
-        payload=patch, block_size=BLOCK_SIZE, image_hash=motalib.sha256(new.data),
-        codec_id=motalib.CODEC_DETOOLS_SEQUENTIAL, is_full=False, base_hash=old.body_hash, hw_id=new.ident.hw_id)
-    container = motalib.build_container(manifest, patch)
+        payload=payload, block_size=BLOCK_SIZE, image_hash=motalib.sha256(new.data),
+        codec_id=codec, is_full=False, base_hash=old.body_hash, hw_id=new.ident.hw_id)
+    container = motalib.build_container(manifest, payload)
 
     parsed = motalib.parse_container(container)
     problems = motalib.verify(parsed)
     if problems:
         raise DeltaError("the container does not check: " + "; ".join(problems))
-    meta_bytes = len(container) - len(patch) - len(motalib.TRAILER)
+    meta_bytes = len(container) - len(payload) - len(motalib.TRAILER)
     if not esp32_fits(board, len(new.data), len(container), meta_bytes):
         raise TooBigError(f"the delta is {len(container)} bytes; {board.title} can stage at most "
                           f"{esp32_room(board, len(new.data))} beside the new image: update over USB or Wi-Fi")
     return container
 
 
-def make_delta(old: Image, new: Image) -> bytes:
+def make_delta(old: Image, new: Image, allow_lzma: bool = True) -> bytes:
     """The .mota taking `old` to `new`, checked by applying it. Raises DeltaError / TooBigError."""
     if old.board != new.board:
         raise DeltaError(f"{old.name} is for {old.board.title}, {new.name} for {new.board.title}")
     if old.body_hash == new.body_hash:
         raise DeltaError("both files are the same image (same body hash)")
     if new.board.kind == KIND_ESP32:
-        return make_esp32_delta(old, new)
+        return make_esp32_delta(old, new, allow_lzma)
     if len(new.data) > INPLACE_MEMORY:
         raise DeltaError(f"{new.name}: {len(new.data)} bytes, more than the apply workspace ({INPLACE_MEMORY})")
 
@@ -313,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("old", type=Path, help="the image the repeater runs: .hex or release .zip")
     parser.add_argument("new", type=Path, help="the image to update it to: .hex or release .zip")
     parser.add_argument("-o", "--output", type=Path, help="the .mota to write (default: a name from both versions)")
+    parser.add_argument("--crle", action="store_true",
+                        help="ESP32: compress with crle (codec 1) even when the old image decodes LZMA")
     args = parser.parse_args(argv)
 
     try:
@@ -323,7 +372,11 @@ def main(argv: list[str] | None = None) -> int:
         if not new.board.tested:
             print(f"note: {new.board.title} updates over the mesh are not yet tested on a device: "
                   "try this delta on a bench unit first", file=sys.stderr)
-        container = make_delta(old, new)
+        if new.board.kind == KIND_ESP32 and not args.crle:
+            if motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA not in image_codecs(old.data):
+                print("note: the old image has no LZMA decoder (an earlier build): the delta uses crle, "
+                      "about 4 times larger", file=sys.stderr)
+        container = make_delta(old, new, allow_lzma=not args.crle)
     except TooBigError as e:
         print(f"too big: {e}", file=sys.stderr)
         return EXIT_TOO_BIG
@@ -335,8 +388,10 @@ def main(argv: list[str] | None = None) -> int:
     if output is None:
         output = Path(default_output(old, new))
     output.write_bytes(container)
-    blocks = motalib.parse_container(container).manifest.block_count
-    print(f"wrote {output} ({len(container)} bytes, {blocks} blocks of {BLOCK_SIZE}); checked by applying it")
+    manifest = motalib.parse_container(container).manifest
+    codec = motalib.CODEC_NAMES.get(manifest.codec_id, str(manifest.codec_id))
+    print(f"wrote {output} ({len(container)} bytes, {manifest.block_count} blocks of {BLOCK_SIZE}, "
+          f"{codec}); checked by applying it")
     return EXIT_OK
 
 

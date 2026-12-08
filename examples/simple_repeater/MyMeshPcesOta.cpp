@@ -50,7 +50,13 @@ extern "C" bool verifyRollbackLater() {
 
 static const uint32_t OTA_CODECS = PCES_OTA_CODEC_BIT(mesh::ota::CODEC_FULL)
                                  | PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_SEQUENTIAL)
-                                 | PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_INPLACE);
+                                 | PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_INPLACE)
+                                 | PCES_OTA_CODEC_BIT(mesh::ota::CODEC_DETOOLS_SEQUENTIAL_LZMA);
+
+// The codecs this image applies, as text in the image: tools/mota/make_delta.py looks for it in the
+// image a delta is made from, and uses LZMA (codec 3) only when the node running that image has it.
+// Keep it in step with OTA_CODECS.
+const char PCES_OTA_CODECS_MARKER[] = "pces-ota-codecs=0,1,2,3";
 
 #endif
 
@@ -214,6 +220,9 @@ void MyMesh::formatOtaDisplay(char* state, char* boot, size_t len) {
 #if defined(PCES_OTA_ESP32)
 
 void MyMesh::pcesOtaBegin() {
+  // A reference, so the linker keeps the codecs marker in the image.
+  const char* volatile marker = PCES_OTA_CODECS_MARKER;
+  (void)marker;
   pces_ota_self.fw = mesh::ota::SelfFwInfo();
   mesh::ota::ota_self_firmware(pces_ota_self.fw);
   pces_ota_self.boot_state = PCES_OTA_BOOT_NORMAL;

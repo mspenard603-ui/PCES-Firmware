@@ -46,6 +46,11 @@ static const uint8_t  MFLAG_SIGNED     = 0x02;
 static const uint8_t  CODEC_FULL                 = 0;
 static const uint8_t  CODEC_DETOOLS_SEQUENTIAL   = 1;
 static const uint8_t  CODEC_DETOOLS_INPLACE      = 2;
+// PCES (ESP32): a detools sequential patch (compression "none") compressed as one LZMA stream, with
+// its decompressed size in front (OtaLzmaReader.h). About a quarter the size of codec 1 (crle) for an
+// ordinary code change. A node lists it only when its build has the decoder, so an older node
+// refuses such a manifest before any block is sent.
+static const uint8_t  CODEC_DETOOLS_SEQUENTIAL_LZMA = 3;
 
 // ---- firmware version ------------------------------------------------------
 // The comparable uint32 carried in the manifest + EndF identity: MAJOR<<24 | MINOR<<16 | PATCH<<8 | PRE.

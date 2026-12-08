@@ -46,8 +46,10 @@ FLAG_SIGNED = 0x02
 CODEC_FULL = 0
 CODEC_DETOOLS_SEQUENTIAL = 1   # detools `sequential` patch (decoded on-device by vendored detools C)
 CODEC_DETOOLS_INPLACE = 2      # detools `in-place` patch (nRF52 bootloader-handoff path; TBD)
+CODEC_DETOOLS_SEQUENTIAL_LZMA = 3   # PCES, ESP32: a sequential patch (compression none) in one LZMA stream
 CODEC_NAMES = {CODEC_FULL: "full", CODEC_DETOOLS_SEQUENTIAL: "detools-sequential",
-               CODEC_DETOOLS_INPLACE: "detools-in-place"}
+               CODEC_DETOOLS_INPLACE: "detools-in-place",
+               CODEC_DETOOLS_SEQUENTIAL_LZMA: "detools-sequential-lzma"}
 
 APPROVAL_NOT = b"\xff\xff\xff\xff"   # erased = not approved
 APPROVAL_YES = b"APRV"               # 41 50 52 56 = approved
