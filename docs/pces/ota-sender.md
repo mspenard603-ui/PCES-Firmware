@@ -182,16 +182,26 @@ version being installed and ask the operator to confirm it first.
 - `OK - ...`: the repeater checks every staged block again, answers, and restarts into the
   installer. nRF52: the OTA bootloader writes the image over the old one (no rollback) and boots it.
   ESP32: it boots the new image pending verify; an admin login over LoRa within an hour keeps it,
-  otherwise it rolls back.
+  otherwise it rolls back (see "Confirm" below: the sender does that login itself).
 - No answer: the repeater restarts right after it answers, so a lost answer usually means it
   installed. Wait a minute or two and send `ota install` again.
 - `Err - nothing complete staged`: an earlier install ran. Send `ver` and compare with the session's
   version; `ota status` then says `boot normal` (or `last install failed`: the bootloader refused it
   before writing, and the old image still runs).
+- **Confirm (ESP32).** Don't leave the login to the operator: about 90 s after the `OK`, log in
+  as admin again over the session's route (a new login request, as in section 3, with reverse(P)
+  sent after it). The repeater still has the sender as a client from before the reboot, so CLI
+  commands work without a login, but only a login request confirms. No answer (it may still be
+  booting): try again every minute a few times, then every 5 minutes, all within the hour; Commsol
+  tries 13 times in all. Tell the operator when it worked, or that nothing logged in within the hour.
+  From PCES v1.1.8 the repeater also confirms itself when it hears its own flood advert relayed by
+  a neighbour (it sends one 20 s after the boot, then every 15 minutes while pending), so the login
+  may find it already confirmed: that is fine. `ota status` then says `boot normal, confirmed by
+  ...` (`own advert relayed`, `admin login` or `ota confirm`). For nRF52 the login does no harm.
 - **Set the clock.** The install reboots the repeater, and a board without a battery-backed clock
   (the nRF52 boards so far) comes back at MeshCore's default date, 15/5/2024. Its adverts are then
   dated older than ones other nodes already heard from it, and they ignore them. Once it is back
-  (about 90 s after the `OK`; check `ver` if you like), send the CLI command `time <seconds>` with the
+  (right after the confirming login above), send the CLI command `time <seconds>` with the
   sender's own Unix time. `OK - clock set: ...` it is; `clock cannot go backwards` means it was
   already set later, which is as good. No answer: try again a minute later, a few times, then tell the
   operator to send `clock sync`.
