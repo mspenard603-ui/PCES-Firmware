@@ -54,6 +54,10 @@ jobs:
               echo "::error::$TAG is not a release tag of the form vX.Y.Z-pces_vA.B.C"
               exit 1
             fi
+            if ! python3 -c "import sys; sys.path.insert(0, 'tools/mota'); import motalib; motalib.pack_version(sys.argv[1])" "$TAG"; then
+              echo "::error::$TAG doesn't fit the firmware's version number (field limits in tools/mota/motalib.py, PCES_FIELD_BITS)"
+              exit 1
+            fi
             if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
               echo "::error::tag $TAG exists already: push it to release it, or delete it first"
               exit 1
