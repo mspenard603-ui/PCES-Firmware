@@ -123,17 +123,25 @@ def earlier_images(previous: Path, bundle: str, tag: str) -> tuple[list[Earlier]
     return found, notes
 
 
+BOOTLOADERS = HERE / "bootloaders"
+
+
 def carried_bootloader(earlier: list[Earlier], file_name: str, folder: Path) -> Path:
-    """Copy the OTA bootloader file out of the newest earlier zip that has it."""
+    """Copy the OTA bootloader file out of the newest earlier zip that has it, else from
+    tools/release/bootloaders/ (kept there so a release builds with no earlier release left)."""
+    target = folder / file_name
     for item in reversed(earlier):
         with zipfile.ZipFile(item.zip_path) as zf:
             for member in zf.namelist():
                 if member.endswith("/" + file_name):
-                    target = folder / file_name
                     target.write_bytes(zf.read(member))
                     return target
-    raise ReleaseError(f"no earlier zip holds {file_name}: put it in --previous as a board zip, or "
-                       "build the bootloader (docs/pces/ota.md)")
+    kept = BOOTLOADERS / file_name
+    if kept.is_file():
+        shutil.copy(kept, target)
+        return target
+    raise ReleaseError(f"neither an earlier zip nor tools/release/bootloaders/ holds {file_name}: put it in "
+                       "--previous as a board zip, or build the bootloader (docs/pces/ota.md)")
 
 
 def bullet_notes(notes: list[str]) -> str:

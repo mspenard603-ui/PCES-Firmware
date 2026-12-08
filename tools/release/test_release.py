@@ -338,3 +338,19 @@ def test_an_esp32_ota_delta_is_lzma_when_the_earlier_image_decodes_it(released):
         container = zf.read(member)
     codec = release.motalib.parse_container(container).manifest.codec_id
     assert codec == release.motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA
+
+
+def test_every_ota_bootloader_is_kept_in_the_repository():
+    # A release must build even when no earlier release is left to carry the bootloader over from.
+    config = boards_config()
+    for board in ota_boards(config):
+        if board["kind"] == release.KIND_OTA:
+            assert (release.BOOTLOADERS / bootloader_name(board, config)).is_file()
+
+
+def test_the_kept_bootloader_is_used_without_an_earlier_zip(tmp_path):
+    config = boards_config()
+    board = ota_boards(config)[0]
+    name = bootloader_name(board, config)
+    copied = release.carried_bootloader([], name, tmp_path)
+    assert copied.read_bytes() == (release.BOOTLOADERS / name).read_bytes()

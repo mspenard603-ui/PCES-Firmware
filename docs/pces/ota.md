@@ -251,7 +251,7 @@ The `PCES Release` Action (`.github/workflows/pces-release.yml`, on a pushed tag
 zips of the boards with updates over the mesh, and runs `tools/release/release.py`. Boards without them
 (kind `nrf52` or `esp32` in boards.json) get a zip named `<env>_NO_OTA-<tag>.zip` with their USB,
 Bluetooth or Wi-Fi images and texts. For each board with them (kind `nrf52_ota` or `esp32_ota`): one zip with the images, for nRF52 the
-OTA bootloader (carried over from the newest earlier zip; ESP32 has none), `install.txt`, `about.txt`, `SHA256SUMS`
+OTA bootloader (carried over from the newest earlier zip, else from `tools/release/bootloaders/`; ESP32 has none), `install.txt`, `about.txt`, `SHA256SUMS`
 and `deltas/`, a `.mota` from each earlier release image to the new one. Every delta is checked by
 applying it (nRF52: detools in-place, as the bootloader does; ESP32: sequential, LZMA when the
 earlier image decodes it) before it is written; one too big to stage
