@@ -87,7 +87,7 @@ BOARDS = [
     Board("SenseCap_Solar_repeater_pces_ota", 0x27000, "Seeed SenseCAP Solar"),
     Board("Heltec_tower_v2_repeater_pces_ota", 0x26000, "Heltec MeshTower S1 V2"),
     Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
-          slot_size=ESP32_DEFAULT_SLOT, tested=False),
+          slot_size=ESP32_DEFAULT_SLOT),
 ]
 
 

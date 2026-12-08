@@ -176,9 +176,11 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   relay, installed it, booted pending verify (`ota image` showed the expected body hash) and was
   confirmed by an admin login. Console commands over the session from before the reboot don't
   confirm it: MeshCore keeps its clients across a reboot, so only a new login request counts.
-  Still to test: a rollback (no login within the hour) and a power cut mid-transfer (the first
-  one, on v1.1.3, restarted at block 0: fixed in v1.1.6, see "After a reboot").
-  `make_delta` warns that the board is untested until those pass.
+  Power cut mid-transfer (2026-12-08): the first, on v1.1.3, restarted at block 0 (fixed in v1.1.6,
+  see "After a reboot"); on v1.1.6, v1.1.6 -> v1.1.7 (11 blocks, LZMA) was cut after 3 blocks,
+  resumed with 3 kept, completed and installed. Rollback (2026-12-08): v1.1.7 not confirmed within
+  the hour went back to v1.1.6 by itself, `ota status` "last update rolled back". `make_delta` no
+  longer warns for the G3.
 
 ## Install on nRF52
 
