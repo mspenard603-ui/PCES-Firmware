@@ -917,10 +917,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#esp32-boards-station-g3-built-2026-12-07-not-yet-run-on-a-device" class="md-nav__link">
+  <a href="#esp32-boards-station-g3-first-update-over-the-mesh-2026-12-08" class="md-nav__link">
     <span class="md-ellipsis">
       
-        ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)
+        ESP32 boards: Station G3 (first update over the mesh 2026-12-08)
       
     </span>
   </a>
@@ -1080,10 +1080,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#esp32-boards-station-g3-built-2026-12-07-not-yet-run-on-a-device" class="md-nav__link">
+  <a href="#esp32-boards-station-g3-first-update-over-the-mesh-2026-12-08" class="md-nav__link">
     <span class="md-ellipsis">
       
-        ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)
+        ESP32 boards: Station G3 (first update over the mesh 2026-12-08)
       
     </span>
   </a>
@@ -1297,7 +1297,7 @@ so a new image boots <strong>pending verify</strong> and:</p>
 <code>ota status</code> and INFO say "pending verify, N min left" or "last update rolled back". This applies
 to every new image, also one installed with <code>start ota</code> over WiFi. An image flashed over USB (otadata
 erased) is not affected.</p>
-<h2 id="esp32-boards-station-g3-built-2026-12-07-not-yet-run-on-a-device">ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)</h2>
+<h2 id="esp32-boards-station-g3-first-update-over-the-mesh-2026-12-08">ESP32 boards: Station G3 (first update over the mesh 2026-12-08)</h2>
 <p>Env <code>Station_G3_ESP32_repeater_pces_ota</code> (<code>variants/station_g3_esp32</code>, hardware id <code>Station_G3_ESP32</code>).
 It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
 and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x290000.</p>
@@ -1314,8 +1314,12 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   blocks: not practical over LoRa.</li>
 <li>Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
   30 minutes. That holds for a Wi-Fi <code>start ota</code> update of this build too.</li>
-<li><code>make_delta</code> marks the board untested and says so until it has run on a device (bench first:
-  zero hops, then one relay, a power cut mid-transfer, install, confirm, and a rollback).</li>
+<li>On air 2026-12-08: a G3 on v1.18.0-pces_v1.1.1 was sent the 1-block delta to v1.1.2 over one
+  relay, installed it, booted pending verify (<code>ota image</code> showed the expected body hash) and was
+  confirmed by an admin login. Console commands over the session from before the reboot don't
+  confirm it: MeshCore keeps its clients across a reboot, so only a new login request counts.
+  Still to test: a rollback (no login within 30 minutes) and a power cut mid-transfer.
+  <code>make_delta</code> warns that the board is untested until those pass.</li>
 </ul>
 <h2 id="install-on-nrf52">Install on nRF52</h2>
 <p>One app slot, so the firmware cannot write the new image itself. #2864's nRF52 path is used as it is:
