@@ -58,7 +58,8 @@ The others are built from the same source and not yet tested.
 | | | `-merged.bin` | first install over USB, whole flash at 0x0 (bootloader, partitions, app) |
 | Heltec V3 (ESP32-S3, 8 MB) | NO_OTA | `Heltec_v3_repeater-<tag>-update.bin`, `-merged.bin` | as the V4 |
 | B&Q Station G2 (ESP32-S3, 16 MB) | NO_OTA | `Station_G2_repeater-<tag>-update.bin`, `-merged.bin` | as the V4. Default 7 dBm = about 27 dBm out after its PA; MeshCore caps it at 19 |
-| B&Q Station G3 (ESP32-S3, 16 MB) | NO_OTA | `Station_G3_ESP32_repeater-<tag>-update.bin`, `-merged.bin` | as the V4. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |
+| B&Q Station G3 (ESP32-S3, 16 MB) | yes | `Station_G3_ESP32_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
+| | | `-update.bin`, `deltas/` | keep the -update.bin: deltas over the mesh are made from it (also the Wi-Fi `start ota` file); no bootloader to install. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |
 | RAK WisBlock RAK4631 (nRF52840) | NO_OTA | `RAK_4631_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | DFU package (Bluetooth `start ota` as `RAK4631_OTA`, or USB serial DFU); `.uf2` onto the bootloader drive; needs SoftDevice S140 6.1.1 |
 | RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | NO_OTA | `RAK_3401_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`RAK3401_OTA`); the 22 dBm setting gives about 1 W out of the RAK13302 |
 | Heltec T114, with display (nRF52840) | NO_OTA | `Heltec_t114_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | as the RAK4631 (`T114_OTA`) |
