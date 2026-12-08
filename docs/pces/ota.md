@@ -116,11 +116,11 @@ so a new image boots **pending verify** and:
 
 - is confirmed by the first **admin login received over LoRa** (it proves the radio receives and
   decodes and the operator can reach it), or by `ota confirm` at the node;
-- is rolled back (`esp_ota_mark_app_invalid_rollback_and_reboot`) if not confirmed within 30 minutes;
+- is rolled back (`esp_ota_mark_app_invalid_rollback_and_reboot`) if not confirmed within an hour (60 minutes, `OTA_VERIFY_MINUTES`; 30 before v1.1.3);
 - runs with the loop watchdog on (`enableLoopWDT`, 5 s) until confirmed, so a hung loop resets, and
   any reset before confirmation boots the previous image.
 
-A power cut in those 30 minutes rolls back a good image (the safe direction): `ota install` again.
+A power cut in that hour rolls back a good image (the safe direction): `ota install` again.
 `ota status` and INFO say "pending verify, N min left" or "last update rolled back". This applies
 to every new image, also one installed with `start ota` over WiFi. An image flashed over USB (otadata
 erased) is not affected.
@@ -142,12 +142,12 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
 - A full image (codec 0) fits too (payload at the slot's bottom, header at its top) but is ~1,210
   blocks: not practical over LoRa.
 - Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
-  30 minutes. That holds for a Wi-Fi `start ota` update of this build too.
+  an hour. That holds for a Wi-Fi `start ota` update of this build too.
 - On air 2026-12-08: a G3 on v1.18.0-pces_v1.1.1 was sent the 1-block delta to v1.1.2 over one
   relay, installed it, booted pending verify (`ota image` showed the expected body hash) and was
   confirmed by an admin login. Console commands over the session from before the reboot don't
   confirm it: MeshCore keeps its clients across a reboot, so only a new login request counts.
-  Still to test: a rollback (no login within 30 minutes) and a power cut mid-transfer.
+  Still to test: a rollback (no login within the hour) and a power cut mid-transfer.
   `make_delta` warns that the board is untested until those pass.
 
 ## Install on nRF52

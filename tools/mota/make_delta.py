@@ -13,7 +13,7 @@ command prints the body hash of the image it runs: FROM must have that hash.
 
 nRF52 boards take an in-place delta, applied by the OTA bootloader over the running image. ESP32 boards
 take a sequential delta, decoded by the firmware into the spare app slot, which boots pending verify
-and rolls back unless an admin logs in over LoRa within 30 minutes.
+and rolls back unless an admin logs in over LoRa within an hour.
 
 Exit status: 0 written; 1 an error (wrong files, the check by applying failed); 2 the delta is too
 big to stage on the board (update that one over USB). No network, no Commsol: detools and intelhex

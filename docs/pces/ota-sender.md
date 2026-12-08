@@ -174,7 +174,7 @@ version being installed and ask the operator to confirm it first.
 
 - `OK - ...`: the repeater checks every staged block again, answers, and restarts into the
   installer. nRF52: the OTA bootloader writes the image over the old one (no rollback) and boots it.
-  ESP32: it boots the new image pending verify; an admin login over LoRa within 30 minutes keeps it,
+  ESP32: it boots the new image pending verify; an admin login over LoRa within an hour keeps it,
   otherwise it rolls back.
 - No answer: the repeater restarts right after it answers, so a lost answer usually means it
   installed. Wait a minute or two and send `ota install` again.

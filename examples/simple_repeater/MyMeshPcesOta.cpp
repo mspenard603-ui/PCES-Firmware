@@ -33,7 +33,7 @@
   #define SERVER_RESPONSE_DELAY 300
 #endif
 
-#define OTA_VERIFY_MINUTES      30      // ESP32: a new image not confirmed in this time rolls back
+#define OTA_VERIFY_MINUTES      60      // ESP32: a new image not confirmed in this time rolls back
 #define OTA_REBOOT_GRACE_MS     1500    // after `ota install`: time for the reply to be queued
 #define OTA_REBOOT_LATEST_MS    15000   // reboot by then even if the TX queue never empties
 #define OTA_MAX_REPLY           167     // MAX_PACKET_PAYLOAD - CIPHER_MAC_SIZE - (CIPHER_BLOCK_SIZE - 1)
