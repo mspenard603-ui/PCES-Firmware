@@ -1441,7 +1441,7 @@ what a delta is matched against is the body hash.</p>
 zips of the boards with updates over the mesh, and runs <code>tools/release/release.py</code>. Boards without them
 (kind <code>nrf52</code> or <code>esp32</code> in boards.json) get a zip named <code>&lt;env&gt;_NO_OTA-&lt;tag&gt;.zip</code> with their USB,
 Bluetooth or Wi-Fi images and texts. For each board with them (kind <code>nrf52_ota</code> or <code>esp32_ota</code>): one zip with the images, for nRF52 the
-OTA bootloader (carried over from the newest earlier zip; ESP32 has none), <code>install.txt</code>, <code>about.txt</code>, <code>SHA256SUMS</code>
+OTA bootloader (carried over from the newest earlier zip, else from <code>tools/release/bootloaders/</code>; ESP32 has none), <code>install.txt</code>, <code>about.txt</code>, <code>SHA256SUMS</code>
 and <code>deltas/</code>, a <code>.mota</code> from each earlier release image to the new one. Every delta is checked by
 applying it (nRF52: detools in-place, as the bootloader does; ESP32: sequential, LZMA when the
 earlier image decodes it) before it is written; one too big to stage
