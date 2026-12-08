@@ -1331,16 +1331,26 @@ version being installed and ask the operator to confirm it first.</p>
 <li><code>OK - ...</code>: the repeater checks every staged block again, answers, and restarts into the
   installer. nRF52: the OTA bootloader writes the image over the old one (no rollback) and boots it.
   ESP32: it boots the new image pending verify; an admin login over LoRa within an hour keeps it,
-  otherwise it rolls back.</li>
+  otherwise it rolls back (see "Confirm" below: the sender does that login itself).</li>
 <li>No answer: the repeater restarts right after it answers, so a lost answer usually means it
   installed. Wait a minute or two and send <code>ota install</code> again.</li>
 <li><code>Err - nothing complete staged</code>: an earlier install ran. Send <code>ver</code> and compare with the session's
   version; <code>ota status</code> then says <code>boot normal</code> (or <code>last install failed</code>: the bootloader refused it
   before writing, and the old image still runs).</li>
+<li><strong>Confirm (ESP32).</strong> Don't leave the login to the operator: about 90 s after the <code>OK</code>, log in
+  as admin again over the session's route (a new login request, as in section 3, with reverse(P)
+  sent after it). The repeater still has the sender as a client from before the reboot, so CLI
+  commands work without a login, but only a login request confirms. No answer (it may still be
+  booting): try again every minute a few times, then every 5 minutes, all within the hour; Commsol
+  tries 13 times in all. Tell the operator when it worked, or that nothing logged in within the hour.
+  From PCES v1.1.8 the repeater also confirms itself when it hears its own flood advert relayed by
+  a neighbour (it sends one 20 s after the boot, then every 15 minutes while pending), so the login
+  may find it already confirmed: that is fine. <code>ota status</code> then says <code>boot normal, confirmed by
+  ...</code> (<code>own advert relayed</code>, <code>admin login</code> or <code>ota confirm</code>). For nRF52 the login does no harm.</li>
 <li><strong>Set the clock.</strong> The install reboots the repeater, and a board without a battery-backed clock
   (the nRF52 boards so far) comes back at MeshCore's default date, 15/5/2024. Its adverts are then
   dated older than ones other nodes already heard from it, and they ignore them. Once it is back
-  (about 90 s after the <code>OK</code>; check <code>ver</code> if you like), send the CLI command <code>time &lt;seconds&gt;</code> with the
+  (right after the confirming login above), send the CLI command <code>time &lt;seconds&gt;</code> with the
   sender's own Unix time. <code>OK - clock set: ...</code> it is; <code>clock cannot go backwards</code> means it was
   already set later, which is as good. No answer: try again a minute later, a few times, then tell the
   operator to send <code>clock sync</code>.</li>
