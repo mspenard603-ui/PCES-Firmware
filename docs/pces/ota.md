@@ -125,7 +125,7 @@ A power cut in those 30 minutes rolls back a good image (the safe direction): `o
 to every new image, also one installed with `start ota` over WiFi. An image flashed over USB (otadata
 erased) is not affected.
 
-## ESP32 boards: Station G3 (built 2026-12-07, not yet run on a device)
+## ESP32 boards: Station G3 (first update over the mesh 2026-12-08)
 
 Env `Station_G3_ESP32_repeater_pces_ota` (`variants/station_g3_esp32`, hardware id `Station_G3_ESP32`).
 It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
@@ -143,8 +143,12 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   blocks: not practical over LoRa.
 - Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
   30 minutes. That holds for a Wi-Fi `start ota` update of this build too.
-- `make_delta` marks the board untested and says so until it has run on a device (bench first:
-  zero hops, then one relay, a power cut mid-transfer, install, confirm, and a rollback).
+- On air 2026-12-08: a G3 on v1.18.0-pces_v1.1.1 was sent the 1-block delta to v1.1.2 over one
+  relay, installed it, booted pending verify (`ota image` showed the expected body hash) and was
+  confirmed by an admin login. Console commands over the session from before the reboot don't
+  confirm it: MeshCore keeps its clients across a reboot, so only a new login request counts.
+  Still to test: a rollback (no login within 30 minutes) and a power cut mid-transfer.
+  `make_delta` warns that the board is untested until those pass.
 
 ## Install on nRF52
 
