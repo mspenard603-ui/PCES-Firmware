@@ -59,6 +59,7 @@ With a .mota file in hand you now need to push the update out to your repeater. 
 5. Let the push take place over several hours and monitor Blocks Staged
 6. Once staged click Install. Confirm.
 7. After a few minutes the repeater should be upgraded.
+- Some firmware (e.g., ESP32-S3) support rollback: they listen for their own advert or a login to confirm operation, otherwise rollback after 60min.
 8. Check: 
 - 'ver' reports the new version
 - 'ota image' reports the new Body 
