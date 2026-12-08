@@ -78,6 +78,7 @@ class OtaStoreFlashEsp32 : public OtaStore {
   uint32_t run(uint32_t pos, uint32_t remain) const;   // bytes from `pos` that stay in one region+sector
   uint8_t* meta_slot(uint32_t L);            // RAM home of a meta/trailer byte (nullptr if it's payload)
   const uint8_t* meta_slot_c(uint32_t L) const;
+  bool erase_old_headers();                  // begin: an earlier container's header above ours (see .cpp)
   void open_pay(uint32_t sec);               // make `sec` the buffered sliding sector (RMW if revisited)
   void flush_pay();                          // erase+write the open sliding sector
   void flush_sector(uint32_t slot_off, const uint8_t* buf, uint32_t n);   // erase+program sector(s)

@@ -66,6 +66,7 @@ bool OtaStoreFlashEsp32::plan_layout(bool is_full, uint32_t image_size, uint32_t
 
 bool OtaStoreFlashEsp32::begin(uint32_t total_size) {
   if (!_part || _total == 0 || total_size != _total) return false;   // plan_layout must have run + agreed
+  if (!erase_old_headers()) return false;
   free(_meta);
   _meta = (uint8_t*)malloc(_meta_flush);                             // header+manifest+leaves(+full trailer)
   if (!_meta) { _total = 0; return false; }
@@ -76,18 +77,44 @@ bool OtaStoreFlashEsp32::begin(uint32_t total_size) {
   return true;
 }
 
+// A container from an earlier update stays in the slot after its install. When its header sits in a
+// sector above where this container's header goes, reopen() (which scans from the top of the slot
+// down) would find it first after a reboot, until this transfer's payload has overwritten that sector,
+// and the old container would be offered instead of this one. PcesOta refuses it (another base), and
+// the transfer starts again from block 0 (Station G3, 2026-12-08: power cut after 6 of 15 blocks).
+// So erase every sector above this container's header that starts with a header. Nothing of this
+// container has reached those sectors yet: its payload sectors are flushed later, as blocks arrive.
+bool OtaStoreFlashEsp32::erase_old_headers() {
+  for (uint32_t sector = _meta_part + SEC; sector + SEC <= _psize; sector += SEC) {
+    uint8_t magic[4];
+    if (esp_partition_read(_part, sector, magic, sizeof(magic)) != ESP_OK) {
+      return false;
+    }
+    if (memcmp(magic, MOTA_MAGIC, sizeof(magic)) != 0) {
+      continue;
+    }
+    if (esp_partition_erase_range(_part, sector, SEC) != ESP_OK) {
+      return false;
+    }
+    OTA_DBG("OTA esp32: erased an old container's header @ slot+%u\n", (unsigned)sector);
+  }
+  return true;
+}
+
 void OtaStoreFlashEsp32::clear() {
   free(_meta); _meta = nullptr;
   _total = 0; _pay_open = false; _flushed = false;   // _part kept (re-acquire is fine)
 }
 
 uint8_t* OtaStoreFlashEsp32::meta_slot(uint32_t L) {
+  if (!_full && L < _meta_span) return _meta + L;    // a small delta's trailer can lie in the meta sector
   if (in_trailer(L)) return _full ? (_meta + _meta_bytes + (L - (_total - 5)))
                                   : (_trailer + (L - (_total - 5)));
   if (L < _meta_span) return _meta + L;
   return nullptr;                                    // payload -> sliding sector / flash
 }
 const uint8_t* OtaStoreFlashEsp32::meta_slot_c(uint32_t L) const {
+  if (!_full && L < _meta_span) return _meta + L;
   if (in_trailer(L)) return _full ? (_meta + _meta_bytes + (L - (_total - 5)))
                                   : (_trailer + (L - (_total - 5)));
   if (L < _meta_span) return _meta + L;
@@ -96,6 +123,10 @@ const uint8_t* OtaStoreFlashEsp32::meta_slot_c(uint32_t L) const {
 
 // Bytes from `pos` that stay in one region, and (for payload) one flash sector.
 uint32_t OtaStoreFlashEsp32::run(uint32_t pos, uint32_t remain) const {
+  if (!_full && pos < _meta_span) {                              // delta meta sector(s), trailer included
+    uint32_t c = _meta_span - pos;
+    return remain < c ? remain : c;
+  }
   if (pos >= _total - 5) return remain;                          // trailer (<=5, one buffer)
   if (pos < _meta_span) { uint32_t c = _meta_span - pos; return remain < c ? remain : c; }
   uint32_t poff = pay_part(pos);
@@ -170,8 +201,13 @@ void OtaStoreFlashEsp32::finalize() {
   if (!_full) {
     // delta: drop the 5-byte trailer into the sliding payload sector(s) so it flushes with them (the
     // trailer sits right after the payload; this also covers the rare case it spills into a fresh sector).
+    // Trailer bytes inside the meta sector(s) are already in the meta buffer (a delta under ~4 KB).
     uint32_t tpoff = _write_start + (_total - 5);
     for (uint32_t off = 0; off < 5; ) {
+      if ((_total - 5) + off < _meta_span) {
+        off++;
+        continue;
+      }
       uint32_t sec = (tpoff + off) / SEC;
       if (!_pay_open || sec != _pay_sec) open_pay(sec);
       uint32_t in = SEC - ((tpoff + off) % SEC); if (in > 5 - off) in = 5 - off;
