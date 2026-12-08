@@ -100,6 +100,11 @@ A MANIFEST for the staged firmware is accepted and changes nothing; one for anot
 busy until ABORT. ABORT spoils the container's header so a reboot doesn't adopt it again, except a
 complete container, which is already committed to flash: it comes back after a reboot.
 
+ESP32: an install leaves its container in the slot, and `reopen` scans the slot from the top down.
+Before v1.1.6 an earlier update's header above the new container's start was found first after a
+reboot and refused (another base), so the transfer started again from block 0 (G3, 2026-12-08: power
+cut after 6 of 15 blocks). Staging a container now erases old headers above its own.
+
 ## Install (ESP32)
 
 Not a request: the CLI command `ota install`, typed at the node or sent by the admin over the
@@ -161,7 +166,8 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   relay, installed it, booted pending verify (`ota image` showed the expected body hash) and was
   confirmed by an admin login. Console commands over the session from before the reboot don't
   confirm it: MeshCore keeps its clients across a reboot, so only a new login request counts.
-  Still to test: a rollback (no login within the hour) and a power cut mid-transfer.
+  Still to test: a rollback (no login within the hour) and a power cut mid-transfer (the first
+  one, on v1.1.3, restarted at block 0: fixed in v1.1.6, see "After a reboot").
   `make_delta` warns that the board is untested until those pass.
 
 ## Install on nRF52
@@ -289,6 +295,8 @@ Code: `src/helpers/ota/PcesOta.{h,cpp}` (the receiver, plain C++), `examples/sim
 MyMeshPcesOta.cpp` (request gate, CLI, rollback). Host test: `test/pces/test_pcesota.cpp` (a `.mota`
 pushed through the receiver as a station sends it, with padding, lost fragments, a corrupted block,
 bad leaves, a reboot mid-transfer and ABORT; the staged container must equal the `.mota` byte for
-byte). #2864's own tests for the ported core (format, merkle tree, EndF, allowlist, detools, nRF52
+byte). `test/pces/test_pcesota_esp32store.cpp` runs the real ESP32 flash store over a simulated
+slot (NOR rules): a power cut after every block, with and without an earlier update's container
+left in the slot, delta and full. #2864's own tests for the ported core (format, merkle tree, EndF, allowlist, detools, nRF52
 flash plan) are in `test/test_ota/` and run with `pio test -e native`; its transport tests were left
 out with the transport. `test/mocks/SHA256.h` is #2864's real SHA-256 (the old mock wasn't one).
