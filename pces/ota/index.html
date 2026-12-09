@@ -1481,14 +1481,19 @@ codec and base hash once more, clears the approval, applies the delta in place o
 </li>
 <li>
 <p>The RAK WisBlock RAK4631 (RAK4630 module; env <code>RAK_4631_repeater_pces_ota</code>, hardware id <code>RAK_4631</code>,
-  built 2026-12-09, <strong>not yet run on a device</strong>) is on S140 6.1.1: app at 0x26000, as #2864's own
+  run on a device 2026-12-09) is on S140 6.1.1: app at 0x26000, as #2864's own
   target. The OTA bootloader is the same branch built for board <code>wiscore_rak4631_board</code> (33.9 KB;
   UF2 drive <code>RAK4631</code>, Board-ID <code>WisBlock-RAK4631-Board</code>, Bluetooth DFU name <code>4631_DFU</code>); no board
   hooks needed (no external watchdog, no amplifier enable). The image is about 470,900 bytes, so the
   room to stage a <code>.mota</code> is about 88 KB. Host-checked with real builds through the bootloader's
   <code>test/apply_sim</code>: v1.1.1 -&gt; v1.1.2 (version only, 2 blocks) and v1.1.2 -&gt; a build with
   <code>MESH_DEBUG</code> and packet logging (55.6 KB, 54 blocks) both applied and matched the new image.
-  <code>make_delta</code> notes it as not yet tested; not in the release (<code>boards.json</code>) until it is.</p>
+  On the device (2026-12-09): the first install over the mesh was cut mid-write and left it in the
+  bootloader (no app), which led to the resume below; with the <code>-resume1</code> bootloader, v1.1.2 -&gt; v1.1.3
+  over one relay, power cut at about 20 s into the install, finished at the next power-on (<code>bl: ok,
+  resumes</code>). The tests run on the SenseCAP Solar and MeshTower (power cut mid-transfer, resume of the
+  transfer, refused installs) cover the same firmware code and were not repeated. In the release
+  (<code>boards.json</code>, kind <code>nrf52_ota</code>) since 2026-12-09.</p>
 </li>
 </ul>
 <h3 id="resume-after-a-reset-during-the-install-nrf52">Resume after a reset during the install (nRF52)</h3>
