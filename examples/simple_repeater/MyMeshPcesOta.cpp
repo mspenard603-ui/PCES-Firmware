@@ -74,8 +74,9 @@ static const uint32_t NRF_MBR_SIZE = 0x1000;
 static const uint32_t NRF_SD_SIZE_OFFSET = 0x2008;
 
 // The codes the OTA bootloader leaves in GPREGRET2 (its ota_delta.c). 0xB0 / 0xB1: nothing was
-// staged and approved, an ordinary boot. 0xB8: the new image was written. Anything else from 0xB2
-// on, or 0x9N (detools error N), means the last install did not happen.
+// staged and approved, an ordinary boot. 0xB8: the new image was written; 0xB9: written after a
+// reset cut the write off and the next boot carried it on. 0xB2 to 0xB7, or 0x9N (detools error N),
+// mean the last install did not happen.
 static const uint8_t BL_RC_NO_APPLY = 0xB2;
 static const uint8_t BL_RC_SUCCESS = 0xB8;
 static const uint8_t BL_RC_DETOOLS_ERROR = 0x90;
@@ -117,6 +118,10 @@ static const char* installerNote() {
   }
   if (!mesh::ota::ota_bootloader_can_apply(mesh::ota::MOTA_FORMAT_VER, mesh::ota::CODEC_DETOOLS_INPLACE)) {
     return "bl: too old";
+  }
+  // A bootloader that resumes a write cut off by a reset (power cut during the install) says so.
+  if ((mesh::ota::ota_bootloader_caps().flags & mesh::ota::OTA_BL_FLAG_RESUME) != 0) {
+    return "bl: ok, resumes";
   }
   return "bl: ok";
 }

@@ -1,0 +1,647 @@
+From cabc242f6c089ade17ca1141aadaf57459ec25aa Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 21:36:36 +0000
+Subject: [PATCH] OTA apply: resume an in-place write that a reset cut off
+ (step log below the .mota)
+
+---
+ src/main.c        |   3 +
+ src/ota_bl_info.h |   6 +-
+ src/ota_delta.c   | 240 +++++++++++++++++++++++++++++++++++++++++-----
+ src/ota_delta.h   |   4 +
+ test/Makefile     |  12 ++-
+ test/apply_sim.c  |   2 +-
+ test/resume_sim.c | 239 +++++++++++++++++++++++++++++++++++++++++++++
+ 7 files changed, 476 insertions(+), 30 deletions(-)
+ create mode 100644 test/resume_sim.c
+
+diff --git a/src/main.c b/src/main.c
+index 0b72ae4..9125a87 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -301,6 +301,9 @@ static void check_dfu_mode(void) {
+ 
+   // Enter DFU mode accordingly to input
+   if (dfu_start || !valid_app) {
++    // MeshCore OTA: a write over the app that a reset cut off is not carried on after DFU (the image
++    // may be replaced here). Skipped when the app started the SoftDevice: flash is then the SoftDevice's.
++    if (!_sd_inited) ota_delta_cancel_resume();
+     if (_ota_dfu) {
+       #ifdef DISPLAY_PIN_SCK
+         board_display_init();
+diff --git a/src/ota_bl_info.h b/src/ota_bl_info.h
+index d666d79..2455e0e 100644
+--- a/src/ota_bl_info.h
++++ b/src/ota_bl_info.h
+@@ -26,11 +26,15 @@
+ // bootloader parses changes (e.g. the fixed-layout manifest). The app requires bl.apply_abi >= mota.format_ver.
+ #define MOTA_BL_APPLY_ABI  2u
+ 
++// flags: this bootloader carries an in-place write that a reset cut off on at the next boot.
++#define MOTA_BL_FLAG_RESUME  0x01u
++
+ typedef struct {
+   uint8_t  magic[8];     // MOTA_BL_MAGIC*
+   uint16_t apply_abi;    // max .mota format_ver this bootloader can apply
+   uint16_t codec_mask;   // bit i set => can apply codec_id i (in-place delta = bit 2)
+-  uint8_t  reserved[4];  // 0
++  uint8_t  flags;        // MOTA_BL_FLAG_*
++  uint8_t  reserved[3];  // 0
+ } mota_bl_info_t;
+ 
+ #endif // OTA_BL_INFO_H_
+diff --git a/src/ota_delta.c b/src/ota_delta.c
+index 3428948..b5f05d6 100644
+--- a/src/ota_delta.c
++++ b/src/ota_delta.c
+@@ -15,7 +15,8 @@ __attribute__((used)) const mota_bl_info_t g_mota_bl_info = {
+     MOTA_BL_MAGIC4, MOTA_BL_MAGIC5, MOTA_BL_MAGIC6, MOTA_BL_MAGIC7 },
+   MOTA_BL_APPLY_ABI,
+   (uint16_t)(1u << 2),                 // this bootloader applies in-place (codec_id 2) deltas
+-  { 0, 0, 0, 0 },
++  MOTA_BL_FLAG_RESUME,                 // and carries a write that a reset cut off on (PCES)
++  { 0, 0, 0 },
+ };
+ 
+ // ---- `.mota` / EndF on-wire constants (mirror of src/helpers/ota/OtaFormat.h, C-friendly) ---------
+@@ -153,9 +154,12 @@ static void cerase(uint32_t addr, uint32_t n) {                  // detools call
+ // ---- detools in-place callbacks (region addresses are 0-based; base sits at workspace offset 0) ---
+ struct apply_ctx {
+   uint32_t patch_addr, patch_len, patch_pos;
+-  uint32_t ws_lo, ws_hi;        // workspace = [ws_lo, ws_hi); ws_hi == mota start (never written)
++  uint32_t ws_lo, ws_hi;        // workspace = [ws_lo, ws_hi); ws_hi == log page or mota start (never written)
+   int step;
++  uint32_t log_page;            // the resume log (see "Resume after a reset"), or 0 when there is none
+ };
++
++static void resume_append(uint32_t page, uint32_t value);
+ static int dt_mr(void* a, void* dst, uintptr_t src, size_t n) {
+   struct apply_ctx* c = a; uint32_t addr = c->ws_lo + (uint32_t)src;
+   if (addr + n > c->ws_hi) return -DETOOLS_IO_FAILED;
+@@ -171,7 +175,18 @@ static int dt_me(void* a, uintptr_t addr0, size_t n) {
+   if (addr + n > c->ws_hi) return -DETOOLS_IO_FAILED;
+   cerase(addr, n); return DETOOLS_OK;
+ }
+-static int dt_ss(void* a, int s) { ((struct apply_ctx*)a)->step = s; return DETOOLS_OK; }
++// detools reports each completed step here (and 0 once every step is done). With a resume log, the
++// step's writes are flushed to flash first and the step is logged after them, so a logged step is
++// always fully written. Step 0 is not logged: the end is logged only once the result is checked.
++static int dt_ss(void* a, int s) {
++  struct apply_ctx* c = a;
++  c->step = s;
++  if (c->log_page != 0 && s > 0) {
++    cache_flush();
++    resume_append(c->log_page, (uint32_t)s);
++  }
++  return DETOOLS_OK;
++}
+ static int dt_sg(void* a, int* s) { *s = ((struct apply_ctx*)a)->step; return DETOOLS_OK; }
+ static int dt_pr(void* a, uint8_t* dst, size_t n) {
+   struct apply_ctx* c = a;
+@@ -273,6 +288,177 @@ static void clear_approval(const struct mota_min* o) {
+   cache_flush();
+ }
+ 
++// ---- Resume after a reset during the write (PCES, 2026-12-09) ------------------------------------
++// The in-place write of a ~470 KB image takes about 45 s. A reset or power cut during it left a
++// half-written app that no longer started (RAK4631, 2026-12-09: cut after 403 of 690 flash
++// operations), because detools' progress, the "step", was kept in RAM only. detools can resume from
++// a saved step: steps up to it are skipped, and the step that was under way is done again from its
++// start, which its in-place format allows. So each completed step is logged in flash, in the page
++// just below the staged .mota (above the workspace, which ends at APP_BASE + the patch's memory size,
++// and outside the .mota). At the next boot an unfinished log for the same .mota carries the write on.
++//
++// The log page holds a header of four words (magic, the .mota's address, the first word of its image
++// hash, its payload size) and then records of two words, a value and its complement, appended in
++// order: a completed step, then DONE or ABORT. A record cut while it was being written fails the
++// complement check and is skipped, so the step it stood for is done again. Nothing is written into the
++// .mota during the write: its approval stays until the end (DONE or ABORT), then it is cleared.
++#define RESUME_MAGIC         0x4D555352u   // "RSUM"
++#define RESUME_DONE          0x454E4F44u   // "DONE": written, checked and committed
++#define RESUME_ABORT         0x54524241u   // "ABRT": failed, or DFU was entered: never carry on
++#define RESUME_HEADER_WORDS  4u
++#define RESUME_RECORD_BYTES  8u
++#define RESUME_FIRST_RECORD  (RESUME_HEADER_WORDS * 4u)
++#define RESUME_RECORDS       ((PAGE - RESUME_FIRST_RECORD) / RESUME_RECORD_BYTES)
++#define ERASED_WORD          0xFFFFFFFFu
++#define DETOOLS_SIZE_MORE    0x80u         // another byte of the size follows
++#define DETOOLS_SIZE_FIRST   0x3Fu         // the size's bits in its first byte
++#define DETOOLS_SIZE_NEXT    0x7Fu         // the size's bits in each following byte
++#define DETOOLS_SIZE_MAX_SHIFT 27u
++
++// One size from the detools in-place header, as detools reads it (chunk_unpack_header_size): six
++// bits in the first byte, then seven per byte while the top bit is set.
++static int read_patch_size(uint32_t* addr, uint32_t end, uint32_t* value) {
++  uint8_t byte;
++  if (*addr >= end) return 0;
++  fl_read(*addr, &byte, 1);
++  *addr += 1;
++  uint32_t result = byte & DETOOLS_SIZE_FIRST;
++  uint32_t shift = 6;
++  while ((byte & DETOOLS_SIZE_MORE) != 0) {
++    if (*addr >= end || shift > DETOOLS_SIZE_MAX_SHIFT) return 0;
++    fl_read(*addr, &byte, 1);
++    *addr += 1;
++    result |= (uint32_t)(byte & DETOOLS_SIZE_NEXT) << shift;
++    shift += 7;
++  }
++  *value = result;
++  return 1;
++}
++
++static uint32_t resume_page_for(uint32_t mota_addr) {
++  return mota_addr - PAGE;
++}
++
++// Whether this .mota can have a resume log: the page below it must lie above the workspace (the
++// patch's memory size from APP_BASE), and hold a record for every step (at most one per segment
++// while the old image is moved up, and one per segment while the new one is written) and the end.
++// A .mota that leaves no free page below it is written as before, without resume.
++static int resume_fits(uint32_t mota_addr, const struct mota_min* m) {
++  uint32_t at = m->payload_addr + 1;                    // after the type / compression byte
++  uint32_t end = m->payload_addr + m->payload_size;
++  uint32_t memory_size;
++  uint32_t segment_size;
++  if (!read_patch_size(&at, end, &memory_size)) return 0;
++  if (!read_patch_size(&at, end, &segment_size)) return 0;
++  if (segment_size == 0) return 0;
++  if (mota_addr < APP_BASE + PAGE) return 0;
++  if (resume_page_for(mota_addr) < APP_BASE + memory_size) return 0;
++  uint32_t segments = (memory_size + segment_size - 1) / segment_size;
++  return 2 * segments + 1 <= RESUME_RECORDS;
++}
++
++static void resume_start(uint32_t page, uint32_t mota_addr, const struct mota_min* m) {
++  uint32_t header[RESUME_HEADER_WORDS] = { RESUME_MAGIC, mota_addr, rd_u32(m->image_hash), m->payload_size };
++  fl_erase(page);
++  fl_write_words(page, header, RESUME_HEADER_WORDS);
++}
++
++static int resume_header_matches(uint32_t page, uint32_t mota_addr, const struct mota_min* m) {
++  uint32_t header[RESUME_HEADER_WORDS];
++  fl_read(page, header, sizeof(header));
++  if (header[0] != RESUME_MAGIC) return 0;
++  if (header[1] != mota_addr) return 0;
++  if (header[2] != rd_u32(m->image_hash)) return 0;
++  return header[3] == m->payload_size;
++}
++
++// The last record that reads back whole (0 when none does), and the first free slot (0 when full).
++static uint32_t resume_last(uint32_t page, uint32_t* free_slot) {
++  uint32_t last = 0;
++  for (uint32_t i = 0; i < RESUME_RECORDS; i++) {
++    uint32_t slot = page + RESUME_FIRST_RECORD + i * RESUME_RECORD_BYTES;
++    uint32_t record[2];
++    fl_read(slot, record, sizeof(record));
++    if (record[0] == ERASED_WORD && record[1] == ERASED_WORD) {
++      if (free_slot) *free_slot = slot;
++      return last;
++    }
++    if (record[1] == ~record[0]) last = record[0];
++  }
++  if (free_slot) *free_slot = 0;
++  return last;
++}
++
++static void resume_append(uint32_t page, uint32_t value) {
++  uint32_t slot;
++  resume_last(page, &slot);
++  if (slot == 0) return;                            // full: resume_fits() leaves room for every step
++  uint32_t record[2] = { value, ~value };
++  fl_write_words(slot, record, 2);
++}
++
++// The log page of an unfinished write of this .mota, or 0.
++static uint32_t resume_pending(uint32_t mota_addr, const struct mota_min* m, uint32_t* step) {
++  if (!mota_addr || !m->approved) return 0;
++  if (!resume_fits(mota_addr, m)) return 0;
++  uint32_t page = resume_page_for(mota_addr);
++  if (!resume_header_matches(page, mota_addr, m)) return 0;
++  uint32_t last = resume_last(page, NULL);
++  if (last == RESUME_DONE || last == RESUME_ABORT) return 0;
++  *step = last;
++  return page;
++}
++
++void ota_delta_cancel_resume(void) {
++  struct mota_min m;
++  uint32_t mota_addr = scan_mota(&m);
++  uint32_t step;
++  uint32_t page = resume_pending(mota_addr, &m, &step);
++  if (page != 0) resume_append(page, RESUME_ABORT);
++}
++
++// Writes the new image (from step done_step on), checks it and commits it. On success the bootloader
++// settings point at the new image; on failure nothing is retried.
++static bool apply_and_commit(uint32_t mota_addr, const struct mota_min* m, uint32_t log_page,
++                             uint32_t done_step, bool resumed) {
++  struct apply_ctx c;
++  c.patch_addr = m->payload_addr; c.patch_len = m->payload_size; c.patch_pos = 0;
++  c.ws_lo = APP_BASE;
++  c.ws_hi = log_page ? log_page : mota_addr;        // workspace stays strictly below the log and the mota
++  c.step = (int)done_step;
++  c.log_page = log_page;
++  int r = detools_apply_patch_in_place_callbacks(dt_mr, dt_mw, dt_me, dt_ss, dt_sg, dt_pr,
++                                                 (size_t)m->payload_size, &c);
++  cache_flush();
++
++  uint32_t failure = 0;
++  if (r < 0) {
++    failure = 0x90 | ((uint32_t)(-r) & 0x0F);                // detools error code in the low nibble
++  } else if ((uint32_t)r != m->image_size) {
++    failure = 0xB6;                                         // wrong reconstructed size
++  } else {
++    uint8_t h[32];
++    sha256_region(APP_BASE, m->image_size, h);
++    if (memcmp(h, m->image_hash, 32) != 0) failure = 0xB7;  // result mismatch
++  }
++  if (failure != 0) {
++    gpregret2_set(failure);
++    if (log_page) {
++      resume_append(log_page, RESUME_ABORT);
++      clear_approval(m);
++    }
++    return false;
++  }
++
++  otah_settings_commit(BANK_VALID_APP_V, crc16_region(APP_BASE, m->image_size), m->image_size);
++  if (log_page) {
++    resume_append(log_page, RESUME_DONE);
++    clear_approval(m);
++  }
++  gpregret2_set(resumed ? 0xB9 : 0xB8);
++  return true;
++}
++
+ bool ota_delta_check_and_apply(void) {
+   // Force a volatile read of the capability marker so -flto / --gc-sections cannot fold the reference away
+   // and drop it — the running app scans the bootloader flash for it (ota_bl_info.h / OtaBlInfo.h).
+@@ -281,14 +467,24 @@ bool ota_delta_check_and_apply(void) {
+   // ---- DIAGNOSTIC: stash a bail/progress code in GPREGRET2; the app reads it back into `ota status`.
+   // 0xB0 entered (pre-gate) | 0xB1 gate passed (GPREGRET was 0x6A) | 0xB2 no/unapproved mota |
+   // 0xB3 full/bad-codec | 0xB4 no body_len | 0xB5 base mismatch | 0x9N detools err N | 0xB6 wrong size |
+-  // 0xB7 result-hash mismatch | 0xB8 SUCCESS. If status shows 0xB0 -> GPREGRET wasn't 0x6A at the bootloader.
++  // 0xB7 result-hash mismatch | 0xB8 SUCCESS | 0xB9 SUCCESS after a resume. If status shows 0xB0 ->
++  // GPREGRET wasn't 0x6A at the bootloader.
+   gpregret2_set(0xB0);
+-  if (gpregret_get() != GPREGRET_OTA_APPLY) return false;
+-  gpregret_set(0);                                  // consume the trigger so we never loop
+-  gpregret2_set(0xB1);
++  bool asked = (gpregret_get() == GPREGRET_OTA_APPLY);
++  if (asked) {
++    gpregret_set(0);                                // consume the trigger so we never loop
++    gpregret2_set(0xB1);
++  }
+ 
+   struct mota_min m;
+   uint32_t mota_addr = scan_mota(&m);
++
++  // A write of this .mota that a reset cut off carries on from its last logged step, at any boot.
++  uint32_t done_step;
++  uint32_t pending = resume_pending(mota_addr, &m, &done_step);
++  if (pending != 0) return apply_and_commit(mota_addr, &m, pending, done_step, true);
++
++  if (!asked) return false;
+   if (!mota_addr || !m.approved) { gpregret2_set(0xB2); return false; }   // nothing staged / not approved
+ 
+   // base check (non-destructive): the running image's body must hash to the delta's base_hash.
+@@ -300,25 +496,17 @@ bool ota_delta_check_and_apply(void) {
+   sha256_region(APP_BASE, body_len, base32);
+   if (memcmp(base32, m.base_hash, 8) != 0)      { gpregret2_set(0xB5); goto reject; }   // wrong base
+ 
+-  // commit point: clear approval BEFORE the destructive apply (a failure must not retry)
+-  clear_approval(&m);
+-
+-  struct apply_ctx c;
+-  c.patch_addr = m.payload_addr; c.patch_len = m.payload_size; c.patch_pos = 0;
+-  c.ws_lo = APP_BASE; c.ws_hi = mota_addr; c.step = 0;          // workspace stays strictly below the mota
+-  int r = detools_apply_patch_in_place_callbacks(dt_mr, dt_mw, dt_me, dt_ss, dt_sg, dt_pr,
+-                                                 (size_t)m.payload_size, &c);
+-  cache_flush();
+-  if (r < 0) { gpregret2_set(0x90 | ((uint32_t)(-r) & 0x0F)); return false; }   // detools error code in low nibble
+-  if ((uint32_t)r != m.image_size) { gpregret2_set(0xB6); return false; }       // wrong reconstructed size
+-
+-  uint8_t h[32];
+-  sha256_region(APP_BASE, m.image_size, h);
+-  if (memcmp(h, m.image_hash, 32) != 0) { gpregret2_set(0xB7); return false; }   // result mismatch -> DFU
+-
+-  otah_settings_commit(BANK_VALID_APP_V, crc16_region(APP_BASE, m.image_size), m.image_size);
+-  gpregret2_set(0xB8);
+-  return true;
++  // Commit point. With a resume log, the log is started (before anything in the app region is
++  // written) and the approval stays until the write ends; a failure then logs ABORT so nothing is
++  // retried. Without room for a log, the approval is cleared first, as before: a failure must not retry.
++  uint32_t log_page = 0;
++  if (resume_fits(mota_addr, &m)) {
++    log_page = resume_page_for(mota_addr);
++    resume_start(log_page, mota_addr, &m);
++  } else {
++    clear_approval(&m);
++  }
++  return apply_and_commit(mota_addr, &m, log_page, 0, false);
+ 
+ reject:
+   clear_approval(&m);
+diff --git a/src/ota_delta.h b/src/ota_delta.h
+index 52072e3..5543cf2 100644
+--- a/src/ota_delta.h
++++ b/src/ota_delta.h
+@@ -20,6 +20,10 @@ extern "C" {
+ // Returns false if there was nothing to do, or it failed (caller continues the normal boot/DFU path).
+ bool ota_delta_check_and_apply(void);
+ 
++// Called when the bootloader enters DFU mode: an unfinished, resumable write of a staged `.mota` is
++// marked aborted, so that an image flashed over DFU is never overwritten by carrying that write on.
++void ota_delta_cancel_resume(void);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/test/Makefile b/test/Makefile
+index b90e5ae..c3324ea 100644
+--- a/test/Makefile
++++ b/test/Makefile
+@@ -18,12 +18,20 @@ readback_test: readback_test.c $(SRC)/ota_delta.c $(SRC)/detools/detools.c $(SRC
+                $(SRC)/ota_delta.h $(SRC)/ota_layout.h
+ 	$(CC) $(CFLAGS) -DOTA_DELTA_HOST_TEST $(INC) readback_test.c $(SRC)/detools/detools.c $(SRC)/sha256.c -o $@
+ 
+-check: apply_sim readback_test
++# Resume after a reset during the write: a power cut at every flash operation, whole and half done,
++# double cuts and DFU after a cut, each followed by a boot (resume_sim.c).
++resume_sim: resume_sim.c $(SRC)/ota_delta.c $(SRC)/detools/detools.c $(SRC)/sha256.c \
++            $(SRC)/ota_delta.h $(SRC)/ota_layout.h
++	$(CC) $(CFLAGS) -DOTA_DELTA_HOST_TEST $(INC) resume_sim.c $(SRC)/detools/detools.c $(SRC)/sha256.c -o $@
++
++check: apply_sim readback_test resume_sim
+ 	./apply_sim vectors/base.img vectors/delta.mota vectors/new.img
+ 	@echo
+ 	./readback_test
++	@echo
++	./resume_sim vectors/base.img vectors/delta.mota vectors/new.img
+ 
+ clean:
+-	rm -f apply_sim readback_test
++	rm -f apply_sim readback_test resume_sim
+ 
+ .PHONY: check clean
+diff --git a/test/apply_sim.c b/test/apply_sim.c
+index 2e9f5ef..2df72eb 100644
+--- a/test/apply_sim.c
++++ b/test/apply_sim.c
+@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
+     printf("== in-place apply ==\n");
+     struct apply_ctx c;
+     c.patch_addr = m.payload_addr; c.patch_len = m.payload_size; c.patch_pos = 0;
+-    c.ws_lo = MOTA_NRF52_APP_BASE; c.ws_hi = found; c.step = 0;     // workspace = [APP_BASE, mota_addr)
++    c.ws_lo = MOTA_NRF52_APP_BASE; c.ws_hi = found; c.step = 0; c.log_page = 0;     // workspace = [APP_BASE, mota_addr)
+     printf("  workspace=[0x%X,0x%X)=%u bytes  patch=%u bytes\n", c.ws_lo, c.ws_hi, c.ws_hi - c.ws_lo, m.payload_size);
+     int r = detools_apply_patch_in_place_callbacks(dt_mr, dt_mw, dt_me, dt_ss, dt_sg, dt_pr,
+                                                    (size_t)m.payload_size, &c);
+diff --git a/test/resume_sim.c b/test/resume_sim.c
+new file mode 100644
+index 0000000..0c12c94
+--- /dev/null
++++ b/test/resume_sim.c
+@@ -0,0 +1,239 @@
++// Host test: a reset or power cut during the in-place write, at every flash operation, then a boot.
++//
++// Runs the REAL ota_delta_check_and_apply() over a simulated flash laid out as on the device (the
++// running image at APP_BASE, the staged and approved .mota page-aligned below FS_START, other flash
++// filled with junk). For each cut point k it starts the install (GPREGRET 0x6A), cuts power at the
++// k-th flash operation, boots again (GPREGRET 0, page cache lost) and checks the outcome:
++//   - cut before anything in the app region was written: the old image is intact and the .mota still
++//     approved, so the install can be asked for again (and is, here);
++//   - cut later: the boot carries the write on, and the app region is the new image, committed.
++// A half-done operation is also tried at every point: a page write cut after half its words, an erase
++// cut after half the page. Then: a second cut during the resumed write, at points through it; and DFU
++// entered after a cut (the write is never carried on, and the app region is left as the cut left it).
++//
++//   resume_sim <base.img> <delta.mota> <expected_new.img>
++#include <setjmp.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "ota_layout.h"
++
++#define FLASH_LEN   MOTA_NRF52_FS_START
++#define JUNK_BYTE   0xA5u
++#define NO_CUT      (-1L)
++
++static uint8_t  FLASH[FLASH_LEN];
++static uint32_t g_gpregret;
++static int      g_committed;
++static uint32_t g_committed_size;
++
++// The power cut: after `g_budget` more flash operations, the next one is cut (whole or half done).
++static long     g_budget = NO_CUT;
++static int      g_half_done;
++static long     g_ops;
++static jmp_buf  g_power_lost;
++
++static void maybe_cut(void) {
++  g_ops++;
++  if (g_budget == NO_CUT) return;
++  if (g_budget == 0) longjmp(g_power_lost, 1);
++  g_budget--;
++}
++
++void otah_read(uint32_t a, void* d, uint32_t n) { memcpy(d, FLASH + a, n); }
++
++void otah_erase(uint32_t page) {
++  if (g_budget == 0 && g_half_done) {
++    memset(FLASH + page, 0xFF, MOTA_NRF52_FLASH_PAGE / 2);
++    longjmp(g_power_lost, 1);
++  }
++  maybe_cut();
++  memset(FLASH + page, 0xFF, MOTA_NRF52_FLASH_PAGE);
++}
++
++void otah_write_words(uint32_t a, const uint32_t* s, uint32_t nw) {
++  uint32_t* dst = (uint32_t*)(FLASH + a);
++  if (g_budget == 0 && g_half_done) {
++    for (uint32_t i = 0; i < nw / 2; i++) dst[i] &= s[i];
++    longjmp(g_power_lost, 1);
++  }
++  maybe_cut();
++  for (uint32_t i = 0; i < nw; i++) dst[i] &= s[i];          // NOR: a write only clears bits
++}
++
++uint32_t otah_gpregret_get(void)       { return g_gpregret; }
++void     otah_gpregret_set(uint32_t v) { g_gpregret = v; }
++uint16_t otah_crc16(uint32_t a, uint32_t len) { (void)a; (void)len; return 0x1234; }
++
++void otah_settings_commit(uint16_t bank0, uint16_t crc, uint32_t size) {
++  (void)bank0; (void)crc;
++  maybe_cut();                                                // the settings page: one erase + write
++  g_committed = 1;
++  g_committed_size = size;
++}
++
++#include "ota_delta.c"
++
++static uint8_t* g_base;   static long g_base_len;
++static uint8_t* g_mota;   static long g_mota_len;
++static uint8_t* g_new;    static long g_new_len;
++static uint32_t g_mota_addr;
++
++static long load(const char* path, uint8_t** out) {
++  FILE* f = fopen(path, "rb");
++  if (!f) { fprintf(stderr, "cannot open %s\n", path); exit(2); }
++  fseek(f, 0, SEEK_END);
++  long n = ftell(f);
++  fseek(f, 0, SEEK_SET);
++  *out = malloc(n);
++  if (fread(*out, 1, n, f) != (size_t)n) { fprintf(stderr, "cannot read %s\n", path); exit(2); }
++  fclose(f);
++  return n;
++}
++
++// The device as MeshCore leaves it after `ota install`: old image, approved .mota, junk elsewhere.
++static void lay_out_flash(void) {
++  memset(FLASH, JUNK_BYTE, FLASH_LEN);
++  memcpy(FLASH + MOTA_NRF52_APP_BASE, g_base, g_base_len);
++  memset(FLASH + g_mota_addr, 0xFF, FLASH_LEN - g_mota_addr);
++  memcpy(FLASH + g_mota_addr, g_mota, g_mota_len);
++  struct mota_min m;
++  if (!parse_mota_at(g_mota_addr, &m)) { fprintf(stderr, "the .mota does not parse\n"); exit(2); }
++  memcpy(FLASH + m.approval_addr, APRV, 4);
++  g_gpregret = GPREGRET_OTA_APPLY;
++  g_committed = 0;
++  g_committed_size = 0;
++}
++
++// What a reset loses: RAM. Flash stays as it is.
++static void power_cycle(void) {
++  g_cache_page = 0;
++  g_cache_dirty = 0;
++  g_gpregret = 0;
++}
++
++static int app_is(const uint8_t* image, long len) {
++  return memcmp(FLASH + MOTA_NRF52_APP_BASE, image, len) == 0;
++}
++
++static int still_approved(void) {
++  struct mota_min m;
++  return parse_mota_at(g_mota_addr, &m) && m.approved;
++}
++
++// One boot with no cut. Returns what ota_delta_check_and_apply() returned.
++static int boot(void) {
++  g_budget = NO_CUT;
++  return ota_delta_check_and_apply();
++}
++
++// One boot cut after `ops` flash operations (half-done or not). Returns 1 if the cut happened.
++static int boot_with_cut(long ops, int half_done) {
++  g_budget = ops;
++  g_half_done = half_done;
++  if (setjmp(g_power_lost)) {
++    g_budget = NO_CUT;
++    return 1;
++  }
++  ota_delta_check_and_apply();
++  g_budget = NO_CUT;
++  return 0;
++}
++
++static int g_failures;
++
++static void fail(const char* what, long k, int half_done) {
++  if (g_failures < 20) printf("  FAIL: %s (cut at op %ld%s)\n", what, k, half_done ? ", half done" : "");
++  g_failures++;
++}
++
++// After a cut and a boot, the install must be complete, or (cut before the app region was touched)
++// not started, with the old image intact and the .mota still approved.
++static void check_outcome(long k, int half_done, int boot_result) {
++  if (boot_result) {
++    if (!app_is(g_new, g_new_len)) fail("resumed, but the app region is not the new image", k, half_done);
++    if (!g_committed || g_committed_size != (uint32_t)g_new_len) fail("resumed, but not committed", k, half_done);
++    if (still_approved()) fail("resumed, but the .mota is still approved", k, half_done);
++    return;
++  }
++  // Cut after the install was committed and logged DONE (while the approval was being cleared): the
++  // boot has nothing to do, and the new image is in place.
++  if (g_committed && app_is(g_new, g_new_len)) return;
++  if (!app_is(g_base, g_base_len)) { fail("not resumed, and the old image is damaged", k, half_done); return; }
++  if (!still_approved()) { fail("not resumed, and the .mota is no longer approved", k, half_done); return; }
++  // The station can ask again: the install then runs from the start and completes.
++  g_gpregret = GPREGRET_OTA_APPLY;
++  if (!boot() || !app_is(g_new, g_new_len)) fail("asked again after a cut before the write, but it failed", k, half_done);
++}
++
++int main(int argc, char** argv) {
++  if (argc != 4) { fprintf(stderr, "usage: resume_sim <base.img> <delta.mota> <expected_new.img>\n"); return 2; }
++  g_base_len = load(argv[1], &g_base);
++  g_mota_len = load(argv[2], &g_mota);
++  g_new_len = load(argv[3], &g_new);
++  g_mota_addr = (FLASH_LEN - (uint32_t)g_mota_len) & ~(MOTA_NRF52_FLASH_PAGE - 1);
++
++  // An uncut install, for the number of flash operations and to see that the log is used.
++  lay_out_flash();
++  g_ops = 0;
++  if (!boot() || !app_is(g_new, g_new_len)) { printf("FAIL: the uncut install did not complete\n"); return 1; }
++  long total = g_ops;
++  struct mota_min m;
++  parse_mota_at(g_mota_addr, &m);
++  int has_log = resume_fits(g_mota_addr, &m);
++  printf("install: %ld flash operations, .mota %ld bytes at 0x%X, resume log %s\n", total, g_mota_len,
++         g_mota_addr, has_log ? "used" : "NOT used (no free page below the .mota)");
++  if (!has_log) { printf("nothing to test without a log\n"); return 1; }
++
++  // A cut at every operation, whole and half done, then a boot.
++  long resumed = 0, not_started = 0;
++  for (int half_done = 0; half_done <= 1; half_done++) {
++    for (long k = 0; k < total; k++) {
++      lay_out_flash();
++      if (!boot_with_cut(k, half_done)) { fail("no cut happened", k, half_done); continue; }
++      power_cycle();
++      int result = boot();
++      if (result) resumed++; else not_started++;
++      check_outcome(k, half_done, result);
++    }
++  }
++  printf("single cuts: %ld points x whole/half: %ld resumed, %ld cut before the write started\n",
++         total, resumed, not_started);
++
++  // A second cut during the resumed write, at points through it, then a third boot.
++  long double_cuts = 0;
++  long first_step = total / 7 > 0 ? total / 7 : 1;
++  for (long k = 2; k < total; k += first_step) {
++    for (long j = 0; j < total; j += 13) {
++      lay_out_flash();
++      boot_with_cut(k, 0);
++      power_cycle();
++      int cut_again = boot_with_cut(j, j % 2);
++      power_cycle();
++      int result = cut_again ? boot() : 1;
++      if (!cut_again) result = app_is(g_new, g_new_len) && g_committed;
++      check_outcome(k * 100000 + j, j % 2, result);
++      double_cuts++;
++    }
++  }
++  printf("double cuts: %ld checked\n", double_cuts);
++
++  // DFU after a cut in the middle: nothing is carried on, the app region stays as the cut left it.
++  lay_out_flash();
++  boot_with_cut(total / 2, 0);
++  power_cycle();
++  uint8_t* before = malloc(FLASH_LEN);
++  memcpy(before, FLASH, FLASH_LEN);
++  ota_delta_cancel_resume();
++  power_cycle();
++  int after_dfu = boot();
++  if (after_dfu) fail("DFU was entered, but the write was carried on", total / 2, 0);
++  if (memcmp(FLASH + MOTA_NRF52_APP_BASE, before + MOTA_NRF52_APP_BASE, g_mota_addr - PAGE - MOTA_NRF52_APP_BASE) != 0) {
++    fail("DFU was entered, and the app region changed after it", total / 2, 0);
++  }
++  printf("DFU after a cut: %s\n", after_dfu ? "carried on (wrong)" : "not carried on");
++
++  printf("\n%s (%d failures)\n", g_failures == 0 ? "RESUME SUITE PASSED" : "RESUME SUITE FAILED", g_failures);
++  return g_failures == 0 ? 0 : 1;
++}
+-- 
+2.43.0
+

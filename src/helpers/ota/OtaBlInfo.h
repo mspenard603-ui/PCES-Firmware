@@ -18,13 +18,18 @@
 namespace mesh {
 namespace ota {
 
-// 16-byte marker: magic[8] "MOTABLDR" + apply_abi(2) + codec_mask(2) + reserved(4).
+// 16-byte marker: magic[8] "MOTABLDR" + apply_abi(2) + codec_mask(2) + flags(1) + reserved(3).
 static const uint8_t OTA_BL_MAGIC[8] = { 'M','O','T','A','B','L','D','R' };
+
+// flags: the bootloader carries an in-place write that a reset cut off on at the next boot (PCES
+// bootloader "-resume1" and later). Older bootloaders leave the byte 0.
+static const uint8_t OTA_BL_FLAG_RESUME = 0x01;
 
 struct OtaBlCaps {
   bool     present = false;
   uint16_t apply_abi = 0;    // max .mota format_ver the bootloader can apply
   uint16_t codec_mask = 0;   // bit i set => can apply codec_id i (in-place delta = bit 2)
+  uint8_t  flags = 0;        // OTA_BL_FLAG_*
 };
 
 // Scan the bootloader flash region for the marker. Returns {present=false} if not found / non-nRF52.
@@ -38,6 +43,7 @@ inline OtaBlCaps ota_bootloader_caps() {
     c.present    = true;
     c.apply_abi  = (uint16_t)(p[8]  | ((uint16_t)p[9]  << 8));
     c.codec_mask = (uint16_t)(p[10] | ((uint16_t)p[11] << 8));
+    c.flags      = p[12];
     break;
   }
 #endif

@@ -243,7 +243,8 @@ codec and base hash once more, clears the approval, applies the delta in place o
   clears the approval and boots the old image; `ota status` and INFO then say "last install failed"
   (boot state 3, from the code the bootloader leaves in `GPREGRET2`). A failure during the write
   (detools error, wrong size, `image_hash` mismatch) leaves a broken app: the node then needs USB
-  (UF2 / serial DFU) or Bluetooth DFU on site. `ota confirm` does nothing here.
+  (UF2 / serial DFU) or Bluetooth DFU on site. A reset or power cut during the write did too, until
+  the bootloader learned to resume it (below). `ota confirm` does nothing here.
 - The SenseCAP is on S140 7.3.0, so its app starts at 0x27000, not #2864's 0x26000 (RAK4631, S140
   6.1.1): its env sets `-D MOTA_NRF52_APP_BASE_ADDR=0x27000`. The bootloader takes the app start from
   the SoftDevice at run time and needs no change for it.
@@ -262,6 +263,43 @@ codec and base hash once more, clears the approval, applies the delta in place o
   `test/apply_sim`: v1.1.1 -> v1.1.2 (version only, 2 blocks) and v1.1.2 -> a build with
   `MESH_DEBUG` and packet logging (55.6 KB, 54 blocks) both applied and matched the new image.
   `make_delta` notes it as not yet tested; not in the release (`boards.json`) until it is.
+
+### Resume after a reset during the install (nRF52)
+
+The write takes about 45 s for a 470 KB image (each 4 KB segment of the old image is erased and
+written once to move it up, then once more as the new image is written from the bottom). On
+2026-12-09 a RAK4631 bench unit lost it after 403 of 690 flash operations: the new image was in place
+up to 0x39000 (page 0x39000 erased), the old one moved up to 0x4B000, and the app no longer started
+(no USB port, LED dark). `CURRENT.UF2` read from its UF2 drive matched, to the byte, the state the
+bootloader's own apply reaches in the host simulator after operation 403. detools kept its progress
+(the "step") in RAM only, and the approval had been cleared before the write, so nothing carried on.
+
+The OTA bootloader with `tools/bootloader/0001-ota-resume.patch` (version `...-g21c8a9c-resume1`)
+resumes the write:
+
+- Every step detools completes is logged in flash, in the page just below the staged `.mota` (above
+  the workspace, which ends at the app start + the patch's memory size 0x98000). The page cache is
+  flushed before a step is logged, so a logged step is fully written. Records are two words (value,
+  complement); one cut while being written fails the check and is skipped. The header ties the log
+  to the `.mota` (address, image hash, payload size).
+- At every boot, whatever woke the board, an unfinished log for the staged and approved `.mota`
+  carries the write on: steps up to the last logged one are skipped, the one under way is done again
+  from its start (detools' in-place format allows it). The result is checked against the image hash
+  and committed as before; `GPREGRET2` is 0xB9 then (0xB8 without a resume).
+- The approval stays on the `.mota` until the write ends (DONE or ABORT in the log), then it is
+  cleared. A failure (detools error, wrong size, hash mismatch) logs ABORT: never retried.
+- Entering DFU (double reset, UF2 / serial / Bluetooth DFU) marks an unfinished write aborted, so an
+  image flashed there is never overwritten by carrying the old write on.
+- The log needs a free page between the workspace and the `.mota`: a `.mota` that leaves none (the
+  largest that still fits, within 4 KB of the limit) is written as before, without resume.
+- The bootloader's marker has a flags byte (0x01: resumes); the firmware's `ota status` then says
+  `bl: ok, resumes`. Older bootloaders leave it 0 (`bl: ok`).
+- Host test `resume_sim` (in the bootloader's `test/`, run by `make check`): a power cut at every
+  flash operation, whole and half done (a page write cut after half its words, an erase after half
+  the page), then a boot; double cuts; DFU after a cut. With real RAK4631 builds, v1.1.1 -> v1.1.2
+  (925 operations, the log's included) and v1.1.2 -> a debug build (937): every install completed, or,
+  cut before the app region was touched, left the old image and the approved `.mota` as they were.
+  Not yet run on a device.
 
 Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
 string only): `.mota` 1.8 KB, 13 blocks; (2) to a build with `MESH_DEBUG` and packet logging: patch
