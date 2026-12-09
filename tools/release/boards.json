@@ -1,5 +1,5 @@
 {
-  "bootloader_version": "0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c",
+  "bootloader_version": "0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c-resume1",
   "kinds": {
     "nrf52_ota": "nRF52 with firmware updates over the mesh (the _pces_ota build and the OTA bootloader)",
     "nrf52": "nRF52, no firmware updates over the mesh: USB or Bluetooth only (zip marked NO_OTA)",

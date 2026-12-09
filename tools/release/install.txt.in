@@ -38,6 +38,8 @@ update is refused before a block is sent. It is installed the way any UF2 bootlo
      Don't unplug it or cut the power while it does: a broken bootloader needs a debug probe (SWD).
   c. Double-press reset again: INFO_UF2.TXT on the drive now says UF2 Bootloader ${blver}.
      Do the next step promptly: in the bootloader the node runs nothing else.
+A node with an earlier OTA bootloader (INFO_UF2.TXT without "-resume1"): install this one too.
+It finishes an install that a power cut or reset interrupted (see "Updating over the mesh").
 
 2. The repeater
 ---------------
@@ -50,8 +52,9 @@ ${nrf52_ways}
 ---------------------------
 Over USB serial (115200) or a MeshCore app's admin console:
     ver                       ${tag} (Build: ${build_date})
-    ota status                ota off, idle; boot normal; bl: ok
-                              ("bl: ok": the OTA bootloader is there and fits this image)
+    ota status                ota off, idle; boot normal; bl: ok, resumes
+                              ("bl: ok": the OTA bootloader is there and fits this image;
+                              "resumes": it finishes an install a power cut interrupted)
     set pces.ota on           OK - advert marker from the next advert
     get pces.ota              > on   (still on after a restart)
     get pces.linkstats        > on
@@ -70,10 +73,13 @@ USB only) means that update goes over USB, as in step 2.
 
 A sender (Commsol, or any that follows docs/pces/ota-sender.md) logs in as admin, sends the .mota
 direct along a route, and after the transfer `ota install` checks every block, answers, and
-restarts into the bootloader, which writes the new image (a few seconds) and boots it. Check `ver`
-and `ota status` (boot normal). "boot: last install failed" means the bootloader refused it before
-writing: the old image still runs. If the node doesn't come back, reinstall over USB as in step 2
-(the bootloader stays).
+restarts into the bootloader, which writes the new image and boots it. The write takes about 45 s
+(USB is off meanwhile, so the serial port disappears): leave the node alone. If the power is cut
+or the node is reset during it, the bootloader carries the write on at the next power-on; don't
+double-press reset then (entering the bootloader drive cancels it). Check `ver` and `ota status`
+(boot normal). "boot: last install failed" means the bootloader refused it before writing: the old
+image still runs. If the node doesn't come back, reinstall over USB as in step 2 (the bootloader
+stays).
 
 To go back to stock: install the stock MeshCore image the same way (the OTA bootloader can stay;
 it works as a normal UF2 / DFU bootloader).

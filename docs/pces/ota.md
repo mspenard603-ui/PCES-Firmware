@@ -299,7 +299,10 @@ resumes the write:
   the page), then a boot; double cuts; DFU after a cut. With real RAK4631 builds, v1.1.1 -> v1.1.2
   (925 operations, the log's included) and v1.1.2 -> a debug build (937): every install completed, or,
   cut before the app region was touched, left the old image and the approved `.mota` as they were.
-  Not yet run on a device.
+- On a device 2026-12-09 (RAK4631 bench unit, resume bootloader): v1.1.2 -> v1.1.3 over the mesh,
+  power cut about 20 s into the write; at power-on the bootloader carried it on, and the unit came
+  up on v1.1.3 (`ota image` body 37c87f044cf92084, `bl: ok, resumes`). The release carries the resume
+  bootloaders from then on (`tools/release/bootloaders/`, `boards.json` bootloader_version).
 
 Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
 string only): `.mota` 1.8 KB, 13 blocks; (2) to a build with `MESH_DEBUG` and packet logging: patch
