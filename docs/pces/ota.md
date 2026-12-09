@@ -253,6 +253,16 @@ codec and base hash once more, clears the approval, applies the delta in place o
   DFU mode only (the Tower's PA enable). The Tower's external watchdog is fed right before the reboot
   into the bootloader (`ota_before_reboot()`), so the apply starts with its whole interval.
 
+- The RAK WisBlock RAK4631 (RAK4630 module; env `RAK_4631_repeater_pces_ota`, hardware id `RAK_4631`,
+  built 2026-12-09, **not yet run on a device**) is on S140 6.1.1: app at 0x26000, as #2864's own
+  target. The OTA bootloader is the same branch built for board `wiscore_rak4631_board` (33.9 KB;
+  UF2 drive `RAK4631`, Board-ID `WisBlock-RAK4631-Board`, Bluetooth DFU name `4631_DFU`); no board
+  hooks needed (no external watchdog, no amplifier enable). The image is about 470,900 bytes, so the
+  room to stage a `.mota` is about 88 KB. Host-checked with real builds through the bootloader's
+  `test/apply_sim`: v1.1.1 -> v1.1.2 (version only, 2 blocks) and v1.1.2 -> a build with
+  `MESH_DEBUG` and packet logging (55.6 KB, 54 blocks) both applied and matched the new image.
+  `make_delta` notes it as not yet tested; not in the release (`boards.json`) until it is.
+
 Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
 string only): `.mota` 1.8 KB, 13 blocks; (2) to a build with `MESH_DEBUG` and packet logging: patch
 47 KB, `.mota` 49 KB, 378 blocks. Each went through Commsol's planner into the real `PcesOta` (loss 0.2,
