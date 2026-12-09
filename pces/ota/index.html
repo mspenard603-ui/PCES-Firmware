@@ -947,6 +947,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install on nRF52">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resume-after-a-reset-during-the-install-nrf52" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resume after a reset during the install (nRF52)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1120,6 +1137,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Install on nRF52">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resume-after-a-reset-during-the-install-nrf52" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resume after a reset during the install (nRF52)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1433,7 +1467,8 @@ codec and base hash once more, clears the approval, applies the delta in place o
   clears the approval and boots the old image; <code>ota status</code> and INFO then say "last install failed"
   (boot state 3, from the code the bootloader leaves in <code>GPREGRET2</code>). A failure during the write
   (detools error, wrong size, <code>image_hash</code> mismatch) leaves a broken app: the node then needs USB
-  (UF2 / serial DFU) or Bluetooth DFU on site. <code>ota confirm</code> does nothing here.</li>
+  (UF2 / serial DFU) or Bluetooth DFU on site. A reset or power cut during the write did too, until
+  the bootloader learned to resume it (below). <code>ota confirm</code> does nothing here.</li>
 <li>The SenseCAP is on S140 7.3.0, so its app starts at 0x27000, not #2864's 0x26000 (RAK4631, S140
   6.1.1): its env sets <code>-D MOTA_NRF52_APP_BASE_ADDR=0x27000</code>. The bootloader takes the app start from
   the SoftDevice at run time and needs no change for it.</li>
@@ -1455,6 +1490,41 @@ codec and base hash once more, clears the approval, applies the delta in place o
   <code>MESH_DEBUG</code> and packet logging (55.6 KB, 54 blocks) both applied and matched the new image.
   <code>make_delta</code> notes it as not yet tested; not in the release (<code>boards.json</code>) until it is.</p>
 </li>
+</ul>
+<h3 id="resume-after-a-reset-during-the-install-nrf52">Resume after a reset during the install (nRF52)</h3>
+<p>The write takes about 45 s for a 470 KB image (each 4 KB segment of the old image is erased and
+written once to move it up, then once more as the new image is written from the bottom). On
+2026-12-09 a RAK4631 bench unit lost it after 403 of 690 flash operations: the new image was in place
+up to 0x39000 (page 0x39000 erased), the old one moved up to 0x4B000, and the app no longer started
+(no USB port, LED dark). <code>CURRENT.UF2</code> read from its UF2 drive matched, to the byte, the state the
+bootloader's own apply reaches in the host simulator after operation 403. detools kept its progress
+(the "step") in RAM only, and the approval had been cleared before the write, so nothing carried on.</p>
+<p>The OTA bootloader with <code>tools/bootloader/0001-ota-resume.patch</code> (version <code>...-g21c8a9c-resume1</code>)
+resumes the write:</p>
+<ul>
+<li>Every step detools completes is logged in flash, in the page just below the staged <code>.mota</code> (above
+  the workspace, which ends at the app start + the patch's memory size 0x98000). The page cache is
+  flushed before a step is logged, so a logged step is fully written. Records are two words (value,
+  complement); one cut while being written fails the check and is skipped. The header ties the log
+  to the <code>.mota</code> (address, image hash, payload size).</li>
+<li>At every boot, whatever woke the board, an unfinished log for the staged and approved <code>.mota</code>
+  carries the write on: steps up to the last logged one are skipped, the one under way is done again
+  from its start (detools' in-place format allows it). The result is checked against the image hash
+  and committed as before; <code>GPREGRET2</code> is 0xB9 then (0xB8 without a resume).</li>
+<li>The approval stays on the <code>.mota</code> until the write ends (DONE or ABORT in the log), then it is
+  cleared. A failure (detools error, wrong size, hash mismatch) logs ABORT: never retried.</li>
+<li>Entering DFU (double reset, UF2 / serial / Bluetooth DFU) marks an unfinished write aborted, so an
+  image flashed there is never overwritten by carrying the old write on.</li>
+<li>The log needs a free page between the workspace and the <code>.mota</code>: a <code>.mota</code> that leaves none (the
+  largest that still fits, within 4 KB of the limit) is written as before, without resume.</li>
+<li>The bootloader's marker has a flags byte (0x01: resumes); the firmware's <code>ota status</code> then says
+  <code>bl: ok, resumes</code>. Older bootloaders leave it 0 (<code>bl: ok</code>).</li>
+<li>Host test <code>resume_sim</code> (in the bootloader's <code>test/</code>, run by <code>make check</code>): a power cut at every
+  flash operation, whole and half done (a page write cut after half its words, an erase after half
+  the page), then a boot; double cuts; DFU after a cut. With real RAK4631 builds, v1.1.1 -&gt; v1.1.2
+  (925 operations, the log's included) and v1.1.2 -&gt; a debug build (937): every install completed, or,
+  cut before the app region was touched, left the old image and the approved <code>.mota</code> as they were.
+  Not yet run on a device.</li>
 </ul>
 <p>Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
 string only): <code>.mota</code> 1.8 KB, 13 blocks; (2) to a build with <code>MESH_DEBUG</code> and packet logging: patch
