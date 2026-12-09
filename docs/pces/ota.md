@@ -180,6 +180,10 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   `ota install` tried it (the base and image hash checks kept it from installing anything wrong).
   One cost: a full-image `.mota` (codec 0) received completely after a rollback and not installed
   before a reboot looks spent too (its payload is the image in the slot) and is dropped.
+  On air 2026-12-09 (G3, over one relay): bench v1.1.8 -> v1.1.1 (31 blocks) booted pending with the
+  v1.1.8 `.mota` in the spare slot; it was dropped (`ota status` idle, `ota install` "nothing complete
+  staged"), and v1.1.1 confirmed itself. Then v1.1.1 -> v1.1.2 (1 block), installed and reset within
+  20 s: back on v1.1.1, "last update rolled back", the v1.1.2 `.mota` dropped, `ota install` refused.
 - On air 2026-12-08: a G3 on v1.18.0-pces_v1.1.1 was sent the 1-block delta to v1.1.2 over one
   relay, installed it, booted pending verify (`ota image` showed the expected body hash) and was
   confirmed by an admin login. Console commands over the session from before the reboot don't
