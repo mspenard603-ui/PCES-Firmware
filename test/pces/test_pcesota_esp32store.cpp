@@ -120,7 +120,87 @@ static void testPowerCut(uint8_t codec, uint32_t payload_size, uint32_t before, 
   delete store;
 }
 
+// Send a whole .mota into the slot, as Commsol does.
+static void stageWhole(const Mota& m, const PcesOtaSelf& self) {
+  OtaStoreFlashEsp32* store = new OtaStoreFlashEsp32();
+  PcesOta rx;
+  rx.begin(store, &self, ALL_CODECS);
+  Station st(rx);
+  st.manifest(m);
+  st.leaves(m, m.leaves());
+  for (uint32_t b = 0; b < m.block_count; b++) {
+    st.block(m, b, m.payload());
+  }
+  CHECK(rx.state() == PCES_OTA_COMPLETE);
+  delete store;
+}
+
+// The fake .mota's image is its payload (image_hash = SHA-256 of the payload, image_size = payload size).
+static void writeImageAtSlotStart(const Mota& m) {
+  memcpy(&slot_flash[0], m.payload(), m.payload_size);
+}
+
+// After an install the container stays in the slot above the image it made. Its image is found there,
+// and discard_staged() drops it (and an older one) without touching the image.
+static void testDiscardAfterInstall(uint8_t codec, uint32_t old_payload_size) {
+  std::fill(slot_flash.begin(), slot_flash.end(), 0xFF);
+  if (old_payload_size > 0) {
+    leaveOldContainer(old_payload_size);
+  }
+  PcesOtaSelf self = makeSelf();
+  const uint8_t* base = codec == CODEC_FULL ? NULL : self.fw.body_hash;
+  Mota m = makeMota(9 * 1024 + 300, 10, TARGET, HW, codec, base, 31);
+  stageWhole(m, self);
+
+  OtaStoreFlashEsp32 store;
+  CHECK(store.reopen());
+  if (codec != CODEC_FULL) {
+    // A delta is decoded at install: until then the slot doesn't hold its image.
+    CHECK(!store.staged_image_in_slot());
+    writeImageAtSlotStart(m);
+    CHECK(store.reopen());
+  }
+  CHECK(store.staged_image_in_slot());
+
+  std::vector<uint8_t> image(slot_flash.begin(), slot_flash.begin() + m.payload_size);
+  CHECK(store.discard_staged());
+  CHECK(std::equal(image.begin(), image.end(), slot_flash.begin()));
+
+  OtaStoreFlashEsp32 after;
+  CHECK(!after.reopen());
+  PcesOta rx;
+  rx.begin(&after, &self, ALL_CODECS);
+  CHECK(rx.state() == PCES_OTA_IDLE);
+}
+
+// A transfer in progress (its image not in the slot) is not taken for a spent one.
+static void testPartialIsNotSpent() {
+  std::fill(slot_flash.begin(), slot_flash.end(), 0xFF);
+  PcesOtaSelf self = makeSelf();
+  Mota m = makeMota(9 * 1024 + 300, 10, TARGET, HW, CODEC_FULL, NULL, 32);
+  {
+    OtaStoreFlashEsp32* store = new OtaStoreFlashEsp32();
+    PcesOta rx;
+    rx.begin(store, &self, ALL_CODECS);
+    Station st(rx);
+    st.manifest(m);
+    st.leaves(m, m.leaves());
+    for (uint32_t b = 0; b < 4; b++) {
+      st.block(m, b, m.payload());
+    }
+  }
+  OtaStoreFlashEsp32 store;
+  CHECK(store.reopen());
+  CHECK(!store.staged_image_in_slot());
+}
+
 int main() {
+  testDiscardAfterInstall(CODEC_DETOOLS_SEQUENTIAL, 0);
+  testDiscardAfterInstall(CODEC_DETOOLS_SEQUENTIAL, 2 * 1024);
+  testDiscardAfterInstall(CODEC_FULL, 0);
+  testDiscardAfterInstall(CODEC_FULL, 30 * 1024);
+  testPartialIsNotSpent();
+
   // 15 blocks of 1 KB like the G3's v1.1.3 -> v1.1.5 delta, and a few other sizes.
   const uint32_t sizes[] = { 14 * 1024 + 300, 3000, 9 * 1024, 40 * 1024 + 7 };
   // An earlier update's container left in the slot: none, smaller, larger.

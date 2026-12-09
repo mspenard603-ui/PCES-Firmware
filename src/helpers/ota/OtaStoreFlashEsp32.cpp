@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdlib.h>             // malloc/free (the meta buffer is sized per fetch)
 #include "esp_ota_ops.h"        // esp_ota_get_next_update_partition (the inactive A/B slot)
+#include <SHA256.h>             // staged_image_in_slot: hash the image in the slot
 
 namespace mesh {
 namespace ota {
@@ -271,6 +272,57 @@ bool OtaStoreFlashEsp32::reopen() {
     if (o == 0 || ++scanned >= 128) break;
   }
   return false;
+}
+
+// How many containers discard_staged() erases at most: each pass erases the one reopen() finds first.
+static const int DISCARD_MAX = 8;
+
+bool OtaStoreFlashEsp32::discard_staged() {
+  bool ok = true;
+  for (int pass = 0; pass < DISCARD_MAX; pass++) {
+    if (!reopen()) {
+      break;
+    }
+    uint32_t header_sector = _meta_part;
+    clear();
+    if (esp_partition_erase_range(_part, header_sector, SEC) != ESP_OK) {
+      ok = false;
+      break;
+    }
+    OTA_DBG("OTA esp32: dropped a staged container @ slot+%u\n", (unsigned)header_sector);
+  }
+  clear();
+  return ok;
+}
+
+// The manifest's image_hash: 32 bytes at manifest offset 24, after the 8-byte container header.
+static const uint32_t IMAGE_HASH_OFFSET = 8 + 24;
+
+bool OtaStoreFlashEsp32::staged_image_in_slot() {
+  if (_total == 0 || _image_size == 0 || _image_size > _psize) {
+    return false;
+  }
+  uint8_t expected[32];
+  if (!read(IMAGE_HASH_OFFSET, expected, sizeof(expected))) {
+    return false;
+  }
+  SHA256 sha;
+  uint8_t buf[512];
+  uint32_t offset = 0;
+  while (offset < _image_size) {
+    uint32_t n = _image_size - offset;
+    if (n > sizeof(buf)) {
+      n = sizeof(buf);
+    }
+    if (esp_partition_read(_part, offset, buf, n) != ESP_OK) {
+      return false;
+    }
+    sha.update(buf, n);
+    offset += n;
+  }
+  uint8_t found[32];
+  sha.finalize(found, sizeof(found));
+  return memcmp(found, expected, sizeof(found)) == 0;
 }
 
 } // namespace ota

@@ -245,8 +245,17 @@ void MyMesh::pcesOtaBegin() {
     ota_verify_deadline = futureMillis((unsigned long)OTA_VERIFY_MINUTES * 60000UL);
     ota_verify_advert_at = futureMillis(OTA_VERIFY_ADVERT_FIRST_MS);
     enableLoopWDT();
+    // The spare slot now holds the image this one replaced, kept for a rollback, and nothing else: a
+    // .mota left there from an earlier update would show in `ota status` as staged, and a plain
+    // `ota install` would try it.
+    ota_store.discard_staged();
   } else if (esp_ota_get_last_invalid_partition() != NULL) {
     pces_ota_self.boot_state = PCES_OTA_BOOT_ROLLED_BACK;
+    // The rolled-back update's .mota is still staged above the image it made: a plain `ota install`
+    // would install that image again. Drop it; a transfer started since (its image not in the slot) stays.
+    if (ota_store.reopen() && ota_store.staged_image_in_slot()) {
+      ota_store.discard_staged();
+    }
   }
 
   pces_ota.begin(&ota_store, &pces_ota_self, OTA_CODECS);

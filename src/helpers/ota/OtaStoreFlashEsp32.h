@@ -97,6 +97,14 @@ public:
   void checkpoint() override;   // persist meta(leaves) + open payload sector so a reboot can resume
   bool reopen() override;       // re-attach to a container already staged in the slot (scan + rebuild geometry)
 
+  // Erase the header sector of every container reopen() would find, so nothing staged is left in the
+  // slot. Only those header sectors are erased: an image in the slot (the one a rollback returns to) is
+  // untouched. False if an erase failed.
+  bool discard_staged();
+  // After reopen(): true when the staged container's new image already sits at the start of the slot
+  // (its image_hash matches), i.e. it was installed from it and has nothing left to give.
+  bool staged_image_in_slot();
+
   // No contiguous RAM/mmap view: the staged container lives in the slot (split for FULL). The ESP32
   // apply path reads what it needs via read()/esp_partition_read instead of a data() pointer, so this
   // returns nullptr (kept for interface parity with the nRF52 store, whose flash is memory-mapped).
