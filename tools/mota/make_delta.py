@@ -87,7 +87,7 @@ ESP32_8MB_SLOT = 0x330000       # default_8MB.csv (Heltec V3)
 BOARDS = [
     Board("SenseCap_Solar_repeater_pces_ota", 0x27000, "Seeed SenseCAP Solar"),
     Board("Heltec_tower_v2_repeater_pces_ota", 0x26000, "Heltec MeshTower S1 V2"),
-    Board("RAK_4631_repeater_pces_ota", 0x26000, "RAK WisBlock RAK4631", tested=False),
+    Board("RAK_4631_repeater_pces_ota", 0x26000, "RAK WisBlock RAK4631"),
     Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
           slot_size=ESP32_DEFAULT_SLOT),
     Board("Heltec_v3_repeater_pces_ota", ESP32_APP_BASE, "Heltec WiFi LoRa 32 V3", kind=KIND_ESP32,

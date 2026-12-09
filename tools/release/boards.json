@@ -89,12 +89,16 @@
       ]
     },
     {
-      "kind": "nrf52",
-      "env": "RAK_4631_repeater",
+      "kind": "nrf52_ota",
+      "env": "RAK_4631_repeater_pces_ota",
       "bundle": "RAK_4631_repeater",
       "title": "RAK WisBlock RAK4631 (nRF52840)",
+      "blboard": "wiscore_rak4631_board",
+      "sd": "S140 6.1.1",
+      "appstart": "0x26000",
+      "drive": "the drive RAK4631 appears (its INFO_UF2.TXT names the bootloader)",
       "ble": "RAK4631_OTA",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "2026-12-09: updates over one relay, power cut during the install (finished at the next power-on); power cut mid-transfer and resume on the SenseCAP Solar and MeshTower (the same firmware code)",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"RAK4631 Repeater\"",
       "notes": [
         "The RAK4631 core on a WisBlock base board (RAK19007, RAK19003 and the like)."

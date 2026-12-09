@@ -380,7 +380,7 @@ def test_heltec_v3_delta_applies_without_an_untested_note(tmp_path, capsys):
 RAK4631 = next(b for b in make_delta.BOARDS if b.env == "RAK_4631_repeater_pces_ota")
 
 
-def test_rak4631_delta_applies_at_its_app_start_and_notes_it_is_untested(tmp_path, capsys):
+def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):
     # The RAK4631 is on SoftDevice S140 6.1.1, so its app starts at 0x26000 like the MeshTower's.
     assert RAK4631.app_base == 0x26000
     old_body = body_bytes(51)
@@ -392,4 +392,4 @@ def test_rak4631_delta_applies_at_its_app_start_and_notes_it_is_untested(tmp_pat
     assert code == make_delta.EXIT_OK
     parsed = motalib.parse_container((tmp_path / "rak.mota").read_bytes())
     assert parsed.manifest.target_id == RAK4631.target_id
-    assert "not yet tested" in capsys.readouterr().err
+    assert "not yet tested" not in capsys.readouterr().err
