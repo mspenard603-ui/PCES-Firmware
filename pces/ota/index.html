@@ -928,6 +928,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#esp32-boards-heltec-wifi-lora-32-v3-built-2026-12-09-not-yet-run-on-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32 boards: Heltec WiFi LoRa 32 V3 (built 2026-12-09, not yet run on a device)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#install-on-nrf52" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1084,6 +1095,17 @@
     <span class="md-ellipsis">
       
         ESP32 boards: Station G3 (first update over the mesh 2026-12-08)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-boards-heltec-wifi-lora-32-v3-built-2026-12-09-not-yet-run-on-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32 boards: Heltec WiFi LoRa 32 V3 (built 2026-12-09, not yet run on a device)
       
     </span>
   </a>
@@ -1364,6 +1386,15 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   the hour went back to v1.1.6 by itself, <code>ota status</code> "last update rolled back". <code>make_delta</code> no
   longer warns for the G3.</li>
 </ul>
+<h2 id="esp32-boards-heltec-wifi-lora-32-v3-built-2026-12-09-not-yet-run-on-a-device">ESP32 boards: Heltec WiFi LoRa 32 V3 (built 2026-12-09, not yet run on a device)</h2>
+<p>Env <code>Heltec_v3_repeater_pces_ota</code> (<code>variants/heltec_v3</code>, hardware id <code>Heltec_v3</code>), the same firmware
+and store as the G3. The V3 has 8 MB of flash, and its stock partition table (<code>default_8MB.csv</code>, as
+MeshCore's own V3 builds) has two app slots of 3,264 KB (0x330000), SPIFFS at 0x670000: a V3 running
+MeshCore keeps its identity and settings. The image is about 1,218,000 bytes (36 % of a slot), so the
+room to stage a <code>.mota</code> is about 2 MB: any delta fits, and a full image (codec 0) would too, though at
+~1,190 blocks it is still not practical over LoRa. Two builds differing only in version: 1 block
+(580 bytes, LZMA). <code>make_delta</code> notes the board as not yet tested on a device. Not in the release
+(<code>boards.json</code>) until it is.</p>
 <h2 id="install-on-nrf52">Install on nRF52</h2>
 <p>One app slot, so the firmware cannot write the new image itself. #2864's nRF52 path is used as it is:
 the received <code>.mota</code> is staged in the free flash below the file system (<code>OtaStoreFlashNrf52</code>,
