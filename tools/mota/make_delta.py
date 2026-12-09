@@ -65,7 +65,7 @@ EXIT_TOO_BIG = 2
 @dataclass(frozen=True)
 class Board:
     """A board with a PCES OTA build. nRF52: where its application starts in flash. ESP32: the size of
-    its app slots (the stock partition table: two of 0x140000)."""
+    its app slots in the board's stock partition table (4 MB layout: two of 0x140000; 8 MB: 0x330000)."""
     env: str
     app_base: int
     title: str
@@ -81,13 +81,16 @@ class Board:
 # Boards with an OTA build. tested: an update over the air and a power cut during one have run on a
 # device; make_delta warns for the others (a bench unit first).
 ESP32_APP_BASE = 0x10000      # app0 in the stock partition table (the image itself is position-free)
-ESP32_DEFAULT_SLOT = 0x140000
+ESP32_DEFAULT_SLOT = 0x140000   # default.csv (Station G3)
+ESP32_8MB_SLOT = 0x330000       # default_8MB.csv (Heltec V3)
 
 BOARDS = [
     Board("SenseCap_Solar_repeater_pces_ota", 0x27000, "Seeed SenseCAP Solar"),
     Board("Heltec_tower_v2_repeater_pces_ota", 0x26000, "Heltec MeshTower S1 V2"),
     Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
           slot_size=ESP32_DEFAULT_SLOT),
+    Board("Heltec_v3_repeater_pces_ota", ESP32_APP_BASE, "Heltec WiFi LoRa 32 V3", kind=KIND_ESP32,
+          slot_size=ESP32_8MB_SLOT, tested=False),
 ]
 
 

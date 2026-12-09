@@ -194,6 +194,17 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   the hour went back to v1.1.6 by itself, `ota status` "last update rolled back". `make_delta` no
   longer warns for the G3.
 
+## ESP32 boards: Heltec WiFi LoRa 32 V3 (built 2026-12-09, not yet run on a device)
+
+Env `Heltec_v3_repeater_pces_ota` (`variants/heltec_v3`, hardware id `Heltec_v3`), the same firmware
+and store as the G3. The V3 has 8 MB of flash, and its stock partition table (`default_8MB.csv`, as
+MeshCore's own V3 builds) has two app slots of 3,264 KB (0x330000), SPIFFS at 0x670000: a V3 running
+MeshCore keeps its identity and settings. The image is about 1,218,000 bytes (36 % of a slot), so the
+room to stage a `.mota` is about 2 MB: any delta fits, and a full image (codec 0) would too, though at
+~1,190 blocks it is still not practical over LoRa. Two builds differing only in version: 1 block
+(580 bytes, LZMA). `make_delta` notes the board as not yet tested on a device. Not in the release
+(`boards.json`) until it is.
+
 ## Install on nRF52
 
 One app slot, so the firmware cannot write the new image itself. #2864's nRF52 path is used as it is:

@@ -349,3 +349,29 @@ def test_main_names_the_codec(lzma_pair, tmp_path, capsys):
     code = make_delta.main([str(old_bin), str(new_bin), "-o", str(tmp_path / "d.mota")])
     assert code == make_delta.EXIT_OK
     assert "detools-sequential-lzma" in capsys.readouterr().out
+
+
+HELTEC_V3 = next(b for b in make_delta.BOARDS if b.env == "Heltec_v3_repeater_pces_ota")
+
+
+def test_heltec_v3_has_the_8mb_slots_and_room_for_a_large_delta():
+    # default_8MB.csv: app0 and app1 of 3264 KB. A 1.22 MB image leaves about 2 MB to stage a .mota.
+    assert HELTEC_V3.slot_size == 0x330000
+    image = 1_218_312
+    room = make_delta.esp32_room(HELTEC_V3, image)
+    assert room > 2_000_000
+    assert make_delta.esp32_fits(HELTEC_V3, image, 200_000, 1_000)
+
+
+def test_heltec_v3_delta_applies_and_notes_it_is_untested(tmp_path, capsys):
+    old_body = body_bytes(41, ESP32_IMAGE_SIZE)
+    old = image_bytes(old_body, HELTEC_V3, "v1.18.0-pces_v1.1.0")
+    new = image_bytes(small_change(old_body, 42), HELTEC_V3, "v1.18.0-pces_v1.1.1")
+    (tmp_path / "old.bin").write_bytes(old)
+    (tmp_path / "new.bin").write_bytes(new)
+    code = make_delta.main([str(tmp_path / "old.bin"), str(tmp_path / "new.bin"), "-o", str(tmp_path / "v3.mota")])
+    assert code == make_delta.EXIT_OK
+    parsed = motalib.parse_container((tmp_path / "v3.mota").read_bytes())
+    assert parsed.manifest.target_id == HELTEC_V3.target_id
+    assert make_delta.apply_sequential_patch(old, parsed.payload) == new
+    assert "not yet tested" in capsys.readouterr().err
