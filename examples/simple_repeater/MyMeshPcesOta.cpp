@@ -276,10 +276,28 @@ void MyMesh::pcesOtaConfirm(const char* by) {
   pces_ota_self.minutes_left = 0;
 }
 
+// The install decodes and hashes a whole image, all CPU work. A board that runs its CPU slow to save
+// power (ESP32_CPU_FREQ: the Heltec V3 at 80 MHz) takes three times as long as one at 240 MHz, and the
+// answer to `ota install` then came after the station had stopped waiting for it (V3, 2026-12-09).
+// So the install runs at full speed, and the board's own speed is restored after it.
+static const uint32_t OTA_INSTALL_CPU_MHZ = 240;
+
 // Checks the complete staged firmware and arms it for the next boot. False with the reason in msg.
 static bool installStaged(mesh::ota::OtaStoreFlashEsp32& store, const mesh::ota::SignerAllowlist& signers,
                           mesh::ota::ApplyState& state, char* msg) {
-  return mesh::ota::ota_apply_detools_mota(store, signers, state, msg);
+  uint32_t board_mhz = getCpuFrequencyMhz();
+  if (board_mhz < OTA_INSTALL_CPU_MHZ) {
+    setCpuFrequencyMhz(OTA_INSTALL_CPU_MHZ);
+  }
+  unsigned long started = millis();
+  bool ok = mesh::ota::ota_apply_detools_mota(store, signers, state, msg);
+  unsigned long took_ms = millis() - started;
+  if (getCpuFrequencyMhz() != board_mhz) {
+    setCpuFrequencyMhz(board_mhz);
+  }
+  Serial.printf("OTA install: %lu ms at %u MHz (board %u MHz)\n", took_ms, (unsigned)OTA_INSTALL_CPU_MHZ,
+                (unsigned)board_mhz);
+  return ok;
 }
 
 #endif
