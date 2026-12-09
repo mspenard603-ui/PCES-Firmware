@@ -13,12 +13,14 @@
 >   and hour. Anonymous request `0x1D`; CLI `load`. On by default.
 > - **PCES marker:** its adverts carry feature 1 = `0xC5xx`, so PCES can tell which repeaters answer.
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
-> - **Firmware updates over the mesh** (beta; in the SenseCAP Solar and MeshTower S1 V2 downloads): an admin's
+> - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
+>   the Heltec V3 from the next release): an admin's
 >   station sends a firmware delta (`.mota`) to the repeater over LoRa, direct along a route it chooses,
 >   never flooded; the repeater stages and checks it, and installs it only on `ota install`. Request
->   `0x1E`, admin login required, off until `set pces.ota on`. Built for the Heltec V4 (ESP32),
->   SenseCAP Solar and MeshTower S1 V2 (nRF52; these need the OTA bootloader, installed once over USB,
->   and have no rollback). Run on air on the SenseCAP Solar and the MeshTower S1 V2, power cuts mid-transfer
+>   `0x1E`, admin login required, off until `set pces.ota on`. Built for the Station G3, Heltec V3 and V4
+>   (ESP32: two app slots, rollback until the new image is confirmed), SenseCAP Solar and MeshTower S1 V2
+>   (nRF52; these need the OTA bootloader, installed once over USB, and have no rollback). Run on air on
+>   the SenseCAP Solar, MeshTower S1 V2, Station G3 and Heltec V3, power cuts mid-transfer and rollback
 >   included; not yet on the V4. Any station can send: each release ships a delta from every earlier
 >   release image of the board (`deltas/` in its zip, `images.json`), `ota image` names the image a
 >   repeater runs, and `tools/mota/make_delta.py` (Windows: `make_delta.exe` on the release page) makes a delta between any two builds. Specs:
@@ -27,7 +29,8 @@
 > - **Download:** [release v1.18.0-pces_v1.1.0](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0):
 >   one zip per board (SenseCAP Solar, MeshTower S1 V2; Heltec V3, V4, T114; RAK4631, RAK3401 1 W;
 >   Station G2, G3), with `install.txt` for that board. The SenseCAP Solar and MeshTower S1 V2 zips include
->   firmware updates over the mesh and the OTA bootloader; the others are marked `NO_OTA` (USB, Bluetooth or Wi-Fi only).
+>   firmware updates over the mesh and the OTA bootloader, the Station G3 zip updates over the mesh; the others
+>   are marked `NO_OTA` (USB, Bluetooth or Wi-Fi only).
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats.md),
 >   [channel load](docs/pces/load.md), [firmware updates over the mesh](docs/pces/ota.md).
 > - **Beta testers wanted:** tell us how it runs on your board:

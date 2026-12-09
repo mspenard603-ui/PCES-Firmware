@@ -194,7 +194,7 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   the hour went back to v1.1.6 by itself, `ota status` "last update rolled back". `make_delta` no
   longer warns for the G3.
 
-## ESP32 boards: Heltec WiFi LoRa 32 V3 (built 2026-12-09, not yet run on a device)
+## ESP32 boards: Heltec WiFi LoRa 32 V3 (first update over the mesh 2026-12-09)
 
 Env `Heltec_v3_repeater_pces_ota` (`variants/heltec_v3`, hardware id `Heltec_v3`), the same firmware
 and store as the G3. The V3 has 8 MB of flash, and its stock partition table (`default_8MB.csv`, as
@@ -202,8 +202,23 @@ MeshCore's own V3 builds) has two app slots of 3,264 KB (0x330000), SPIFFS at 0x
 MeshCore keeps its identity and settings. The image is about 1,218,000 bytes (36 % of a slot), so the
 room to stage a `.mota` is about 2 MB: any delta fits, and a full image (codec 0) would too, though at
 ~1,190 blocks it is still not practical over LoRa. Two builds differing only in version: 1 block
-(580 bytes, LZMA). `make_delta` notes the board as not yet tested on a device. Not in the release
-(`boards.json`) until it is.
+(580 bytes, LZMA).
+
+- The V3 runs its CPU at 80 MHz (`ESP32_CPU_FREQ`). The install decodes and hashes a whole image, and
+  at 80 MHz took about 24 s: the answer to `ota install` came after Commsol had stopped waiting (15 s)
+  and arrived later as a DM. From PCES v1.1.5 (dd221e31) `installStaged` raises the CPU to 240 MHz for
+  the install and restores the board's speed after; the serial log prints
+  `OTA install: <ms> ms at 240 MHz (board 80 MHz)`. Measured: 8,034 and 8,081 ms.
+- On air 2026-12-09 (bench builds, over one relay, all checked with `ver`, `ota status`, `ota image`):
+  v1.1.1 (USB) -> v1.1.2, confirmed by its own advert relayed. Power cut at block 5 of 16
+  (v1.1.2 -> v1.1.3): resumed with the blocks kept, completed, installed. Rollback (v1.1.3 -> v1.1.4,
+  `reboot` before the verify advert): back on v1.1.3, "last update rolled back" (v1.1.3 predates the
+  spare-slot fix, so the v1.1.4 `.mota` stayed staged). Power cut right after `ota install`
+  (v1.1.4 -> v1.1.5): old image kept, 25/25 blocks still staged, installed again from Commsol.
+  Pending boots of v1.1.5 and v1.1.6 dropped their `.mota` (idle). v1.1.5 -> v1.1.6 from Commsol: the
+  answer arrived in time. Rollback with the fix (v1.1.6 -> v1.1.7, `reboot` before the verify advert):
+  back on v1.1.6, "last update rolled back", the v1.1.7 `.mota` dropped, `ota install` refused.
+  In the release (`boards.json`, esp32_ota) from then; `make_delta` no longer warns for it.
 
 ## Install on nRF52
 

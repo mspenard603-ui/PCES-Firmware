@@ -51,15 +51,16 @@
       ]
     },
     {
-      "kind": "esp32",
-      "env": "Heltec_v3_repeater",
+      "kind": "esp32_ota",
+      "env": "Heltec_v3_repeater_pces_ota",
       "bundle": "Heltec_v3_repeater",
       "title": "Heltec WiFi LoRa 32 V3 (ESP32-S3)",
       "chip": "esp32s3",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "2026-12-09: updates over one relay (LZMA deltas), power cut mid-transfer and resume, power cut right after ota install, rollback when not confirmed, self-confirm on its own advert relayed",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec Repeater\"",
       "notes": [
-        "The V3 board (not the V4: that has its own build)."
+        "The V3 board (not the V4: that has its own build).",
+        "The V3 runs its CPU at 80 MHz to save power; an install runs at 240 MHz (about 8 s) and goes back to 80 MHz after."
       ]
     },
     {

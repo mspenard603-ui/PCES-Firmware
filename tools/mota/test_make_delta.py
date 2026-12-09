@@ -363,7 +363,7 @@ def test_heltec_v3_has_the_8mb_slots_and_room_for_a_large_delta():
     assert make_delta.esp32_fits(HELTEC_V3, image, 200_000, 1_000)
 
 
-def test_heltec_v3_delta_applies_and_notes_it_is_untested(tmp_path, capsys):
+def test_heltec_v3_delta_applies_without_an_untested_note(tmp_path, capsys):
     old_body = body_bytes(41, ESP32_IMAGE_SIZE)
     old = image_bytes(old_body, HELTEC_V3, "v1.18.0-pces_v1.1.0")
     new = image_bytes(small_change(old_body, 42), HELTEC_V3, "v1.18.0-pces_v1.1.1")
@@ -374,4 +374,4 @@ def test_heltec_v3_delta_applies_and_notes_it_is_untested(tmp_path, capsys):
     parsed = motalib.parse_container((tmp_path / "v3.mota").read_bytes())
     assert parsed.manifest.target_id == HELTEC_V3.target_id
     assert make_delta.apply_sequential_patch(old, parsed.payload) == new
-    assert "not yet tested" in capsys.readouterr().err
+    assert "not yet tested" not in capsys.readouterr().err

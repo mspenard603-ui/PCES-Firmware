@@ -56,7 +56,8 @@ The others are built from the same source and not yet tested.
 | Heltec MeshTower S1 V2 (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_tower_v2_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`TOWER_V2_OTA`; its factory bootloader is the T114's, HT-n5262); the 22 dBm setting gives about 29 dBm at the antenna |
 | Heltec V4 (ESP32-S3, 16 MB) | NO_OTA | `heltec_v4_repeater-<tag>-update.bin` | update an existing MeshCore repeater (Wi-Fi `start ota` web page, or USB at 0x10000) |
 | | | `-merged.bin` | first install over USB, whole flash at 0x0 (bootloader, partitions, app) |
-| Heltec V3 (ESP32-S3, 8 MB) | NO_OTA | `Heltec_v3_repeater-<tag>-update.bin`, `-merged.bin` | as the V4 |
+| Heltec V3 (ESP32-S3, 8 MB) | yes | `Heltec_v3_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
+| | | `-update.bin`, `deltas/` | as the Station G3; the V3 runs at 80 MHz and installs at 240 MHz |
 | B&Q Station G2 (ESP32-S3, 16 MB) | NO_OTA | `Station_G2_repeater-<tag>-update.bin`, `-merged.bin` | as the V4. Default 7 dBm = about 27 dBm out after its PA; MeshCore caps it at 19 |
 | B&Q Station G3 (ESP32-S3, 16 MB) | yes | `Station_G3_ESP32_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
 | | | `-update.bin`, `deltas/` | keep the -update.bin: deltas over the mesh are made from it (also the Wi-Fi `start ota` file); no bootloader to install. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |

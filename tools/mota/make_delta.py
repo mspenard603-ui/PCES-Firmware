@@ -90,7 +90,7 @@ BOARDS = [
     Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
           slot_size=ESP32_DEFAULT_SLOT),
     Board("Heltec_v3_repeater_pces_ota", ESP32_APP_BASE, "Heltec WiFi LoRa 32 V3", kind=KIND_ESP32,
-          slot_size=ESP32_8MB_SLOT, tested=False),
+          slot_size=ESP32_8MB_SLOT),
 ]
 
 
