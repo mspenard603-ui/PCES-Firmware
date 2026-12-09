@@ -8,7 +8,8 @@
 #define USER_BTN_PRESSED LOW
 #endif
 
-#define AUTO_OFF_MILLIS      20000  // 20 seconds
+#define AUTO_OFF_MILLIS      20000  // 20 seconds after a button press
+#define BOOT_AUTO_OFF_MILLIS 60000  // 1 minute after boot, to read the pages without pressing the button
 #define BOOT_SCREEN_MILLIS   4000   // 4 seconds
 
 #define POWEROFF_DELAY 3000
@@ -47,7 +48,7 @@ static const uint8_t meshcore_logo [] PROGMEM = {
 
 void UITask::begin(NodePrefs* node_prefs, const char* build_date, const char* firmware_version, MyMesh* mesh) {
   _prevBtnState = HIGH;
-  _auto_off = millis() + AUTO_OFF_MILLIS;
+  _auto_off = millis() + BOOT_AUTO_OFF_MILLIS;
   _started_at = millis();
   _node_prefs = node_prefs;
   _mesh = mesh;
