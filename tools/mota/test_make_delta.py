@@ -378,6 +378,8 @@ def test_heltec_v3_delta_applies_without_an_untested_note(tmp_path, capsys):
 
 
 RAK4631 = next(b for b in make_delta.BOARDS if b.env == "RAK_4631_repeater_pces_ota")
+T114 = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_repeater_pces_ota")
+T114_NO_DISPLAY = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_without_display_repeater_pces_ota")
 
 
 def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):
@@ -393,3 +395,22 @@ def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):
     parsed = motalib.parse_container((tmp_path / "rak.mota").read_bytes())
     assert parsed.manifest.target_id == RAK4631.target_id
     assert "not yet tested" not in capsys.readouterr().err
+
+
+def test_t114_deltas_apply_at_its_app_start_and_note_they_are_untested(tmp_path, capsys):
+    # Both T114 builds are on SoftDevice S140 6.1.1 (app at 0x26000) and are separate targets:
+    # a delta made for one is never taken as the other's.
+    assert T114.target_id != T114_NO_DISPLAY.target_id
+    for board in (T114, T114_NO_DISPLAY):
+        assert board.app_base == 0x26000
+        old_body = body_bytes(61)
+        old = image_bytes(old_body, board, "v1.18.0-pces_v1.1.0")
+        new = image_bytes(small_change(old_body, 62), board, "v1.18.0-pces_v1.1.1")
+        old_hex = write_hex(tmp_path / "old.hex", old, board.app_base)
+        new_hex = write_hex(tmp_path / "new.hex", new, board.app_base)
+        out = tmp_path / "t114.mota"
+        code = make_delta.main([str(old_hex), str(new_hex), "-o", str(out)])
+        assert code == make_delta.EXIT_OK
+        parsed = motalib.parse_container(out.read_bytes())
+        assert parsed.manifest.target_id == board.target_id
+        assert "not yet tested" in capsys.readouterr().err

@@ -269,6 +269,18 @@ codec and base hash once more, clears the approval, applies the delta in place o
   transfer, refused installs) cover the same firmware code and were not repeated. In the release
   (`boards.json`, kind `nrf52_ota`) since 2026-12-09.
 
+- The Heltec T114 has two builds, with display (env `Heltec_t114_repeater_pces_ota`, hardware id
+  `Heltec_t114`) and without (env `Heltec_t114_without_display_repeater_pces_ota`, hardware id
+  `Heltec_t114_no_display`): separate targets, so a delta for one is never taken by the other. Built
+  2026-12-09, **not yet run on a device**. S140 6.1.1, app at 0x26000. The OTA bootloader is board
+  `heltec_t114`, the same file as the MeshTower's (Heltec's own T114 board definition; on the T114,
+  P0.21 is the GPS power enable, high while in the bootloader, and P0.15 the display backlight, low in
+  Bluetooth DFU mode). No board hooks: no external watchdog, no amplifier enable. Images: 425,340 bytes
+  with display, 389,308 without, both under the RAK4631's. Host-checked with real builds: v1.1.1 ->
+  v1.1.2 (2 blocks each) through `test/apply_sim` and `test/resume_sim` (every single cut, whole and
+  half done, and double cuts), both passing. `make_delta` notes them as not yet tested; not in the
+  release (`boards.json`) until they are.
+
 ### Resume after a reset during the install (nRF52)
 
 The write takes about 45 s for a 470 KB image (each 4 KB segment of the old image is erased and

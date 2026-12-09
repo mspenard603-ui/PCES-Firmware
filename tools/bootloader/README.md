@@ -9,6 +9,7 @@ write used to leave a half-written app that no longer started: detools kept its 
 in flash, in the page just below the staged `.mota`, after the step's writes are flushed. At the next
 boot, whatever woke the board, an unfinished log for the same `.mota` carries the write on from its
 last logged step. Details: `docs/pces/ota.md`, "Resume after a reset during the install (nRF52)".
+`0002-resume-sim-double-cut.patch` fixes a check in the host test only (the bootloader is unchanged).
 
 ## Build
 
@@ -17,12 +18,13 @@ git clone https://github.com/vk496/Adafruit_nRF52_Bootloader_OTAFIX
 cd Adafruit_nRF52_Bootloader_OTAFIX
 git checkout 21c8a9c
 git submodule update --init
-git am /path/to/PCES-Firmware/tools/bootloader/0001-ota-resume.patch
+git am /path/to/PCES-Firmware/tools/bootloader/0001-ota-resume.patch \
+       /path/to/PCES-Firmware/tools/bootloader/0002-resume-sim-double-cut.patch
 make -C test check       # host tests, including the power-cut test (resume_sim)
 make BOARD=sensecap_solar_p1 GIT_VERSION=0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c-resume1 all
 ```
 
-Boards: `sensecap_solar_p1` (SenseCAP Solar), `heltec_t114` (MeshTower S1 V2), `wiscore_rak4631_board`
+Boards: `sensecap_solar_p1` (SenseCAP Solar), `heltec_t114` (MeshTower S1 V2, Heltec T114), `wiscore_rak4631_board`
 (RAK4631). `GIT_VERSION` names the build: without it the version is taken from `git describe`, which
 names the local commit. The file to install is `_build/build-<board>/update-<board>_bootloader-<version>_nosd.uf2`
 (copy it onto the board's UF2 drive). `INFO_UF2.TXT` then shows the version, and the repeater's

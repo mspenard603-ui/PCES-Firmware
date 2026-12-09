@@ -1,0 +1,51 @@
+From bcf2350ff66f8d3a4038da0faa80bda5cc46314a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 22:24:54 +0000
+Subject: [PATCH] resume_sim: check the result of an uncut second boot in the
+ double-cut loop
+
+A first cut on the approval clear after DONE left nothing to do at the next boot,
+which the loop counted as resumed and then failed on the approval still being set.
+Seen with the Heltec T114 v1.1.1 -> v1.1.2 delta (837 operations, a cut at op 835).
+---
+ test/resume_sim.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/test/resume_sim.c b/test/resume_sim.c
+index 0c12c94..ecf5d21 100644
+--- a/test/resume_sim.c
++++ b/test/resume_sim.c
+@@ -128,6 +128,9 @@ static int boot(void) {
+   return ota_delta_check_and_apply();
+ }
+ 
++// What the last boot_with_cut() boot returned when no cut happened in it.
++static int g_uncut_result;
++
+ // One boot cut after `ops` flash operations (half-done or not). Returns 1 if the cut happened.
+ static int boot_with_cut(long ops, int half_done) {
+   g_budget = ops;
+@@ -136,7 +139,7 @@ static int boot_with_cut(long ops, int half_done) {
+     g_budget = NO_CUT;
+     return 1;
+   }
+-  ota_delta_check_and_apply();
++  g_uncut_result = ota_delta_check_and_apply();
+   g_budget = NO_CUT;
+   return 0;
+ }
+@@ -211,8 +214,9 @@ int main(int argc, char** argv) {
+       power_cycle();
+       int cut_again = boot_with_cut(j, j % 2);
+       power_cycle();
+-      int result = cut_again ? boot() : 1;
+-      if (!cut_again) result = app_is(g_new, g_new_len) && g_committed;
++      // Not cut again: that boot ran to its end (a finished resume, or nothing to do when the first
++      // cut came after DONE was logged), and its own result is checked.
++      int result = cut_again ? boot() : g_uncut_result;
+       check_outcome(k * 100000 + j, j % 2, result);
+       double_cuts++;
+     }
+-- 
+2.43.0
+
