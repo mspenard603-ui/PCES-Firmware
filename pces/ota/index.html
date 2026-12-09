@@ -1342,6 +1342,14 @@ and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x
   blocks: not practical over LoRa.</li>
 <li>Rollback as above: the new image boots pending verify and needs an admin login over LoRa within
   an hour. That holds for a Wi-Fi <code>start ota</code> update of this build too.</li>
+<li>The spare slot holds only the image a rollback returns to. A new image's first boot (pending
+  verify) drops any <code>.mota</code> still staged there (<code>OtaStoreFlashEsp32::discard_staged</code>: the header
+  sectors only, the image untouched). After a rollback, the rolled-back update's <code>.mota</code> is dropped
+  when its image is the one in the slot (<code>staged_image_in_slot</code>); a transfer started since stays.
+  Before this, a <code>.mota</code> left from an earlier update showed in <code>ota status</code> as staged and a plain
+  <code>ota install</code> tried it (the base and image hash checks kept it from installing anything wrong).
+  One cost: a full-image <code>.mota</code> (codec 0) received completely after a rollback and not installed
+  before a reboot looks spent too (its payload is the image in the slot) and is dropped.</li>
 <li>On air 2026-12-08: a G3 on v1.18.0-pces_v1.1.1 was sent the 1-block delta to v1.1.2 over one
   relay, installed it, booted pending verify (<code>ota image</code> showed the expected body hash) and was
   confirmed by an admin login. Console commands over the session from before the reboot don't
