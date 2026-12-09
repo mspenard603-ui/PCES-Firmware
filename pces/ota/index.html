@@ -1437,11 +1437,24 @@ codec and base hash once more, clears the approval, applies the delta in place o
 <li>The SenseCAP is on S140 7.3.0, so its app starts at 0x27000, not #2864's 0x26000 (RAK4631, S140
   6.1.1): its env sets <code>-D MOTA_NRF52_APP_BASE_ADDR=0x27000</code>. The bootloader takes the app start from
   the SoftDevice at run time and needs no change for it.</li>
-<li>The MeshTower S1 V2 is on S140 6.1.1 (app at 0x26000, the default). It ships with Heltec's T114
+<li>
+<p>The MeshTower S1 V2 is on S140 6.1.1 (app at 0x26000, the default). It ships with Heltec's T114
   bootloader (Board-ID HT-n5262); the OTA bootloader's board <code>heltec_t114</code> builds for it unchanged.
   That board drives P0.21 high at every boot (the Tower's battery-divider enable) and P0.15 low in BLE
   DFU mode only (the Tower's PA enable). The Tower's external watchdog is fed right before the reboot
-  into the bootloader (<code>ota_before_reboot()</code>), so the apply starts with its whole interval.</li>
+  into the bootloader (<code>ota_before_reboot()</code>), so the apply starts with its whole interval.</p>
+</li>
+<li>
+<p>The RAK WisBlock RAK4631 (RAK4630 module; env <code>RAK_4631_repeater_pces_ota</code>, hardware id <code>RAK_4631</code>,
+  built 2026-12-09, <strong>not yet run on a device</strong>) is on S140 6.1.1: app at 0x26000, as #2864's own
+  target. The OTA bootloader is the same branch built for board <code>wiscore_rak4631_board</code> (33.9 KB;
+  UF2 drive <code>RAK4631</code>, Board-ID <code>WisBlock-RAK4631-Board</code>, Bluetooth DFU name <code>4631_DFU</code>); no board
+  hooks needed (no external watchdog, no amplifier enable). The image is about 470,900 bytes, so the
+  room to stage a <code>.mota</code> is about 88 KB. Host-checked with real builds through the bootloader's
+  <code>test/apply_sim</code>: v1.1.1 -&gt; v1.1.2 (version only, 2 blocks) and v1.1.2 -&gt; a build with
+  <code>MESH_DEBUG</code> and packet logging (55.6 KB, 54 blocks) both applied and matched the new image.
+  <code>make_delta</code> notes it as not yet tested; not in the release (<code>boards.json</code>) until it is.</p>
+</li>
 </ul>
 <p>Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to v1.18.1 (version
 string only): <code>.mota</code> 1.8 KB, 13 blocks; (2) to a build with <code>MESH_DEBUG</code> and packet logging: patch
