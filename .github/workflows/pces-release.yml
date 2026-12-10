@@ -163,14 +163,14 @@ jobs:
       - name: Translate the Release Notes
         # Only when Run workflow was started with "Translate the release notes" ticked. Spanish, French,
         # German and Japanese from tools/release/release-notes.md.in, by the Claude API (repository
-        # secret ANTHROPIC_API_KEY). A language that fails, or no key, leaves the page without it: this
-        # step never stops the release.
+        # secret ANTHROPIC_API_KEY). A language that fails is left out with a warning; when none comes
+        # through (e.g. no credit on the API account) the run stops here, before the tag and the draft.
         if: inputs.translate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          python3 -m pip install --quiet anthropic==2.19.0 || echo "::warning::could not install the anthropic SDK"
-          python3 tools/release/translate_notes.py --out translations || echo "::warning::release notes not translated"
+          python3 -m pip install --quiet anthropic==2.19.0
+          python3 tools/release/translate_notes.py --out translations
 
       - name: No Translations
         if: ${{ !inputs.translate }}

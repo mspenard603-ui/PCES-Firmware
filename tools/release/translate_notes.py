@@ -8,8 +8,10 @@ as a section that opens on a click, above the English.
 
 A translation is checked before it is used: the template placeholders (${downloads} and the like),
 every URL and every `code span` must come through exactly as in the English. A language that fails
-the check, or any API error, is left out with a warning; the release then goes ahead without it.
-Without ANTHROPIC_API_KEY nothing is translated and the release page is English only.
+the check, or an API error for one language, leaves that language out with a warning. When not one
+language comes through (no credit on the API account, a revoked key...), the exit status is 1, so
+the release stops before it pushes its tag or makes a draft. Without ANTHROPIC_API_KEY nothing is
+translated (exit status 0; the release Action checks for the key itself).
 
 Usage: translate_notes.py --out DIR [--source release-notes.md.in]
 """
@@ -131,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     source = args.source.read_text()
     args.out.mkdir(parents=True, exist_ok=True)
     client = anthropic.Anthropic()
+    translated = 0
     for language in LANGUAGES:
         try:
             text = translate(client, source, language)
@@ -143,6 +146,10 @@ def main(argv: list[str] | None = None) -> int:
             continue
         (args.out / f"release-notes.{language.code}.md.in").write_text(text)
         print(f"{language.english_name}: translated ({len(text)} characters)")
+        translated += 1
+    if translated == 0:
+        print("::error::no language was translated (see the warnings above); the release stops here")
+        return 1
     return 0
 
 
