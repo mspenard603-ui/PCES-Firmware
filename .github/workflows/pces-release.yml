@@ -54,6 +54,20 @@ jobs:
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
 
+      - name: Check the Translation Key
+        # "Translate the release notes" ticked but no key: stop here, before the builds, rather than
+        # make an English-only draft. The key is an Actions repository secret named ANTHROPIC_API_KEY
+        # (Settings > Secrets and variables > Actions > Repository secrets).
+        if: inputs.translate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Translate the release notes is ticked, but this workflow sees no ANTHROPIC_API_KEY. Add it under Settings > Secrets and variables > Actions > Repository secrets (not Variables, Environments, Codespaces or Dependabot), or run without the box ticked."
+            exit 1
+          fi
+          echo "ANTHROPIC_API_KEY is set."
+
       - name: Release Settings
         id: settings
         env:
