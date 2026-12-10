@@ -3,8 +3,8 @@
 
 The English template is the only one anyone edits. The release Action runs this before release.py:
 each language is translated by the Claude API from the English text of that commit, checked, and
-written as release-notes.<code>.md.in into --out. release.py then puts each one on the release page
-as a section that opens on a click, above the English.
+written as release-notes.<code>.md.in into --out. release.py then puts them at the end of the release page,
+after the English, each as a section that opens on a click, with a line at the top naming them.
 
 A translation is checked before it is used: the template placeholders (${downloads} and the like),
 every URL and every `code span` must come through exactly as in the English. A language that fails
@@ -38,6 +38,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 @dataclass(frozen=True)
 class Language:
     code: str           # file suffix: release-notes.<code>.md.in
+    name: str           # the language's own name, for the line at the top of the release page
     label: str          # the section's title on the release page, in the language itself
     english_name: str   # the language as the translator is asked for it
     style: str          # register and conventions for this language
@@ -45,13 +46,13 @@ class Language:
 
 # The order here is the order on the release page.
 LANGUAGES = [
-    Language("es", "Español (traducción automática)", "Spanish",
+    Language("es", "Español", "Español (traducción automática)", "Spanish",
              "Neutral international Spanish, informal 'tú' for the reader."),
-    Language("fr", "Français (traduction automatique)", "French",
+    Language("fr", "Français", "Français (traduction automatique)", "French",
              "Standard French with French typography (a space before : ; ? !), 'vous' for the reader."),
-    Language("de", "Deutsch (maschinelle Übersetzung)", "German",
+    Language("de", "Deutsch", "Deutsch (maschinelle Übersetzung)", "German",
              "Standard German, informal 'du' for the reader, as in open-source projects."),
-    Language("ja", "日本語（機械翻訳）", "Japanese",
+    Language("ja", "日本語", "日本語（機械翻訳）", "Japanese",
              "Polite です/ます style. Keep English technical terms in Latin letters where Japanese "
              "radio and software users would (LoRa, MeshCore, OTA, CLI, SNR)."),
 ]

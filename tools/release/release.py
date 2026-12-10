@@ -469,27 +469,48 @@ def build_plain_board(board: dict, tag: str, build_date: str, build: Path, out: 
             "zip_sha256": sha256_file(zip_path)}
 
 
-def translated_sections(fields: dict, translations: Path | None) -> str:
-    """Each translation translate_notes.py made, filled in like the English, as a section that opens on
-    a click (in translate_notes.LANGUAGES order). Empty without translations."""
+# The heading of the translations at the end of the page; the line at the top links to its anchor.
+TRANSLATIONS_HEADING = "Translations"
+TRANSLATIONS_ANCHOR = "#translations"
+
+
+def translations_present(translations: Path | None) -> list:
+    """The languages translate_notes.py made a translation for, in translate_notes.LANGUAGES order."""
     if translations is None:
+        return []
+    present = []
+    for language in translate_notes.LANGUAGES:
+        if (translations / f"release-notes.{language.code}.md.in").exists():
+            present.append(language)
+    return present
+
+
+def translations_line(languages: list) -> str:
+    """One line for the top of the page, pointing to the translations at the end (empty without any)."""
+    if not languages:
+        return ""
+    names = " · ".join(f"[{language.name}]({TRANSLATIONS_ANCHOR})" for language in languages)
+    return f"🌐 {names} (machine translations, at the end of this page)\n\n"
+
+
+def translated_sections(fields: dict, translations: Path | None, languages: list) -> str:
+    """The translations, filled in like the English, under one heading at the end of the page, each
+    a section that opens on a click. Empty without translations."""
+    if not languages:
         return ""
     sections = []
-    for language in translate_notes.LANGUAGES:
+    for language in languages:
         path = translations / f"release-notes.{language.code}.md.in"
-        if not path.exists():
-            continue
         body = Template(path.read_text()).safe_substitute(fields).strip()
         sections.append(f"<details>\n<summary><b>{language.label}</b></summary>\n\n{body}\n\n</details>\n")
-    if not sections:
-        return ""
-    return "\n".join(sections) + "\n---\n\n"
+    return f"\n---\n\n## {TRANSLATIONS_HEADING}\n\n" + "\n".join(sections)
 
 
 def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
                   translations: Path | None = None) -> str:
-    """The release page text: what it is, how it works, the downloads and the deltas; the
-    translations, when there are any, above the English as sections that open on a click."""
+    """The release page text: what it is, how it works, the downloads and the deltas. With
+    translations: a line at the top naming them, and at the end each one as a section that opens on
+    a click, so the English comes first (GitHub's release list shows only the start of the text)."""
     template = Template((HERE / "release-notes.md.in").read_text())
     rows = []
     for entry in ota_entries:
@@ -512,7 +533,9 @@ def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
         deltas.append("")
     fields = {"tag": tag, "repository": REPOSITORY, "downloads": "\n".join(rows),
               "deltas": "\n".join(deltas).rstrip() + "\n"}
-    return translated_sections(fields, translations) + template.substitute(fields)
+    languages = translations_present(translations)
+    return (translations_line(languages) + template.substitute(fields).rstrip() + "\n"
+            + translated_sections(fields, translations, languages))
 
 
 def main(argv: list[str] | None = None) -> int:

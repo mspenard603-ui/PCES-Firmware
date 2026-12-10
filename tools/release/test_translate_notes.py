@@ -43,16 +43,20 @@ def test_without_translations_the_page_is_the_english():
     assert notes.startswith(SOURCE.split("\n", 1)[0])
 
 
-def test_each_translation_is_a_section_above_the_english_with_the_downloads_filled_in(tmp_path):
+def test_the_english_comes_first_and_each_translation_is_a_section_after_it(tmp_path):
     for language in translate_notes.LANGUAGES:
         text = f"## Translated into {language.english_name}\n\n| a | b | c |\n|---|---|---|\n${{downloads}}\n"
         (tmp_path / f"release-notes.{language.code}.md.in").write_text(text)
     notes = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
+    first_line = notes.split("\n", 1)[0]
+    for language in translate_notes.LANGUAGES:
+        assert f"[{language.name}](#translations)" in first_line
     english_start = notes.index(SOURCE.split("\n", 1)[0])
+    assert english_start < notes.index("## Translations")
     positions = []
     for language in translate_notes.LANGUAGES:
         position = notes.index(f"<summary><b>{language.label}</b></summary>")
-        assert position < english_start
+        assert position > notes.index("## Translations")
         positions.append(position)
     assert positions == sorted(positions)
     assert notes.count(ENTRY["zip"]) == len(translate_notes.LANGUAGES) + 1
