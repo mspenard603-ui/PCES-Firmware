@@ -62,7 +62,7 @@ The others are built from the same source and not yet tested.
 | B&Q Station G3 (ESP32-S3, 16 MB) | yes | `Station_G3_ESP32_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
 | | | `-update.bin`, `deltas/` | keep the -update.bin: deltas over the mesh are made from it (also the Wi-Fi `start ota` file); no bootloader to install. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |
 | RAK WisBlock RAK4631 (nRF52840) | yes | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_4631_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`RAK4631_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1, as RAK ships it |
-| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | NO_OTA | `RAK_3401_repeater-<tag>-dfu.zip`, `.uf2`, `.hex` | DFU package (Bluetooth `start ota` as `RAK3401_OTA`, or USB serial DFU); `.uf2` onto the bootloader drive; needs SoftDevice S140 6.1.1; the 22 dBm setting gives about 1 W out of the RAK13302 |
+| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | yes, not yet tested on a device | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_3401_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the RAK4631, whose bootloader it shares (`RAK3401_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1; the 22 dBm setting gives about 1 W out of the RAK13302 |
 | Heltec T114, with display (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_t114_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`T114_OTA`; bootloader drive `HT-n5262`, the MeshTower's bootloader file); needs SoftDevice S140 6.1.1 |
 | Heltec T114, without display | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_t114_without_display_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the T114 with display; a delta for one build is never taken by the other |
 
@@ -216,10 +216,10 @@ station chooses and never flooded; the repeater checks every block against the m
 has across a reboot, and installs only on `ota install` (which checks every block again first). Nothing
 is answered unless `set pces.ota on`.
 
-- **nRF52 (SenseCAP Solar, MeshTower S1 V2, RAK4631, T114):** needs the OTA bootloader
+- **nRF52 (SenseCAP Solar, MeshTower S1 V2, RAK4631, RAK3401, T114):** needs the OTA bootloader
   (vk496/Adafruit_nRF52_Bootloader_OTAFIX, branch `feature/ota-delta-apply`, with the resume patch in
   `tools/bootloader/`; boards `sensecap_solar_p1`, `heltec_t114` for the T114 and the MeshTower, whose
-  factory bootloader is the T114's, and `wiscore_rak4631_board`), installed once over USB. In-place
+  factory bootloader is the T114's, and `wiscore_rak4631_board` for the RAK4631 and the RAK3401), installed once over USB. In-place
   deltas only, **no rollback**: a failed write needs USB or BLE at the node, so update only repeaters
   someone can reach, with an image that has run on a bench unit.
 - **ESP32 (Station G3, Heltec V3, Heltec V4):** A/B slots, rollback until the new image is confirmed.

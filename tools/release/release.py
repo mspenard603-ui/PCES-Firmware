@@ -548,6 +548,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--test-build", type=Path, default=None,
                         help="build dir of the OTA boards built with the build date + ' test': deltas/test/ "
                              "for a board with no earlier release image")
+    parser.add_argument("--boards", type=Path, default=HERE / "boards.json",
+                        help="the board list (default: boards.json next to this script)")
     parser.add_argument("--translations", type=Path, default=None,
                         help="translate_notes.py's output: release-notes.<code>.md.in, one per language")
     args = parser.parse_args(argv)
@@ -561,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as e:
         print(f"error: {args.tag}: {e}", file=sys.stderr)
         return 1
-    config = json.loads((HERE / "boards.json").read_text())
+    config = json.loads(args.boards.read_text())
     args.out.mkdir(parents=True, exist_ok=True)
     ota_entries = []
     plain_entries = []

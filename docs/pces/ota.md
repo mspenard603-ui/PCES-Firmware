@@ -287,6 +287,13 @@ codec and base hash once more, clears the approval, applies the delta in place o
   installs) cover the same firmware code. Both in the release (`boards.json`, kind `nrf52_ota`) since
   2026-12-10.
 
+- The RAK3401 (with the RAK13302 1 W module; env `RAK_3401_repeater_pces_ota`, hardware id `RAK_3401`)
+  uses the RAK4631's OTA bootloader, board `wiscore_rak4631_board`: the same SoftDevice (S140 6.1.1,
+  app at 0x26000), USB ids and LED pins (P1.03, P1.04), and P0.08, the bootloader's DFU button, is
+  Serial2 RX on both. Image 439,988 bytes. Host-checked with real builds: v1.1.1 -> v1.1.2 (2 blocks)
+  through `test/apply_sim` and `test/resume_sim`, both passing. In the release since 2026-12-10, not
+  yet run on a device.
+
 ### Resume after a reset during the install (nRF52)
 
 The write takes about 45 s for a 470 KB image (each 4 KB segment of the old image is erased and

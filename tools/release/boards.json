@@ -106,16 +106,21 @@
       ]
     },
     {
-      "kind": "nrf52",
-      "env": "RAK_3401_repeater",
+      "kind": "nrf52_ota",
+      "env": "RAK_3401_repeater_pces_ota",
       "bundle": "RAK_3401_repeater",
       "title": "RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840)",
+      "blboard": "wiscore_rak4631_board",
+      "sd": "S140 6.1.1",
+      "appstart": "0x26000",
+      "drive": "the drive RAK4631 appears (the RAK4631's bootloader, which the RAK3401 shares; its INFO_UF2.TXT names it)",
       "ble": "RAK3401_OTA",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "not yet on a device (the same firmware and bootloader code as the tested RAK4631; host-checked with real RAK3401 builds, power cuts at every step of the install included)",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"RAK3401 1W Repeater\"",
       "notes": [
         "The RAK3401 core with the RAK13302 1 W LoRa module, on a WisBlock base board (RAK19007 and the like). Not for the RAK4631 core: that has its own build.",
-        "The RAK13302's amplifier follows the radio: the 22 dBm setting gives about 1 W out. Never power it up without an antenna connected."
+        "The RAK13302's amplifier follows the radio: the 22 dBm setting gives about 1 W out. Never power it up without an antenna connected.",
+        "Updates over the mesh are not yet tested on a RAK3401, and nRF52 installs have no rollback: try one on a bench unit, within reach of USB, first."
       ]
     },
     {

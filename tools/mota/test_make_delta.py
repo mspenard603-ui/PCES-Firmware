@@ -403,6 +403,23 @@ def test_heltec_v4_delta_applies_with_an_untested_note(tmp_path, capsys):
 RAK4631 = next(b for b in make_delta.BOARDS if b.env == "RAK_4631_repeater_pces_ota")
 T114 = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_repeater_pces_ota")
 T114_NO_DISPLAY = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_without_display_repeater_pces_ota")
+RAK3401 = next(b for b in make_delta.BOARDS if b.env == "RAK_3401_repeater_pces_ota")
+
+
+def test_rak3401_delta_applies_at_its_app_start_with_an_untested_note(tmp_path, capsys):
+    # The RAK3401 is on S140 6.1.1 like the RAK4631, but its own target: a RAK4631 delta never fits it.
+    assert RAK3401.app_base == 0x26000
+    assert RAK3401.target_id != RAK4631.target_id
+    old_body = body_bytes(71)
+    old = image_bytes(old_body, RAK3401, "v1.18.0-pces_v1.1.0")
+    new = image_bytes(small_change(old_body, 72), RAK3401, "v1.18.0-pces_v1.1.1")
+    old_hex = write_hex(tmp_path / "old.hex", old, RAK3401.app_base)
+    new_hex = write_hex(tmp_path / "new.hex", new, RAK3401.app_base)
+    out = tmp_path / "rak3401.mota"
+    code = make_delta.main([str(old_hex), str(new_hex), "-o", str(out)])
+    assert code == make_delta.EXIT_OK
+    assert motalib.parse_container(out.read_bytes()).manifest.target_id == RAK3401.target_id
+    assert "not yet tested" in capsys.readouterr().err
 
 
 def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):

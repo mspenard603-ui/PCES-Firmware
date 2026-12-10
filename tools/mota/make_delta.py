@@ -91,6 +91,7 @@ BOARDS = [
     Board("RAK_4631_repeater_pces_ota", 0x26000, "RAK WisBlock RAK4631"),
     Board("Heltec_t114_repeater_pces_ota", 0x26000, "Heltec T114 with display"),
     Board("Heltec_t114_without_display_repeater_pces_ota", 0x26000, "Heltec T114 without display"),
+    Board("RAK_3401_repeater_pces_ota", 0x26000, "RAK WisBlock RAK3401 1 W", tested=False),
     Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
           slot_size=ESP32_DEFAULT_SLOT),
     Board("Heltec_v3_repeater_pces_ota", ESP32_APP_BASE, "Heltec WiFi LoRa 32 V3", kind=KIND_ESP32,

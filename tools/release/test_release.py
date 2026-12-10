@@ -28,8 +28,32 @@ BUILD_DATE = "6 Dec 2026"
 PLAIN_BASE = 0x26000
 
 
+# Every board in boards.json has an OTA build now, so the release's path for a plain nRF52 board (a NO_OTA
+# zip) is tested with this stand-in, added to the list the tests release.
+PLAIN_NRF52_STAND_IN = {
+    "kind": "nrf52",
+    "env": "Stand_in_nrf52_repeater",
+    "bundle": "Stand_in_nrf52_repeater",
+    "title": "Stand-in nRF52 board (tests only)",
+    "ble": "STANDIN_OTA",
+    "tested": "not yet",
+    "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm",
+    "notes": ["A board for the tests only."],
+}
+
+
 def boards_config():
-    return json.loads((HERE / "boards.json").read_text())
+    config = json.loads((HERE / "boards.json").read_text())
+    if not any(board["kind"] == release.KIND_NRF52 for board in config["boards"]):
+        config["boards"].append(PLAIN_NRF52_STAND_IN)
+    return config
+
+
+def boards_args(root: Path, config: dict) -> list:
+    """The --boards argument for release.main, with config written next to the test's files."""
+    path = root / "boards.json"
+    path.write_text(json.dumps(config))
+    return ["--boards", str(path)]
 
 
 def ota_boards(config):
@@ -124,7 +148,7 @@ def released(tmp_path_factory):
     config = boards_config()
     pairs = make_all_files(root, config, 10)
     code = release.main(["--tag", NEW_TAG, "--build", str(root / "build"), "--previous", str(root / "previous"),
-                         "--out", str(root / "out"), "--build-date", BUILD_DATE])
+                         "--out", str(root / "out"), "--build-date", BUILD_DATE] + boards_args(root, config))
     return root / "out", code, pairs, config
 
 
@@ -200,7 +224,7 @@ def test_an_image_built_with_another_version_is_refused(tmp_path):
     config = boards_config()
     make_all_files(tmp_path, config, 7, new_tag="v1.18.0-pces_v1.9.0")
     code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
-                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
+                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE] + boards_args(tmp_path, config))
     assert code == 1
 
 
@@ -242,7 +266,7 @@ def test_a_plain_image_built_with_another_version_is_refused(tmp_path):
     for path in build.iterdir():
         path.write_bytes(path.read_bytes().replace(NEW_TAG.encode(), b"v1.18.0-pces_v1.9.0"))
     code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
-                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE])
+                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE] + boards_args(tmp_path, config))
     assert code == 1
 
 
@@ -383,7 +407,7 @@ def first_release(tmp_path_factory):
             images.write_hex(folder / "firmware.hex", test, target.app_base)
     code = release.main(["--tag", NEW_TAG, "--build", str(root / "build"), "--previous", str(root / "previous"),
                          "--test-build", str(root / "build-test"), "--out", str(root / "out"),
-                         "--build-date", BUILD_DATE])
+                         "--build-date", BUILD_DATE] + boards_args(root, config))
     return root / "out", code, pairs, tests, config
 
 
