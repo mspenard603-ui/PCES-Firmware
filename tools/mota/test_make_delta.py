@@ -377,6 +377,29 @@ def test_heltec_v3_delta_applies_without_an_untested_note(tmp_path, capsys):
     assert "not yet tested" not in capsys.readouterr().err
 
 
+HELTEC_V4 = next(b for b in make_delta.BOARDS if b.env == "heltec_v4_repeater_pces_ota")
+
+
+def test_heltec_v4_has_the_16mb_slots():
+    # default_16MB.csv: app0 and app1 of 6400 KB each.
+    assert HELTEC_V4.slot_size == 0x640000
+    assert make_delta.esp32_room(HELTEC_V4, 1_216_608) > 5_000_000
+
+
+def test_heltec_v4_delta_applies_with_an_untested_note(tmp_path, capsys):
+    old_body = body_bytes(43, ESP32_IMAGE_SIZE)
+    old = image_bytes(old_body, HELTEC_V4, "v1.18.0-pces_v1.1.0")
+    new = image_bytes(small_change(old_body, 44), HELTEC_V4, "v1.18.0-pces_v1.1.1")
+    (tmp_path / "old.bin").write_bytes(old)
+    (tmp_path / "new.bin").write_bytes(new)
+    code = make_delta.main([str(tmp_path / "old.bin"), str(tmp_path / "new.bin"), "-o", str(tmp_path / "v4.mota")])
+    assert code == make_delta.EXIT_OK
+    parsed = motalib.parse_container((tmp_path / "v4.mota").read_bytes())
+    assert parsed.manifest.target_id == HELTEC_V4.target_id
+    assert make_delta.apply_sequential_patch(old, parsed.payload) == new
+    assert "not yet tested" in capsys.readouterr().err
+
+
 RAK4631 = next(b for b in make_delta.BOARDS if b.env == "RAK_4631_repeater_pces_ota")
 T114 = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_repeater_pces_ota")
 T114_NO_DISPLAY = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_without_display_repeater_pces_ota")

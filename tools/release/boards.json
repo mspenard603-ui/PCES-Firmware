@@ -39,15 +39,16 @@
       ]
     },
     {
-      "kind": "esp32",
-      "env": "heltec_v4_repeater",
+      "kind": "esp32_ota",
+      "env": "heltec_v4_repeater_pces_ota",
       "bundle": "heltec_v4_repeater",
       "title": "Heltec V4 (ESP32-S3)",
       "chip": "esp32s3",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "not yet on a device (the same ESP32 update code as the tested Heltec V3 and Station G3; its 16 MB flash has two 6.4 MB app slots)",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, the board's default power, name \"Heltec Repeater\"",
       "notes": [
-        "The V4 board (not the V3: that has its own build)."
+        "The V4 board (not the V3: that has its own build).",
+        "Updates over the mesh are not yet tested on a V4: try one on a bench unit, within reach of USB, first. An image that is not confirmed rolls back to the one before."
       ]
     },
     {

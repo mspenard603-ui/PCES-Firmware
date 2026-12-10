@@ -54,8 +54,8 @@ The others are built from the same source and not yet tested.
 | | | `SenseCap_Solar_repeater_pces_ota-<tag>.uf2`, `-dfu.zip` | the repeater: UF2 drive, or DFU package (Bluetooth `start ota` with the nRF DFU phone app, USB serial DFU, web flasher); needs SoftDevice S140 7.3.0 |
 | | | `.hex`, `deltas/` | keep the .hex: deltas over the mesh are made from it; `deltas/` holds one from every earlier release image |
 | Heltec MeshTower S1 V2 (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_tower_v2_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`TOWER_V2_OTA`; its factory bootloader is the T114's, HT-n5262); the 22 dBm setting gives about 29 dBm at the antenna |
-| Heltec V4 (ESP32-S3, 16 MB) | NO_OTA | `heltec_v4_repeater-<tag>-update.bin` | update an existing MeshCore repeater (Wi-Fi `start ota` web page, or USB at 0x10000) |
-| | | `-merged.bin` | first install over USB, whole flash at 0x0 (bootloader, partitions, app) |
+| Heltec V4 (ESP32-S3, 16 MB) | yes, not yet tested on a device | `heltec_v4_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
+| | | `-update.bin`, `deltas/` | as the Station G3. The same partition table as the earlier V4 builds: from one of those, `-update.bin` updates it (Wi-Fi `start ota` web page, or USB at 0x10000) |
 | Heltec V3 (ESP32-S3, 8 MB) | yes | `Heltec_v3_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
 | | | `-update.bin`, `deltas/` | as the Station G3; the V3 runs at 80 MHz and installs at 240 MHz |
 | B&Q Station G2 (ESP32-S3, 16 MB) | NO_OTA | `Station_G2_repeater-<tag>-update.bin`, `-merged.bin` | as the V4. Default 7 dBm = about 27 dBm out after its PA; MeshCore caps it at 19 |
@@ -131,8 +131,8 @@ Chrome or Edge on a computer (Web Serial). At [flasher.meshcore.co.uk](https://f
 
 - SenseCAP Solar: `SenseCap_Solar_repeater_pces_ota-v1.18.0-pces_v1.1.0-dfu.zip`, as it is (serial DFU; the flasher's
   **Enter DFU mode** button, or double-press reset).
-- Heltec V4: `…-update.bin` to update (written at 0x10000, keeps identity and settings), or `…-merged.bin`
-  for a first install. The flasher goes by the name: a file ending in `-merged.bin` is written at 0x0 after
+- Heltec V4: `…-merged.bin`, for a first install. To update over USB without erasing, use esptool (below):
+  the flasher erases the whole flash for a `-merged.bin`. The flasher goes by the name: a file ending in `-merged.bin` is written at 0x0 after
   erasing the whole flash (it warns first).
 
 Don't use **Erase Flash** unless you mean to wipe the node's identity and settings.
@@ -152,15 +152,18 @@ For a V4 already running a MeshCore repeater:
 1. Log in as admin, send `start ota`. It answers `Started: http://192.168.4.1/update` and opens a
    Wi-Fi access point **`MeshCore-OTA`**.
 2. Join `MeshCore-OTA` from a phone or laptop, open `http://192.168.4.1/update`, upload
-   `heltec_v4_repeater-v1.18.0-pces_v1.1.0-update.bin`. It restarts when done.
+   `heltec_v4_repeater_pces_ota-<tag>-update.bin`. It restarts when done. The web page writes the
+   other app slot, so this works whichever slot the V4 runs from.
 
 ### Heltec V4: over USB, from the command line
 
-- First install, or replacing other firmware:
-  `esptool.py --chip esp32s3 write_flash 0x0 heltec_v4_repeater-v1.18.0-pces_v1.1.0-merged.bin`
-  (hold BOOT while plugging in if it doesn't connect). This keeps the saved prefs only if the
-  file system partition is untouched; treat it as a first install.
-- Update only: `esptool.py --chip esp32s3 write_flash 0x10000 heltec_v4_repeater-v1.18.0-pces_v1.1.0-update.bin`.
+- First install or update:
+  `esptool.py --chip esp32s3 write_flash 0x0 heltec_v4_repeater_pces_ota-<tag>-merged.bin`, without
+  erasing (hold BOOT while plugging in if it doesn't connect). It keeps identity and settings, and
+  starts the board from app slot A whichever slot an update over the mesh left it on.
+- Don't write the `-update.bin` at 0x10000 on a V4 that has been updated over the mesh: it may be running
+  from the other slot and would go on booting that one. From an earlier (NO_OTA) V4 build it is fine:
+  `esptool.py --chip esp32s3 write_flash 0x10000 heltec_v4_repeater_pces_ota-<tag>-update.bin`.
 - Windows: `pip install esptool`, then the same with `python -m esptool --chip esp32s3 --port COM5 …`
   (the port from Device Manager > Ports (COM & LPT); no driver needed on Windows 10/11).
 - Checksums on Windows: `certutil -hashfile <file> SHA256`, compared with `SHA256SUMS`.
@@ -207,8 +210,7 @@ share reads "-", answer flag bit 3), the counter-based shares (TX, RX, queue, co
 
 ## Firmware updates over the mesh (beta)
 
-Built only by the `*_pces_ota` envs (`heltec_v4_repeater_pces_ota`, `SenseCap_Solar_repeater_pces_ota`,
-`Heltec_tower_v2_repeater_pces_ota`), not in the release images. A station logged in as the repeater's
+Built by the `*_pces_ota` envs, which are the release images of the boards marked "yes" in the table above. A station logged in as the repeater's
 admin sends it a firmware delta (`.mota`) over LoRa, a block of 1 KB at a time, direct along a route the
 station chooses and never flooded; the repeater checks every block against the manifest, keeps what it
 has across a reboot, and installs only on `ota install` (which checks every block again first). Nothing
@@ -220,7 +222,8 @@ is answered unless `set pces.ota on`.
   factory bootloader is the T114's, and `wiscore_rak4631_board`), installed once over USB. In-place
   deltas only, **no rollback**: a failed write needs USB or BLE at the node, so update only repeaters
   someone can reach, with an image that has run on a bench unit.
-- **ESP32 (Heltec V4):** A/B slots; built, not yet run on air.
+- **ESP32 (Station G3, Heltec V3, Heltec V4):** A/B slots, rollback until the new image is confirmed.
+  Run on air on the G3 and the V3; the V4 has the same update code and is not yet tested on a device.
 - On air: SenseCAP Solar (2026-12-04/05) and MeshTower S1 V2 (2026-12-05/06), several updates over one
   relay, power cut mid-transfer, wrong-board and wrong-base files refused. Spec and details:
   [`docs/pces/ota.md`](docs/pces/ota.md).

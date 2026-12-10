@@ -83,6 +83,7 @@ class Board:
 ESP32_APP_BASE = 0x10000      # app0 in the stock partition table (the image itself is position-free)
 ESP32_DEFAULT_SLOT = 0x140000   # default.csv (Station G3)
 ESP32_8MB_SLOT = 0x330000       # default_8MB.csv (Heltec V3)
+ESP32_16MB_SLOT = 0x640000      # default_16MB.csv (Heltec V4)
 
 BOARDS = [
     Board("SenseCap_Solar_repeater_pces_ota", 0x27000, "Seeed SenseCAP Solar"),
@@ -94,6 +95,8 @@ BOARDS = [
           slot_size=ESP32_DEFAULT_SLOT),
     Board("Heltec_v3_repeater_pces_ota", ESP32_APP_BASE, "Heltec WiFi LoRa 32 V3", kind=KIND_ESP32,
           slot_size=ESP32_8MB_SLOT),
+    Board("heltec_v4_repeater_pces_ota", ESP32_APP_BASE, "Heltec V4", kind=KIND_ESP32,
+          slot_size=ESP32_16MB_SLOT, tested=False),
 ]
 
 

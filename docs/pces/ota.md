@@ -9,7 +9,8 @@ Status: built for the Heltec V4 (env `heltec_v4_repeater_pces_ota`), the SenseCA
 `SenseCap_Solar_repeater_pces_ota`) and the MeshTower S1 V2 (env `Heltec_tower_v2_repeater_pces_ota`;
 both nRF52, see Install on nRF52), host-tested. Run on air on the SenseCAP Solar (2026-12-04/05) and
 the MeshTower S1 V2 (2026-12-05/06): updates over one relay, installed and booted, a power cut
-mid-transfer resumed and installed. The V4 has not been run on air. Request type `0x1E` is provisional
+mid-transfer resumed and installed. The V4 is in the release (env `heltec_v4_repeater_pces_ota`, the
+same ESP32 update code as the Station G3 and Heltec V3, which have run on air) but has not been run on air. Request type `0x1E` is provisional
 until MeshCore allocates one.
 
 ## What is reused

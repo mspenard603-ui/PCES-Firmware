@@ -14,7 +14,7 @@
 > - **PCES marker:** its adverts carry feature 1 = `0xC5xx`, so PCES can tell which repeaters answer.
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
 > - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
->   the Heltec V3, RAK4631 and T114 from the next release): an admin's
+>   the Heltec V3, RAK4631 and T114 from the next release, the Heltec V4 too but not yet tested on one): an admin's
 >   station sends a firmware delta (`.mota`) to the repeater over LoRa, direct along a route it chooses,
 >   never flooded; the repeater stages and checks it, and installs it only on `ota install`. Request
 >   `0x1E`, admin login required, off until `set pces.ota on`. Built for the Station G3, Heltec V3 and V4
