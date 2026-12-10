@@ -397,7 +397,7 @@ def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):
     assert "not yet tested" not in capsys.readouterr().err
 
 
-def test_t114_deltas_apply_at_its_app_start_and_note_they_are_untested(tmp_path, capsys):
+def test_t114_deltas_apply_at_its_app_start(tmp_path, capsys):
     # Both T114 builds are on SoftDevice S140 6.1.1 (app at 0x26000) and are separate targets:
     # a delta made for one is never taken as the other's.
     assert T114.target_id != T114_NO_DISPLAY.target_id
@@ -413,4 +413,4 @@ def test_t114_deltas_apply_at_its_app_start_and_note_they_are_untested(tmp_path,
         assert code == make_delta.EXIT_OK
         parsed = motalib.parse_container(out.read_bytes())
         assert parsed.manifest.target_id == board.target_id
-        assert "not yet tested" in capsys.readouterr().err
+        assert "not yet tested" not in capsys.readouterr().err

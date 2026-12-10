@@ -118,27 +118,37 @@
       ]
     },
     {
-      "kind": "nrf52",
-      "env": "Heltec_t114_repeater",
+      "kind": "nrf52_ota",
+      "env": "Heltec_t114_repeater_pces_ota",
       "bundle": "Heltec_t114_repeater",
       "title": "Heltec Mesh Node T114, with display (nRF52840)",
+      "blboard": "heltec_t114",
+      "sd": "S140 6.1.1",
+      "appstart": "0x26000",
+      "drive": "the drive HT-n5262 appears",
       "ble": "T114_OTA",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "2026-12-10: the T114 with display, updates over one relay and a power cut during the install (finished at the next power-on); power cut mid-transfer and resume on the SenseCAP Solar and MeshTower (the same firmware code)",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec_T114 Repeater\"",
       "notes": [
-        "For a T114 with its TFT display fitted. Without the display, use the 'without display' build."
+        "For a T114 with its TFT display fitted. Without the display, use the 'without display' build.",
+        "The OTA bootloader is Heltec's own T114 board (heltec_t114, the MeshTower's file), with .mota apply added: install it once over USB onto the HT-n5262 drive before the repeater."
       ]
     },
     {
-      "kind": "nrf52",
-      "env": "Heltec_t114_without_display_repeater",
+      "kind": "nrf52_ota",
+      "env": "Heltec_t114_without_display_repeater_pces_ota",
       "bundle": "Heltec_t114_without_display_repeater",
       "title": "Heltec Mesh Node T114, without display (nRF52840)",
+      "blboard": "heltec_t114",
+      "sd": "S140 6.1.1",
+      "appstart": "0x26000",
+      "drive": "the drive HT-n5262 appears",
       "ble": "T114_OTA",
-      "tested": "not yet (built from the same source as the tested SenseCAP Solar and MeshTower)",
+      "tested": "2026-12-10: the T114 with display, updates over one relay and a power cut during the install (finished at the next power-on); power cut mid-transfer and resume on the SenseCAP Solar and MeshTower (the same firmware code)",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Heltec_T114 Repeater\"",
       "notes": [
-        "For a T114 without the TFT display."
+        "For a T114 without the TFT display.",
+        "The OTA bootloader is Heltec's own T114 board (heltec_t114, the MeshTower's file), with .mota apply added: install it once over USB onto the HT-n5262 drive before the repeater."
       ]
     }
   ]
