@@ -41,6 +41,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "mota"))
 import make_delta  # noqa: E402
 import motalib  # noqa: E402
+sys.path.insert(0, str(HERE))
+import translate_notes  # noqa: E402
 
 IMAGES_FORMAT = 1
 NRF52840_FAMILY = 0xADA52840
@@ -467,8 +469,27 @@ def build_plain_board(board: dict, tag: str, build_date: str, build: Path, out: 
             "zip_sha256": sha256_file(zip_path)}
 
 
-def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict]) -> str:
-    """The release page text: what it is, how it works, the downloads and the deltas."""
+def translated_sections(fields: dict, translations: Path | None) -> str:
+    """Each translation translate_notes.py made, filled in like the English, as a section that opens on
+    a click (in translate_notes.LANGUAGES order). Empty without translations."""
+    if translations is None:
+        return ""
+    sections = []
+    for language in translate_notes.LANGUAGES:
+        path = translations / f"release-notes.{language.code}.md.in"
+        if not path.exists():
+            continue
+        body = Template(path.read_text()).safe_substitute(fields).strip()
+        sections.append(f"<details>\n<summary><b>{language.label}</b></summary>\n\n{body}\n\n</details>\n")
+    if not sections:
+        return ""
+    return "\n".join(sections) + "\n---\n\n"
+
+
+def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
+                  translations: Path | None = None) -> str:
+    """The release page text: what it is, how it works, the downloads and the deltas; the
+    translations, when there are any, above the English as sections that open on a click."""
     template = Template((HERE / "release-notes.md.in").read_text())
     rows = []
     for entry in ota_entries:
@@ -489,8 +510,9 @@ def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict]) 
         if entry.get("test_deltas"):
             deltas.append("- to try an update over the mesh: `deltas/test/`, to a test build and back")
         deltas.append("")
-    return template.substitute(tag=tag, repository=REPOSITORY, downloads="\n".join(rows),
-                               deltas="\n".join(deltas).rstrip() + "\n")
+    fields = {"tag": tag, "repository": REPOSITORY, "downloads": "\n".join(rows),
+              "deltas": "\n".join(deltas).rstrip() + "\n"}
+    return translated_sections(fields, translations) + template.substitute(fields)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -503,6 +525,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--test-build", type=Path, default=None,
                         help="build dir of the OTA boards built with the build date + ' test': deltas/test/ "
                              "for a board with no earlier release image")
+    parser.add_argument("--translations", type=Path, default=None,
+                        help="translate_notes.py's output: release-notes.<code>.md.in, one per language")
     args = parser.parse_args(argv)
 
     if not motalib.is_pces_release(args.tag):
@@ -540,7 +564,8 @@ def main(argv: list[str] | None = None) -> int:
     (args.out / "images.json").write_text(json.dumps(images, indent=2) + "\n")
     zips = sorted(args.out.glob("*.zip"))
     (args.out / "SHA256SUMS-bundles").write_text("".join(f"{sha256_file(p)}  {p.name}\n" for p in zips))
-    (args.out / "release-notes.md").write_text(release_notes(args.tag, ota_entries, plain_entries))
+    (args.out / "release-notes.md").write_text(release_notes(args.tag, ota_entries, plain_entries,
+                                                               args.translations))
     return 0
 
 

@@ -5,6 +5,11 @@ name: PCES Release
 # image of the board to the new one (boards with updates over the mesh), and leave a draft release
 # with one zip per board, images.json and the sums. Check the draft, edit its notes, then publish it.
 #
+# The notes come from tools/release/release-notes.md.in (English, the only text to edit). With the
+# repository secret ANTHROPIC_API_KEY set, tools/release/translate_notes.py translates it into Spanish,
+# French, German and Japanese on every run; each language is a section that opens on a click, above
+# the English. Edits made on the draft itself are not translated.
+#
 # Builds are reproducible: SOURCE_DATE_EPOCH is the time of the last commit that changed anything
 # but docs/, tools/, .github/ and *.md, so a commit to the docs alone doesn't change the images. An
 # annotated tag can pin it instead with a line "source-date-epoch: <seconds>" in its message (used
@@ -135,8 +140,19 @@ jobs:
           done
           mkdir -p .pio/build-test
 
+      - name: Translate the Release Notes
+        # Spanish, French, German and Japanese from tools/release/release-notes.md.in, by the Claude API
+        # (repository secret ANTHROPIC_API_KEY). A language that fails, or no key, leaves the page
+        # without it: this step never stops the release.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 -m pip install --quiet anthropic==2.19.0 || echo "::warning::could not install the anthropic SDK"
+          python3 tools/release/translate_notes.py --out translations || echo "::warning::release notes not translated"
+          mkdir -p translations
+
       - name: Assemble the Release
-        run: python3 tools/release/release.py --tag "$TAG" --build .pio/build --test-build .pio/build-test --previous previous --out out --build-date "$BUILD_DATE"
+        run: python3 tools/release/release.py --tag "$TAG" --build .pio/build --test-build .pio/build-test --previous previous --out out --build-date "$BUILD_DATE" --translations translations
 
       - name: Push the Tag
         if: env.MAKE_TAG == '1'
