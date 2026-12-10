@@ -5,10 +5,12 @@ name: PCES Release
 # image of the board to the new one (boards with updates over the mesh), and leave a draft release
 # with one zip per board, images.json and the sums. Check the draft, edit its notes, then publish it.
 #
-# The notes come from tools/release/release-notes.md.in (English, the only text to edit). With the
-# repository secret ANTHROPIC_API_KEY set, tools/release/translate_notes.py translates it into Spanish,
-# French, German and Japanese on every run; each language is a section that opens on a click, above
-# the English. Edits made on the draft itself are not translated.
+# The notes come from tools/release/release-notes.md.in (English, the only text to edit). Translations
+# cost an API call per language, so they are made only when asked: Run workflow with "Translate the
+# release notes" ticked (a pushed tag never translates). tools/release/translate_notes.py then
+# translates the English into Spanish, French, German and Japanese with the repository secret
+# ANTHROPIC_API_KEY; each language is a section that opens on a click, above the English. Edits made
+# on the draft itself are not translated.
 #
 # Builds are reproducible: SOURCE_DATE_EPOCH is the time of the last commit that changed anything
 # but docs/, tools/, .github/ and *.md, so a commit to the docs alone doesn't change the images. An
@@ -29,6 +31,10 @@ on:
       tag:
         description: 'New release tag, vX.Y.Z-pces_vA.B.C (made on the chosen branch''s newest commit)'
         required: true
+      translate:
+        description: 'Translate the release notes (Spanish, French, German, Japanese; uses the Claude API, costs per run)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -141,18 +147,26 @@ jobs:
           mkdir -p .pio/build-test
 
       - name: Translate the Release Notes
-        # Spanish, French, German and Japanese from tools/release/release-notes.md.in, by the Claude API
-        # (repository secret ANTHROPIC_API_KEY). A language that fails, or no key, leaves the page
-        # without it: this step never stops the release.
+        # Only when Run workflow was started with "Translate the release notes" ticked. Spanish, French,
+        # German and Japanese from tools/release/release-notes.md.in, by the Claude API (repository
+        # secret ANTHROPIC_API_KEY). A language that fails, or no key, leaves the page without it: this
+        # step never stops the release.
+        if: inputs.translate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           python3 -m pip install --quiet anthropic==2.19.0 || echo "::warning::could not install the anthropic SDK"
           python3 tools/release/translate_notes.py --out translations || echo "::warning::release notes not translated"
-          mkdir -p translations
+
+      - name: No Translations
+        if: ${{ !inputs.translate }}
+        run: |
+          echo "Release notes in English only (tick \"Translate the release notes\" in Run workflow to add the translations)."
 
       - name: Assemble the Release
-        run: python3 tools/release/release.py --tag "$TAG" --build .pio/build --test-build .pio/build-test --previous previous --out out --build-date "$BUILD_DATE" --translations translations
+        run: |
+          mkdir -p translations
+          python3 tools/release/release.py --tag "$TAG" --build .pio/build --test-build .pio/build-test --previous previous --out out --build-date "$BUILD_DATE" --translations translations
 
       - name: Push the Tag
         if: env.MAKE_TAG == '1'
