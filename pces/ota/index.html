@@ -1224,7 +1224,8 @@ station asks, and nothing installs without a separate command.</p>
 <code>SenseCap_Solar_repeater_pces_ota</code>) and the MeshTower S1 V2 (env <code>Heltec_tower_v2_repeater_pces_ota</code>;
 both nRF52, see Install on nRF52), host-tested. Run on air on the SenseCAP Solar (2026-12-04/05) and
 the MeshTower S1 V2 (2026-12-05/06): updates over one relay, installed and booted, a power cut
-mid-transfer resumed and installed. The V4 has not been run on air. Request type <code>0x1E</code> is provisional
+mid-transfer resumed and installed. The V4 is in the release (env <code>heltec_v4_repeater_pces_ota</code>, the
+same ESP32 update code as the Station G3 and Heltec V3, which have run on air) but has not been run on air. Request type <code>0x1E</code> is provisional
 until MeshCore allocates one.</p>
 <h2 id="what-is-reused">What is reused</h2>
 <p>Storage and verification come from MeshCore PR #2864 (vk496, <code>feature/ota-lora</code>), ported unchanged
