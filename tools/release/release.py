@@ -469,9 +469,73 @@ def build_plain_board(board: dict, tag: str, build_date: str, build: Path, out: 
             "zip_sha256": sha256_file(zip_path)}
 
 
-# The heading of the translations at the end of the page; the line at the top links to its anchor.
+# The heading of the translations at the end of the page.
 TRANSLATIONS_HEADING = "Translations"
-TRANSLATIONS_ANCHOR = "#translations"
+
+# GitHub gives the headings of a release page no anchors (it does on a README), so release_notes puts an
+# <a id> before each one. GitHub keeps the id (as user-content-<id>) and its page script scrolls to it for
+# a link ending in #<id>, so every section has a URL to send: .../releases/tag/<tag>#<id>.
+HEADING_PREFIX = "#"
+CODE_FENCE = "```"
+
+
+def heading_slug(title: str) -> str:
+    """A heading's anchor as GitHub makes one on a README: lower case, letters, digits, '-' and '_'
+    kept, spaces made '-', everything else dropped. "LoRa-OTA: Updating over the mesh" ->
+    "lora-ota-updating-over-the-mesh"."""
+    kept = []
+    for character in title.strip().lower():
+        if character.isalnum() or character in "-_":
+            kept.append(character)
+        elif character == " ":
+            kept.append("-")
+    return "".join(kept)
+
+
+def heading_lines(text: str) -> list:
+    """The indices of text's Markdown heading lines, code blocks left out."""
+    indices = []
+    in_code = False
+    for index, line in enumerate(text.split("\n")):
+        if line.startswith(CODE_FENCE):
+            in_code = not in_code
+        elif not in_code and line.startswith(HEADING_PREFIX):
+            indices.append(index)
+    return indices
+
+
+def heading_title(line: str) -> str:
+    return line.lstrip(HEADING_PREFIX).strip()
+
+
+def anchor_headings(text: str, ids: list) -> str:
+    """text with an empty <a id> before each heading, the ids in heading order."""
+    lines = text.split("\n")
+    for index, anchor in reversed(list(zip(heading_lines(text), ids))):
+        lines[index:index] = [f'<a id="{anchor}"></a>', ""]
+    return "\n".join(lines)
+
+
+def heading_ids(text: str, taken: set, prefix: str = "") -> list:
+    """An id for each heading of text, from its title, made unique against taken (as GitHub does:
+    -1, -2 for a repeat), and added to taken."""
+    lines = text.split("\n")
+    ids = []
+    for index in heading_lines(text):
+        base = prefix + heading_slug(heading_title(lines[index]))
+        anchor = base
+        repeat = 0
+        while anchor in taken:
+            repeat += 1
+            anchor = f"{base}-{repeat}"
+        taken.add(anchor)
+        ids.append(anchor)
+    return ids
+
+
+def translation_id(language) -> str:
+    """The anchor of a language's section at the end of the page."""
+    return f"translation-{language.code}"
 
 
 def translations_present(translations: Path | None) -> list:
@@ -489,21 +553,41 @@ def translations_line(languages: list) -> str:
     """One line for the top of the page, pointing to the translations at the end (empty without any)."""
     if not languages:
         return ""
-    names = " · ".join(f"[{language.name}]({TRANSLATIONS_ANCHOR})" for language in languages)
+    names = " · ".join(f"[{language.name}](#{translation_id(language)})" for language in languages)
     return f"🌐 {names} (machine translations, at the end of this page)\n\n"
 
 
-def translated_sections(fields: dict, translations: Path | None, languages: list) -> str:
+def translated_ids(body: str, english_ids: list, language, taken: set) -> list:
+    """The anchors of a translation's headings: the English ones with the language code in front
+    (es-lora-ota-updating-over-the-mesh), so a link names the same section in every language; from the
+    translated titles instead when the translation has a different number of headings."""
+    if len(heading_lines(body)) != len(english_ids):
+        return heading_ids(body, taken, f"{language.code}-")
+    ids = []
+    for english in english_ids:
+        anchor = f"{language.code}-{english}"
+        taken.add(anchor)
+        ids.append(anchor)
+    return ids
+
+
+def translated_sections(fields: dict, translations: Path | None, languages: list, english_ids: list,
+                        taken: set) -> str:
     """The translations, filled in like the English, under one heading at the end of the page, each
-    a section that opens on a click. Empty without translations."""
+    a section that opens on a click, with anchors on the section and its headings. Empty without
+    translations."""
     if not languages:
         return ""
     sections = []
     for language in languages:
         path = translations / f"release-notes.{language.code}.md.in"
         body = Template(path.read_text()).safe_substitute(fields).strip()
-        sections.append(f"<details>\n<summary><b>{language.label}</b></summary>\n\n{body}\n\n</details>\n")
-    return f"\n---\n\n## {TRANSLATIONS_HEADING}\n\n" + "\n".join(sections)
+        body = anchor_headings(body, translated_ids(body, english_ids, language, taken))
+        sections.append(f'<a id="{translation_id(language)}"></a>\n\n'
+                        f"<details>\n<summary><b>{language.label}</b></summary>\n\n{body}\n\n</details>\n")
+    heading = f"## {TRANSLATIONS_HEADING}"
+    heading_anchor = heading_ids(heading, taken)
+    return "\n---\n\n" + anchor_headings(heading, heading_anchor) + "\n\n" + "\n".join(sections)
 
 
 def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
@@ -534,8 +618,11 @@ def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
     fields = {"tag": tag, "repository": REPOSITORY, "downloads": "\n".join(rows),
               "deltas": "\n".join(deltas).rstrip() + "\n"}
     languages = translations_present(translations)
-    return (translations_line(languages) + template.substitute(fields).rstrip() + "\n"
-            + translated_sections(fields, translations, languages))
+    english = template.substitute(fields).rstrip()
+    taken = {translation_id(language) for language in translate_notes.LANGUAGES}
+    english_ids = heading_ids(english, taken)
+    return (translations_line(languages) + anchor_headings(english, english_ids) + "\n"
+            + translated_sections(fields, translations, languages, english_ids, taken))
 
 
 def main(argv: list[str] | None = None) -> int:
