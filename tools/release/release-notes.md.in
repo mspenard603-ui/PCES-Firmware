@@ -71,6 +71,10 @@ With a .mota file in hand you now need to push the update out to your repeater. 
 
 Specification documents: [docs/pces](https://github.com/mspenard603-ui/PCES-Firmware/tree/main/docs/pces).
 
+## New For This Release
+
+- Airtime Reserve for Regions
+
 ## Versions
 
 There are two parts to the versioning, one to track the MeshCore base. And another to track this fork. For instance, this is v1.18.0-pces_v1.1.0. The first part changes only when MeshCore does; the second counts the PCES additions.
