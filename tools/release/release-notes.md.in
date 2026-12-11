@@ -21,6 +21,8 @@ A PCES server can only measure the links it can reach from its own station. A re
 
 **Channel load.** Utilizes counters in the base firmware (its own transmit airtime, decoded airtime, packets received / sent / flooded, errors, transmit queue, packets held back by the airtime budget) plus how often the channel is busy (signal level, busy above the noise floor + 6 dB). Per minute for the last hour, per hour for the last day (about 3.4 KB). Nothing sent on its own; read with an anonymous request. Direct only, nothing is flooded. Spec: [load](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/load.md)
 
+**Airtime Reserve for Regions.** Set aside a reserved percentage of airtime for your regions. And if that percentage of airtime is consumed (by a repeaters own TX and what it observes on the air) non-scoped packets are dropped (except coped floods, direct packets and the repeater's own packetsh)
+
 **Firmware updates over the mesh**:
 1. The sending client holds a `.mota` file: the delta from the image the repeater already runs to the new one, with a manifest and a hash of every 1 KB block. Each zip below carries a delta from every earlier release image of its board (in `/deltas/`).
 2. It logs in as admin and sends the file direct along a route it chooses, a block at a time in small fragments, a few windows an hour so the channel stays free. Nothing is flooded.
