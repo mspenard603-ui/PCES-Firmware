@@ -188,6 +188,8 @@ For a V4 already running a MeshCore repeater:
 | `get pces.load` / `set pces.load on\|off` | default on; off: no sampling, no answers to `0x1D`, marker bit `0x0008` off (from the next advert). Saved in `/pces_ls` (2nd byte; a 1-byte file from a build without load reads as on) |
 | `load` | percent of time spent on TX / RX (decoded) / channel busy, then queue avg/max, for `1m` `15m` `1h` `24h` and `peak-Nh` (the busiest complete hour of the day, N hours ago). After a restart a window covers only the complete minutes / hours so far: a short one says so (`15m(4)`, `24h(3h)`), one that would repeat the window before it is left out, and `peak` appears from 2 hours |
 | `load clear` | empty the load history |
+| `get pces.reserve` / `set pces.reserve <0-100>` | airtime reserve for region-scoped floods: under load, unscoped floods are dropped before scoped ones. Default **0** (off). Saved in `/pces_ls` (5th byte). More in [`docs/pces/reserve.md`](docs/pces/reserve.md) |
+| `get pces.reserve.stats` | since the restart: scoped / unscoped floods passed, unscoped dropped (by own TX or channel), airtime saved, and the two load figures over their allowances |
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |
 | `get pces.ota` / `set pces.ota on\|off` | `*_pces_ota` builds only: firmware updates over the mesh. Default **off**; on: answers `0x1E` from an admin, marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
 | `ota status` | `*_pces_ota` builds: what is staged (state, blocks, version), the boot state, and on nRF52 `bl: ok` or why it can't install |

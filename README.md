@@ -12,6 +12,9 @@
 > - **Channel load:** how busy its channel is (TX, decoded RX and busy shares, TX queue) per minute
 >   and hour. Anonymous request `0x1D`; CLI `load`. On by default.
 > - **PCES marker:** its adverts carry feature 1 = `0xC5xx`, so PCES can tell which repeaters answer.
+> - **Airtime reserve for region codes** (from PCES v1.1.1): `set pces.reserve <percent>` keeps that share of
+>   a repeater's airtime for region-scoped floods; under load it stops repeating unscoped floods first.
+>   Off (0) by default, local only. Idea from ACETyr's forward filter. [Details](docs/pces/reserve.md).
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
 > - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
 >   the Heltec V3, RAK4631 and T114 from the next release, the Heltec V4 and RAK3401 too but not yet tested on one): an admin's

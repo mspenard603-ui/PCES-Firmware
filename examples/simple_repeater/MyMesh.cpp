@@ -65,7 +65,7 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            4      // see loadLinkStatsPref
+#define PCES_PREF_BYTES            5      // see loadLinkStatsPref
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
@@ -414,14 +414,14 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
 }
 
 // The PCES switches are saved in PCES_PREF_FILE, one byte each:
-//   [link stats on][load on][firmware updates on][TX LED on]
+//   [link stats on][load on][firmware updates on][TX LED on][airtime reserve %]
 // Link stats, load and the TX LED default to on (flashing this firmware is the opt-in); firmware
-// updates default to off. A shorter file (from an older build) leaves the missing switches at their
+// updates default to off, the airtime reserve to 0 (off). A shorter file (from an older build) leaves the missing switches at their
 // defaults. The third byte is kept as read in a build without firmware updates, so switching
 // between builds doesn't change it. (The TX LED came after firmware updates: on pces-linkstats it
 // briefly sat in the third byte, in builds that were never released.)
 void MyMesh::loadLinkStatsPref() {
-  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1 };
+  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0 };
   if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
     File f = _fs->open(PCES_PREF_FILE, "r");
@@ -440,6 +440,10 @@ void MyMesh::loadLinkStatsPref() {
   pces_ota_on = ota_pref_byte != 0;
 #endif
   tx_led_on = v[3] != 0;
+  reserve_pct = v[4];
+  if (reserve_pct > RESERVE_MAX_PCT) {
+    reserve_pct = RESERVE_MAX_PCT;
+  }
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
@@ -461,6 +465,7 @@ void MyMesh::saveLinkStatsPref() {
     v[1] = load_on ? 1 : 0;
     v[2] = ota_pref_byte;
     v[3] = tx_led_on ? 1 : 0;
+    v[4] = reserve_pct;
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -967,6 +972,21 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
+  // Airtime reserve (pces.reserve): under load, unscoped floods (the wildcard region: no region code,
+  // or code 0) are dropped so scoped ones keep their airtime. Scoped floods and direct packets pass.
+  if (packet->isRouteFlood() && recv_pkt_region != NULL) {
+    if (recv_pkt_region->isWildcard()) {
+      uint32_t est = _radio->getEstAirtimeFor(packet->getRawLength());
+      ReserveVerdict verdict = airtime_reserve.checkUnscoped(reserve_pct, _prefs.airtime_factor, est);
+      if (verdict != RESERVE_PASS) {
+        MESH_DEBUG_PRINTLN("allowPacketForward: unscoped flood dropped by the airtime reserve (%s)",
+                           verdict == RESERVE_DROP_TX ? "own TX" : "channel");
+        return false;
+      }
+    } else {
+      airtime_reserve.countScoped();
+    }
+  }
   return true;
 }
 
@@ -1463,6 +1483,7 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       link_stats_on(true),
       load_on(true),
       tx_led_on(true),
+      reserve_pct(0),
       tx_led_switchable(false),
       ota_pref_byte(0),
       next_busy_sample(0),
@@ -1949,6 +1970,27 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
+  } else if (strcmp(command, "get pces.reserve") == 0) {
+    sprintf(reply, "> %d", (int)reserve_pct);
+  } else if (memcmp(command, "set pces.reserve ", 17) == 0) {
+    const char* arg = &command[17];
+    int pct = atoi(arg);
+    if (*arg < '0' || *arg > '9' || pct > RESERVE_MAX_PCT) {
+      strcpy(reply, "Err - 0 to 100");
+    } else {
+      reserve_pct = (uint8_t)pct;
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    }
+  } else if (strcmp(command, "get pces.reserve.stats") == 0) {
+    // tx= own TX in the window / the duty-cycle allowance; ch= own TX + decoded packets / the window.
+    // These are the gate's inputs: far below the allowance, the reserve doesn't engage.
+    const AirtimeReserve& r = airtime_reserve;
+    sprintf(reply, "> reserve=%d%% scoped=%lu unscoped=%lu drop_tx=%lu drop_ch=%lu saved=%lums tx=%lu/%lums ch=%lu/%lums",
+            (int)reserve_pct, (unsigned long)r.n_fwd_scoped, (unsigned long)r.n_fwd_unscoped,
+            (unsigned long)r.n_drop_tx, (unsigned long)r.n_drop_channel, (unsigned long)r.saved_ms,
+            (unsigned long)r.txUsed(), (unsigned long)AirtimeReserve::txAllowance(_prefs.airtime_factor),
+            (unsigned long)r.channelUsed(), (unsigned long)RESERVE_WINDOW_MS);
   } else if (strcmp(command, "get pces.load") == 0) {
     sprintf(reply, "> %s", load_on ? "on" : "off");
   } else if (memcmp(command, "set pces.load ", 14) == 0) {
@@ -2016,6 +2058,7 @@ void MyMesh::loop() {
 
   mesh::Mesh::loop();
   sampleLoad();   // PCES channel load (sampling only, nothing sent)
+  airtime_reserve.update(millis(), getTotalAirTime(), getReceiveAirTime());
 #if defined(PCES_OTA)
   pcesOtaLoop();
 #endif

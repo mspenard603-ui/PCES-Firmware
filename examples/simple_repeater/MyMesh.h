@@ -38,6 +38,7 @@
 #include "RateLimiter.h"
 #include <helpers/LinkStats.h>
 #include <helpers/LoadStats.h>
+#include <helpers/AirtimeReserve.h>
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>
@@ -120,6 +121,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   LoadStats load_stats;      // PCES channel load (docs/pces/load.md)
   bool load_on;
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
+  AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/reserve.md)
+  uint8_t reserve_pct;       // 0 (off, the default) to 100
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading
