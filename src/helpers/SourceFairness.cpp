@@ -60,9 +60,6 @@ void SourceFairness::clear() {
   _open = 0;
   _started = false;
   _slot_start_ms = 0;
-  n_pass = 0;
-  n_drop = 0;
-  saved_ms = 0;
 }
 
 void SourceFairness::update(uint32_t now_ms) {
@@ -124,27 +121,21 @@ int SourceFairness::findOrAdd(const FairSource& source) {
   return lightest;
 }
 
-void SourceFairness::noteDemand(const FairSource& source, uint32_t est_ms) {
-  int index = findOrAdd(source);
-  addSaturating(&_entries[index].demand[_open], est_ms);
+bool SourceFairness::overLimit(const FairSource& source, uint32_t est_ms) const {
+  uint32_t forwarded = 0;
+  int index = find(source);
+  if (index >= 0) {
+    forwarded = forwardedAt(index);
+  }
+  return (uint64_t)forwarded + est_ms > shareFor(source);
 }
 
-FairVerdict SourceFairness::check(const FairSource& source, uint32_t est_ms, bool loaded) {
+void SourceFairness::record(const FairSource& source, uint32_t est_ms, bool forwarded) {
   int index = findOrAdd(source);
-  Entry& entry = _entries[index];
-  addSaturating(&entry.demand[_open], est_ms);
-
-  if (loaded) {
-    uint32_t forwarded = sumSlots(entry.forwarded);
-    if (forwarded + est_ms > shareAt(index)) {
-      n_drop++;
-      saved_ms += est_ms;
-      return FAIR_DROP;
-    }
+  addSaturating(&_entries[index].demand[_open], est_ms);
+  if (forwarded) {
+    addSaturating(&_entries[index].forwarded[_open], est_ms);
   }
-  addSaturating(&entry.forwarded[_open], est_ms);
-  n_pass++;
-  return FAIR_PASS;
 }
 
 int SourceFairness::activeSources() const {
@@ -166,7 +157,17 @@ uint32_t SourceFairness::totalDemand() const {
 }
 
 uint32_t SourceFairness::shareAt(int index) const {
-  uint32_t own = demandAt(index);
+  return shareFor(_entries[index].source);
+}
+
+// The limit for a source, tracked or not: FAIR_HEADROOM times the average demand of every other
+// active source, at least FAIR_FLOOR_MS; no limit when there is no other.
+uint32_t SourceFairness::shareFor(const FairSource& source) const {
+  uint32_t own = 0;
+  int index = find(source);
+  if (index >= 0) {
+    own = demandAt(index);
+  }
   int others = activeSources();
   if (own > 0) {
     others--;

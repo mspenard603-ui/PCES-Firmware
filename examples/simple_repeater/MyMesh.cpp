@@ -65,7 +65,7 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            6      // see loadLinkStatsPref
+#define PCES_PREF_BYTES            5      // see loadLinkStatsPref
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
@@ -414,14 +414,14 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
 }
 
 // The PCES switches are saved in PCES_PREF_FILE, one byte each:
-//   [link stats on][load on][firmware updates on][TX LED on][airtime reserve %][fairness load line %]
+//   [link stats on][load on][firmware updates on][TX LED on][airtime reserve %]
 // Link stats, load and the TX LED default to on (flashing this firmware is the opt-in); firmware
-// updates default to off, the airtime reserve and fairness to 0 (off). A shorter file (from an older build) leaves the missing switches at their
+// updates default to off, the airtime reserve to 0 (off). A shorter file (from an older build) leaves the missing switches at their
 // defaults. The third byte is kept as read in a build without firmware updates, so switching
 // between builds doesn't change it. (The TX LED came after firmware updates: on pces-linkstats it
 // briefly sat in the third byte, in builds that were never released.)
 void MyMesh::loadLinkStatsPref() {
-  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 0 };
+  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0 };
   if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
     File f = _fs->open(PCES_PREF_FILE, "r");
@@ -443,10 +443,6 @@ void MyMesh::loadLinkStatsPref() {
   reserve_pct = v[4];
   if (reserve_pct > RESERVE_MAX_PCT) {
     reserve_pct = RESERVE_MAX_PCT;
-  }
-  fair_pct = v[5];
-  if (fair_pct > FAIR_MAX_PCT) {
-    fair_pct = FAIR_MAX_PCT;
   }
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
@@ -470,7 +466,6 @@ void MyMesh::saveLinkStatsPref() {
     v[2] = ota_pref_byte;
     v[3] = tx_led_on ? 1 : 0;
     v[4] = reserve_pct;
-    v[5] = fair_pct;
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -977,34 +972,28 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
-  if (!packet->isRouteFlood()) {
-    return true;   // direct packets go where their sender routed them: no reserve, no fairness
-  }
-  uint32_t est = _radio->getEstAirtimeFor(packet->getRawLength());
-  FairSource source;
-  describeFloodSource(packet, &source);
-
   // Airtime reserve (pces.reserve): under load, unscoped floods (the wildcard region: no region code,
-  // or code 0) are dropped so scoped ones keep their airtime. (A flood with no region known here
-  // was already refused above.)
-  if (recv_pkt_region->isWildcard()) {
-    ReserveVerdict verdict = airtime_reserve.checkUnscoped(reserve_pct, _prefs.airtime_factor, est);
+  // or code 0) are dropped so scoped ones keep their airtime, the busiest unscoped sources first.
+  // Scoped floods and direct packets pass. (A flood with no region known here was refused above.)
+  if (packet->isRouteFlood() && recv_pkt_region->isWildcard()) {
+    uint32_t est = _radio->getEstAirtimeFor(packet->getRawLength());
+    FairSource source;
+    describeFloodSource(packet, &source);
+    bool heavy = source_fairness.overLimit(source, est);
+    ReserveVerdict verdict = airtime_reserve.checkUnscoped(reserve_pct, _prefs.airtime_factor, est, heavy);
+    source_fairness.record(source, est, verdict == RESERVE_PASS);
     if (verdict != RESERVE_PASS) {
-      MESH_DEBUG_PRINTLN("allowPacketForward: unscoped flood dropped by the airtime reserve (%s)",
-                         verdict == RESERVE_DROP_TX ? "own TX" : "channel");
-      source_fairness.noteDemand(source, est);   // still its sender's demand
+      const char* why = "channel";
+      if (verdict == RESERVE_DROP_TX) {
+        why = "own TX";
+      } else if (verdict == RESERVE_DROP_HEAVY) {
+        why = "heavy source";
+      }
+      MESH_DEBUG_PRINTLN("allowPacketForward: unscoped flood dropped by the airtime reserve (%s)", why);
       return false;
     }
-  } else {
+  } else if (packet->isRouteFlood()) {
     airtime_reserve.countScoped();
-  }
-
-  // Per-source fairness (pces.fair): over the load line, a source is forwarded at most twice what
-  // the other sources average. Below it, every flood passes and is only counted.
-  bool loaded = fair_pct > 0 && airtime_reserve.loadPct(_prefs.airtime_factor) >= fair_pct;
-  if (source_fairness.check(source, est, loaded) == FAIR_DROP) {
-    MESH_DEBUG_PRINTLN("allowPacketForward: flood dropped by per-source fairness");
-    return false;
   }
   return true;
 }
@@ -1548,7 +1537,6 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       load_on(true),
       tx_led_on(true),
       reserve_pct(0),
-      fair_pct(0),
       tx_led_switchable(false),
       ota_pref_byte(0),
       next_busy_sample(0),
@@ -2050,32 +2038,18 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
   } else if (strcmp(command, "get pces.reserve.stats") == 0) {
     // tx= own TX in the window / the duty-cycle allowance; ch= own TX + decoded packets / the window.
     // These are the gate's inputs: far below the allowance, the reserve doesn't engage.
+    // A remote CLI reply has room for 160 characters with its terminator (temp[166] less the 5-byte
+    // header, where remote commands are answered): snprintf keeps large counters from running past it.
+    const size_t REPLY_SIZE = 160;
     const AirtimeReserve& r = airtime_reserve;
-    sprintf(reply, "> reserve=%d%% scoped=%lu unscoped=%lu drop_tx=%lu drop_ch=%lu saved=%lums tx=%lu/%lums ch=%lu/%lums",
+    snprintf(reply, REPLY_SIZE, "> reserve=%d%% scoped=%lu unscoped=%lu heavy=%lu drop_tx=%lu drop_ch=%lu saved=%lums tx=%lu/%lums ch=%lu/%lums",
             (int)reserve_pct, (unsigned long)r.n_fwd_scoped, (unsigned long)r.n_fwd_unscoped,
-            (unsigned long)r.n_drop_tx, (unsigned long)r.n_drop_channel, (unsigned long)r.saved_ms,
+            (unsigned long)r.n_drop_heavy, (unsigned long)r.n_drop_tx, (unsigned long)r.n_drop_channel,
+            (unsigned long)r.saved_ms,
             (unsigned long)r.txUsed(), (unsigned long)AirtimeReserve::txAllowance(_prefs.airtime_factor),
             (unsigned long)r.channelUsed(), (unsigned long)RESERVE_WINDOW_MS);
-  } else if (strcmp(command, "get pces.fair") == 0) {
-    sprintf(reply, "> %d", (int)fair_pct);
-  } else if (memcmp(command, "set pces.fair ", 14) == 0) {
-    const char* arg = &command[14];
-    int pct = atoi(arg);
-    if (*arg < '0' || *arg > '9' || pct > FAIR_MAX_PCT) {
-      strcpy(reply, "Err - 0 to 100");
-    } else {
-      fair_pct = (uint8_t)pct;
-      saveLinkStatsPref();
-      strcpy(reply, "OK");
-    }
-  } else if (strcmp(command, "get pces.fair.stats") == 0) {
-    // load= the figure compared with the line (the larger of tx and ch in pces.reserve.stats).
-    const SourceFairness& f = source_fairness;
-    sprintf(reply, "> fair=%d%% load=%d%% sources=%d pass=%lu drop=%lu saved=%lums",
-            (int)fair_pct, (int)airtime_reserve.loadPct(_prefs.airtime_factor), f.activeSources(),
-            (unsigned long)f.n_pass, (unsigned long)f.n_drop, (unsigned long)f.saved_ms);
-  } else if (strcmp(command, "get pces.fair.top") == 0) {
-    // The three busiest sources in the window: demand/forwarded/limit, in ms.
+  } else if (strcmp(command, "get pces.reserve.top") == 0) {
+    // The three busiest sources of unscoped floods in the window: demand/forwarded/limit, in ms.
     const int TOP_SOURCES = 3;
     char* out = reply;
     out += sprintf(out, ">");

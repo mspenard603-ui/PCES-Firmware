@@ -1,12 +1,12 @@
-# Managing a busy channel: `pces.reserve` and `pces.fair`, step by step
+# Managing a busy channel with `pces.reserve`, step by step
 
-This guide walks through the two PCES settings that decide which floods a repeater stops repeating
-when its channel gets busy. It starts from what a repeater does with a flood, and builds up one idea at
-a time, with numbers. The full specifications are [region_reserve.md](region_reserve.md) and
-[fairness.md](fairness.md); you don't need them to follow this.
+This guide walks through `pces.reserve`, the PCES setting that decides which floods a repeater stops
+repeating when its channel gets busy. It starts from what a repeater does with a flood, and builds up
+one idea at a time, with numbers. The full specification is [region_reserve.md](region_reserve.md);
+you don't need it to follow this.
 
-Both settings are off by default. Turning them on sends nothing on air: they only change which floods
-this repeater passes on.
+The setting is off by default. Turning it on sends nothing on air: it only changes which floods this
+repeater passes on.
 
 ## 1. What a repeater does with a flood
 
@@ -32,7 +32,7 @@ get pces.reserve.stats
 A typical answer:
 
 ```
-> reserve=0% scoped=812 unscoped=95 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
+> reserve=0% scoped=812 unscoped=95 heavy=0 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
 ```
 
 For now, only the last two figures matter. Both cover the **last minute**:
@@ -43,11 +43,11 @@ For now, only the last two figures matter. Both cover the **last minute**:
 - `ch=15600/60000ms`: its own TX plus the packets it received and decoded came to 15.6 s of the last
   60 s. So the channel, as this repeater hears it, was busy **26 %** of the time.
 
-The **load** is the larger of the two: here **26 %**. Both settings below work from this load.
+The **load** is the larger of the two: here **26 %**. The rest of this guide works from it.
 
 How busy is busy? LoRa nodes don't wait for each other in an orderly way, so packets start to collide
 long before the channel is full. Around 20 to 30 % busy, a noticeable share of packets is already being
-lost. Under 10 %, there is nothing to manage: leave both settings off.
+lost. Under 10 %, there is nothing to manage: leave the setting off.
 
 (The `ch` figure counts only packets this repeater could decode. Collisions and packets too weak to
 decode don't count, so the real channel is a little busier than `ch` says.)
@@ -58,78 +58,61 @@ MeshCore floods can carry a **region code**, such as `#nh`, set by the sender's 
 *scoped*; a flood without one is *unscoped*. Nodes that haven't set a region, and older firmware, send
 unscoped floods.
 
-A repeater can tell the two apart. That is all `pces.reserve` needs.
+A repeater can tell the two apart. `pces.reserve` only ever drops unscoped floods.
 
-## 4. `pces.reserve`: keep room for scoped floods
+## 4. The setting and its line
 
-**The idea:** when the channel gets busy, stop repeating unscoped floods first, so scoped traffic keeps
+**The idea:** when the channel gets busy, stop repeating unscoped floods, so scoped traffic keeps
 getting through.
 
-**The setting** is the share of airtime to *keep free*, in percent. Unscoped floods are dropped once
-less than that is free:
+**The setting** is the share of airtime to *keep free* for scoped floods, in percent:
 
 ```
 set pces.reserve 80
 ```
 
-means "keep 80 % free for scoped floods": unscoped floods are repeated while the load is under
-**20 %**, and dropped above it. Scoped floods are never dropped by this setting.
+means "keep 80 % free". The load at which only that 80 % is left free, 20 %, is **the line**. Past the
+line, every unscoped flood is dropped. Scoped floods are never dropped.
 
-| `pces.reserve` | unscoped floods stop at a load of |
+| `pces.reserve` | the line |
 |---|---|
-| 0 | never (off) |
+| 0 | off |
 | 70 | 30 % |
 | 80 | 20 % |
 | 90 | 10 % |
 | 100 | 0 %: no unscoped flood is ever repeated |
 
-**Worked example.** The load from step 2 is 26 %.
+## 5. Before the line: the busiest senders go first
 
-- With `pces.reserve 70` (line at 30 %): 26 % is under the line. Every flood is repeated.
-- With `pces.reserve 80` (line at 20 %): 26 % is over the line. Unscoped floods are dropped; scoped
-  floods are repeated. As the channel quietens below 20 %, unscoped floods are repeated again.
+Dropping every unscoped flood at once is blunt: often the channel is busy because of one node sending
+far too many floods (a node advertising every few minutes, an app stuck retrying, a bot). So before
+the line, the reserve first holds back just those.
 
-**Check it** after a while with `get pces.reserve.stats`: `drop_tx` and `drop_ch` count the unscoped
-floods it dropped (by which of the two figures), and `saved` the airtime that saved.
+From **half the line** (10 % load at `pces.reserve 80`), an unscoped flood is dropped if its **source**
+has already been repeated more than its **fair share** in the last minute. Everyone else's unscoped
+floods are still repeated, until the line.
 
-**When it helps:** your area uses region codes, and unscoped traffic from outside or from unconfigured
-nodes is crowding the channel. If nobody near you sets a region, everything is unscoped and this setting
-would just drop floods: leave it off.
+So, as the load rises, three stages:
 
-## 5. `pces.fair`: one chatty node shouldn't crowd out the rest
-
-**The idea:** some floods come from a node that sends far too many: a node advertising every few
-minutes, an app stuck retrying, a bot. When the channel is busy, hold that node back to a fair amount,
-and leave everyone else alone.
+| load (at `pces.reserve 80`) | stage | unscoped floods |
+|---|---|---|
+| under 10 % | free | all repeated |
+| 10 to 20 % | heavy sources first | the busiest senders held back; the rest repeated |
+| over 20 % | full | all dropped |
 
 ### What a "source" is
 
 The repeater can't read most packets (they're encrypted), so it groups floods by what each packet shows:
 the sender's key for adverts, otherwise a short sender or channel hash plus the first repeater the flood
-passed through. Each group is a **source**. You'll see them in `get pces.fair.top` as, for example,
+passed through. Each group is a **source**. You'll see them in `get pces.reserve.top` as, for example,
 `K:1F2E3D4C` (an advert key) or `S:7C>F7` (sender 7C, first relayed by F7).
 
-### The setting
+### What a fair share is
 
-`pces.fair` is the load at which fairness **starts**, in percent:
-
-```
-set pces.fair 25
-```
-
-means "below 25 % load, repeat everything; above it, hold back sources that send too much".
-
-Note the two settings count in opposite directions: `pces.reserve` names the share to keep *free*,
-`pces.fair` names the *load* where it starts. `pces.reserve 75` and `pces.fair 25` start at about the
-same load.
-
-### How much is "too much"
-
-Each source's limit is **twice what the other sources average** over the last minute. A source under its
-limit is always repeated. A source over it has its further floods dropped until it is back under.
+Each source's limit is **twice what the other sources average** over the last minute.
 
 Step by step, with every flood taking 250 ms. In the last minute the repeater was asked to repeat
-floods from five sources:
+unscoped floods from five sources:
 
 | source | floods in the last minute |
 |---|---|
@@ -139,8 +122,8 @@ floods from five sources:
 | D | 2 |
 | E | 8 |
 
-Take A. The *other* four sent 6, 4, 2 and 8: an average of 5. Twice that is **10**. So A gets 10
-of its 40 floods repeated, and 30 are dropped.
+Take A. The *other* four sent 6, 4, 2 and 8: an average of 5. Twice that is **10**. So A gets 10 of its
+40 floods repeated, and 30 are dropped.
 
 Take E. The others sent 40, 6, 4 and 2: an average of 13. Twice that is 26. E sent 8, well under: all
 repeated. B, C and D are under theirs too.
@@ -159,7 +142,7 @@ Two things to notice:
   their limits.
 - **A can't raise its own limit by sending more**, because its own floods aren't in its average.
 
-### Two safety rules
+Two safety rules:
 
 - **A minimum.** Every source may always use 1.5 s of airtime a minute, about 6 short floods. If the
   others were nearly silent (1 flood each), twice their average would be just 2 floods; A still gets 6.
@@ -168,82 +151,70 @@ Two things to notice:
 The limits are counted in airtime rather than floods, because a long packet costs several times a short
 one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.
 
-### Watch before you set it
+## 6. A worked example from start to finish
 
-Sources are counted even with fairness off, so you can see who is busy first:
+You set `pces.reserve 80`. The line is at 20 %, the heavy-sources-first stage starts at 10 %. Source A
+is sending far more than everyone else; a quiet node Q sends now and then.
 
-```
-get pces.fair.top
-> S:AA>F7 10000/10000/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375
-```
-
-Each source shows **demand / forwarded / limit** in milliseconds of the last minute. Here `S:AA>F7`
-asked for 10 s of airtime, which is four times its limit of 2.5 s. With fairness off (or the load under
-the line) it was all forwarded; with fairness on above the line, its forwarded figure would stop near
-2.5 s. The other two are under their limits.
-
-```
-get pces.fair.stats
-> fair=25% load=31% sources=14 pass=812 drop=37 saved=9250ms
-```
-
-`load` is the load now (the same figure as step 2), `sources` the number of sources heard in the last
-minute, and `drop` / `saved` what fairness held back since the restart.
-
-## 6. Both together
-
-The two settings don't override each other. Every flood goes through both, in this order, and has to
-pass both to be repeated:
-
-```
-flood heard
-   │
-   ▼
-pces.reserve:  is it unscoped, and is the load over the reserve's line?  ── yes ──► dropped
-   │ no
-   ▼
-pces.fair:     is the load over the fairness line, and its source over its limit?  ── yes ──► dropped
-   │ no
-   ▼
-repeated
-```
-
-A flood the reserve drops still counts against its source in fairness, so a flooding node can't use
-the reserve to keep its fairness record clean.
-
-**Worked example.** `pces.reserve 80` (unscoped stop at 20 %) and `pces.fair 25`. Three moments:
-
-| load | an unscoped flood from a quiet node | a scoped flood from a quiet node | a scoped flood from source A (over its limit) |
+| load | an unscoped flood from Q | an unscoped flood from A | any scoped flood |
 |---|---|---|---|
-| 15 % | repeated | repeated | repeated (both lines are above 15 %) |
-| 22 % | **dropped** by the reserve | repeated | repeated (fairness starts at 25 %) |
-| 31 % | **dropped** by the reserve | repeated | **dropped** by fairness |
+| 8 % | repeated | repeated (under 10 %: free) | repeated |
+| 14 % | repeated | **dropped**: A is over its fair share | repeated |
+| 26 % | **dropped**: past the line | **dropped**: past the line | repeated |
 
-## 7. Recipes
+With the load from step 2 (26 %), the repeater is past the line: it is repeating scoped floods only. As
+the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back too.
 
-- **Quiet channel (load mostly under 10 %):** leave both at 0.
-- **One misbehaving node, no region codes in use:** `set pces.fair 25`. Leave `pces.reserve` at 0.
-- **Region codes in use, outside traffic crowding in:** `set pces.reserve 75`. Add `set pces.fair 25` if
-  `get pces.fair.top` shows a single source far above the rest.
-- **Not sure:** watch `get pces.reserve.stats` and `get pces.fair.top` over a busy evening first.
+## 7. Watch it
 
-To undo either, set it back to 0:
+**Who is busy.** Sources are counted even with the reserve at 0, so you can look before you set it:
+
+```
+get pces.reserve.top
+> S:AA>F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375
+```
+
+The three busiest unscoped sources in the last minute, each as **demand / forwarded / limit** in
+milliseconds. `S:AA>F7` asked for 10 s of airtime and was forwarded 2.5 s, its limit: it is being held
+back. The other two are under their limits, so they got everything they asked for.
+
+**What was dropped.** `get pces.reserve.stats` again:
+
+```
+> reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=212 saved=62250ms tx=4200/30000ms ch=15600/60000ms
+```
+
+- `heavy=37`: unscoped floods dropped in the heavy-sources-first stage
+- `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure crossed it
+- `saved`: the airtime all of that saved this repeater
+
+## 8. Recipes
+
+- **Quiet channel (load mostly under 10 %):** leave it at 0.
+- **Region codes in use, outside or unconfigured traffic crowding in:** `set pces.reserve 75` (heavy
+  sources from 12.5 %, every unscoped flood past 25 %).
+- **Nobody near you sets a region:** everything is unscoped, so past the line this would drop every
+  flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
+  so mainly the heavy-sources stage acts.
+- **Not sure:** watch `get pces.reserve.stats` and `get pces.reserve.top` over a busy evening first.
+
+To undo:
 
 ```
 set pces.reserve 0
-set pces.fair 0
 ```
 
-Settings take effect at once and are kept across restarts. The counters (`scoped`, `drop`, `saved`...)
-start from zero after each restart.
+The setting takes effect at once and is kept across restarts. The counters (`scoped`, `heavy`,
+`saved`...) start from zero after each restart.
 
-## 8. What this can't do
+## 9. What this can't do
 
 - **Stop a flood mesh-wide.** Dropping a flood here only saves this repeater's airtime; other repeaters
   decide for themselves.
 - **Stop a deliberate attacker.** The short hashes in most packets can't be checked, so a sender can
-  change them. Fairness handles broken and chatty nodes.
+  change them. The heavy-sources stage handles broken and chatty nodes.
+- **Hold back a chatty node's scoped floods.** Scoped floods are never dropped here.
 - **See the whole channel.** The load counts what this repeater decodes. A noisy site, or collisions,
   make the real channel busier than the figures say.
-- **Measured settings.** These are new: the numbers in this guide are arithmetic, not results from a
-  busy mesh yet. Reports of what works are welcome.
+- **Measured settings.** The numbers in this guide are arithmetic, not results from a busy mesh yet.
+  Reports of what works are welcome.

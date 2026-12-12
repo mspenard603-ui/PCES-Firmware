@@ -1,8 +1,9 @@
 # Airtime reserve for region-scoped floods (`pces.reserve`)
 
-Status: in the repeater firmware from PCES v1.1.1. Built and host-tested; not yet run on air.
+Status: in the repeater firmware from PCES v1.1.1; the heavy-sources-first stage from the next
+release. Built and host-tested; not yet run on air.
 
-New to this? [airtime-using.md](airtime-using.md) walks through it, and `pces.fair`, step by step.
+New to this? [airtime-using.md](airtime-using.md) walks through it step by step.
 
 ## What it does
 
@@ -10,7 +11,8 @@ MeshCore floods can carry a region code (a *scoped* flood, sent on a region such
 (*unscoped*: every node that hasn't set a region sends this way, and so do older firmwares). When the
 channel gets busy, every flood competes for the same airtime. With `set pces.reserve <percent>`, a
 repeater keeps that share of its airtime for scoped floods: under load it stops repeating unscoped
-floods first, so traffic between nodes that set a region keeps getting through.
+floods first, so traffic between nodes that set a region keeps getting through. And among the
+unscoped floods, the busiest senders give way first.
 
 - **Default 0:** nothing changes. A repeater only does this when its operator sets a value.
 - **Never dropped here:** scoped floods (a region this repeater knows), direct packets (logins,
@@ -30,25 +32,30 @@ counters it keeps anyway:
 | `tx` | its own transmit airtime | its duty cycle's share of the window: 60 s / (1 + `af`) — 30 s at the default `af 1`, 6 s at `af 9` (10 %) |
 | `ch` | its own transmit airtime plus the airtime of the packets it decoded | the whole window, 60 s |
 
-An unscoped flood is dropped when, for either figure, what is left of the allowance after this packet
-would be less than the reserve (that percent of the allowance):
+For each figure, **the line** is where only the reserve is left free: `allowance × (100 − percent) / 100`.
+An unscoped flood goes through three stages as the figures rise (`used` includes this packet):
 
-```
-drop if  allowance - used  <  allowance × percent / 100  +  this packet's airtime
-```
-
-So `set pces.reserve 80` repeats unscoped floods while the node's own TX stays under 20 % of its
-allowance and the channel (as this node hears it) under 20 % busy, and drops them beyond either line.
-`100` drops every unscoped flood.
-
-**Choosing a value.** The two figures need fairly high values to engage on a typical LoRa mesh:
-
-| percent | own TX line at `af 1` (30 s allowance) | channel line |
+| stage | when, for either figure | unscoped floods |
 |---|---|---|
-| 50 | 15 s of TX a minute | 30 s busy a minute (50 %) |
-| 70 | 9 s | 18 s (30 %) |
-| 80 | 6 s | 12 s (20 %) |
-| 90 | 3 s | 6 s (10 %) |
+| free | `used` ≤ half the line | all repeated |
+| heavy sources first | half the line < `used` ≤ the line | dropped if their **source is over its fair share** (below); others repeated |
+| full | `used` > the line | all dropped |
+
+So `set pces.reserve 80` (line at 20 %) repeats every unscoped flood while own TX stays under 10 % of
+its allowance and the channel under 10 % busy; between 10 and 20 % it holds back only the heaviest
+unscoped senders; beyond 20 % it drops every unscoped flood. `100` drops every unscoped flood.
+
+The full stage is exactly the 1.1.1 behaviour; the heavy-sources-first stage is new, and only ever
+drops floods that 1.1.1 would have repeated from a source sending far more than the others.
+
+**Choosing a value.** The figures need fairly high values to engage on a typical LoRa mesh:
+
+| percent | heavy sources held back from | every unscoped flood stops at (own TX at `af 1` / channel) |
+|---|---|---|
+| 50 | 25 % | 15 s of TX a minute / 30 s busy (50 %) |
+| 70 | 15 % | 9 s / 18 s (30 %) |
+| 80 | 10 % | 6 s / 12 s (20 %) |
+| 90 | 5 % | 3 s / 6 s (10 %) |
 
 A LoRa channel shared by unsynchronised nodes loses much of its traffic to collisions well before it is
 half busy, so the channel line is usually the one that matters at `af 1`; the own-TX line matters at a
@@ -59,22 +66,79 @@ other users of the band don't count, so the channel is busier than `ch` says. (T
 in `load`, from RSSI samples, sees more of that; it is not used here because it is not sampled with
 `powersaving on`.)
 
+## Heavy sources first
+
+### Sources
+
+The repeater groups unscoped floods by what each packet shows about its sender in the clear (most of a
+packet is encrypted):
+
+| packet | source | text in `pces.reserve.top` |
+|---|---|---|
+| advert | the first 4 bytes of the sender's public key | `K:1F2E3D4C` |
+| anonymous request (logins, link stats, load) | the first 4 bytes of the sender's public key | `K:...` |
+| DM, request, response, PATH | the 1-byte source hash, with the first relay's hash | `S:7C>F7` (sender 7C, first relay F7) |
+| channel message or datagram | the 1-byte channel hash, with the first relay's hash | `C:11>44` |
+| anything else (ACK, TRACE, multipart, control, raw) | the payload type, with the first relay's hash | `T:03>F7` |
+
+A flood heard straight from its sender has no relay yet, and is shown without `>`.
+
+A one-byte hash is shared by one node in 256; a stationary node nearly always enters the mesh through
+the same relay, so two senders only share a source if they have the same hash *and* the same first
+relay. If they do, they share one fair share. Channel messages carry no sender in the clear, so
+everyone on one channel behind one first relay is one source. A repeater can't verify a one-byte hash,
+so this deals with broken and chatty nodes, not a deliberate attacker. (Adverts are signed, so their
+key prefix is the sender's.)
+
+### Fair share
+
+For up to 32 sources the repeater keeps, over the same window, the airtime of the unscoped floods each
+asked it to forward (**demand**, dropped ones included) and what it **forwarded**. A source is over its
+fair share when forwarding this flood would take it past:
+
+```
+limit = max(2 × average demand of the OTHER active sources, 1500 ms)        (alone: no limit)
+```
+
+The limit is measured against the others, so a source's own flooding never raises its own limit.
+
+**Example**, every flood 250 ms, in the heavy-sources-first stage:
+
+| source | floods in the last minute | the other four average | × 2 = limit | result |
+|---|---|---|---|---|
+| A | 40 | (6 + 4 + 2 + 8) / 4 = 5 | **10** | 10 of 40 repeated |
+| B | 6 | (40 + 4 + 2 + 8) / 4 = 13.5 | 27 | all repeated |
+| C | 4 | 14 | 28 | all repeated |
+| D | 2 | 14.5 | 29 | all repeated |
+| E | 8 | 13 | 26 | all repeated |
+
+The 1500 ms floor (about 6 short floods a minute) keeps a busy source from being cut to almost nothing
+when the others are nearly silent. When the table is full, a new source replaces the one with the least
+demand in the window, never the busiest; sources past 32 aren't in the averages, which only makes the
+limits more lenient.
+
 ## Commands
 
 | command | |
 |---|---|
 | `get pces.reserve` | `> 0` (the percent) |
 | `set pces.reserve <0-100>` | saved in `/pces_ls` (5th byte; a shorter file from an older build reads as 0) |
-| `get pces.reserve.stats` | `> reserve=80% scoped=812 unscoped=95 drop_tx=0 drop_ch=1043 saved=214500ms tx=1180/30000ms ch=9400/60000ms` |
+| `get pces.reserve.stats` | `> reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms` |
+| `get pces.reserve.top` | `> S:AA>F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375` |
 
 The stats count since the last restart (RAM only: writing per packet to flash would wear it):
 
 - `scoped` / `unscoped`: floods passed by this check (a passed flood can still be held back later,
   for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)
-- `drop_tx` / `drop_ch`: unscoped floods dropped, by which line
-- `saved`: the estimated airtime of the dropped floods
+- `heavy`: unscoped floods dropped in the heavy-sources-first stage
+- `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure
+- `saved`: the estimated airtime of all the dropped floods
 - `tx` / `ch`: the two figures now, over their allowances. Far below the line, the reserve doesn't engage
   whatever its value
+
+`top` lists the three busiest unscoped sources in the window as **demand / forwarded / limit** in ms (`-`
+when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
+who is busy before choosing a value; the limit only applies in the heavy-sources-first stage.
 
 ## Where the idea comes from
 
@@ -93,9 +157,12 @@ Different here:
   gate would rarely engage. The channel figure engages on a busy channel whatever the duty cycle.
 - **A sliding window** of 10-second slots instead of a tumbling 60-second one, so a burst just after the
   window turns over still counts.
-- **Names:** `pces.reserve` and `pces.reserve.stats`, next to the other PCES settings.
+- **Heavy sources first**, before every unscoped flood is dropped.
+- **Names:** `pces.reserve`, `pces.reserve.stats` and `pces.reserve.top`, next to the other PCES settings.
 
 ## Not yet known
 
 - Behaviour on air under real load: the lines above are arithmetic, not measurements.
 - Whether one percentage for both figures is the right control, or each needs its own.
+- Whether half the line, twice the others' average and a 1.5 s floor are the right constants
+  (`RESERVE_FAIR_FROM_PCT` in `AirtimeReserve.h`; `FAIR_HEADROOM`, `FAIR_FLOOR_MS` in `SourceFairness.h`).

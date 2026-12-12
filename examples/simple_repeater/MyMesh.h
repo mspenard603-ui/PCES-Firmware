@@ -124,8 +124,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
   AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/region_reserve.md)
   uint8_t reserve_pct;       // 0 (off, the default) to 100
-  SourceFairness source_fairness;   // pces.fair: per-source fairness for floods (docs/pces/fairness.md)
-  uint8_t fair_pct;          // the load line in percent: 0 (off, the default) to 100
+  SourceFairness source_fairness;   // the reserve's per-source figures: heavy sources give way first
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading

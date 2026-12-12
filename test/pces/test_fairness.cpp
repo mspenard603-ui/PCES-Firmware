@@ -1,5 +1,5 @@
-// Host test for src/helpers/SourceFairness (pces.fair, docs/pces/fairness.md) and
-// AirtimeReserve::loadPct.
+// Host test for src/helpers/SourceFairness and the airtime reserve's heavy-sources-first stage
+// (pces.reserve, docs/pces/region_reserve.md).
 //   g++ -std=c++17 -I src/helpers -o /tmp/tf test/pces/test_fairness.cpp
 //       src/helpers/SourceFairness.cpp src/helpers/AirtimeReserve.cpp && /tmp/tf   (one line)
 #include "SourceFairness.h"
@@ -10,8 +10,7 @@ static int fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
 static const uint32_t PACKET_MS = 250;   // about a 50-byte flood at SF7 / 62.5 kHz
-static const bool LOADED = true;
-static const bool QUIET = false;
+static const float AF_DEFAULT = 1.0f;    // 30 s own TX allowance a minute
 
 static FairSource sender(uint8_t hash, uint8_t relay) {
   FairSource s;
@@ -34,6 +33,32 @@ static FairSource key(uint32_t prefix) {
   s.id[2] = (uint8_t)(prefix >> 8);
   s.id[3] = (uint8_t)prefix;
   return s;
+}
+
+// What MyMesh::allowPacketForward does for an unscoped flood when only fairness decides: drop it if
+// its source is over its limit, record it either way. Returns true when it was forwarded.
+static bool offer(SourceFairness& f, const FairSource& source, bool heavy_first) {
+  bool drop = heavy_first && f.overLimit(source, PACKET_MS);
+  f.record(source, PACKET_MS, !drop);
+  return !drop;
+}
+
+// The same through the reserve, as MyMesh does it.
+static ReserveVerdict offerReserve(AirtimeReserve& r, SourceFairness& f, uint8_t pct, const FairSource& source) {
+  bool heavy = f.overLimit(source, PACKET_MS);
+  ReserveVerdict verdict = r.checkUnscoped(pct, AF_DEFAULT, PACKET_MS, heavy);
+  f.record(source, PACKET_MS, verdict == RESERVE_PASS);
+  return verdict;
+}
+
+// Brings the reserve's channel figure to about channel_ms in the last minute (decoded packets only).
+static void loadChannel(AirtimeReserve& r, uint32_t* now, uint32_t* rx, uint32_t channel_ms) {
+  const int SECONDS = 55;
+  for (int s = 0; s < SECONDS; s++) {
+    *now += 1000;
+    *rx += channel_ms / SECONDS;
+    r.update(*now, 0, *rx);
+  }
 }
 
 int main() {
@@ -61,48 +86,47 @@ int main() {
     CHECK(!sender(0x7C, 0xF7).sameAs(key(0x7CF70000)));
   }
 
-  // Not loaded: everything passes, however heavy one source is.
+  // overLimit changes nothing; record counts demand always and forwarded only when forwarded.
   {
     SourceFairness f;
     f.update(1000);
-    for (int i = 0; i < 100; i++) {
-      CHECK(f.check(sender(0x01, 0xF7), PACKET_MS, QUIET) == FAIR_PASS);
-    }
-    CHECK(f.n_pass == 100);
-    CHECK(f.n_drop == 0);
+    CHECK(!f.overLimit(sender(0x01, 0xF7), PACKET_MS));
+    CHECK(f.activeSources() == 0);
+    f.record(sender(0x01, 0xF7), PACKET_MS, false);
+    int index = f.busiest(0);
+    CHECK(index >= 0);
+    CHECK(f.demandAt(index) == PACKET_MS);
+    CHECK(f.forwardedAt(index) == 0);
+    f.record(sender(0x01, 0xF7), PACKET_MS, true);
+    CHECK(f.demandAt(index) == 2 * PACKET_MS);
+    CHECK(f.forwardedAt(index) == PACKET_MS);
   }
 
-  // Loaded, one heavy source among nine light ones: the heavy one is held to its share, the light
-  // ones all pass.
+  // One heavy source among nine light ones: the heavy one is held to twice what the others average,
+  // the light ones all pass.
   {
     SourceFairness f;
     uint32_t now = 1000;
     f.update(now);
     int heavy_pass = 0;
-    int heavy_drop = 0;
     int light_drop = 0;
     // 50 s: the heavy source sends one flood a second, each light source one every 10 s.
     for (int s = 0; s < 50; s++) {
       now += 1000;
       f.update(now);
-      if (f.check(sender(0xAA, 0xF7), PACKET_MS, LOADED) == FAIR_PASS) {
+      if (offer(f, sender(0xAA, 0xF7), true)) {
         heavy_pass++;
-      } else {
-        heavy_drop++;
       }
       if (s % 10 == 0) {
         for (uint8_t i = 1; i <= 9; i++) {
-          if (f.check(sender(i, 0x44), PACKET_MS, LOADED) == FAIR_DROP) {
+          if (!offer(f, sender(i, 0x44), true)) {
             light_drop++;
           }
         }
       }
     }
     CHECK(light_drop == 0);
-    CHECK(heavy_drop > 0);
-    CHECK(heavy_pass > 0);
-    // The heavy source's limit is twice what the others average: each light source sent 5 floods,
-    // so 10 floods' airtime. What it was forwarded stays within that.
+    // Each light source sent 5 floods, so the heavy one's limit is 10 floods' airtime.
     int heavy = f.busiest(0);
     CHECK(heavy >= 0);
     CHECK(f.sourceAt(heavy).sameAs(sender(0xAA, 0xF7)));
@@ -111,21 +135,18 @@ int main() {
     CHECK(f.shareAt(heavy) == 5 * PACKET_MS * FAIR_HEADROOM);
     CHECK(f.forwardedAt(heavy) <= f.shareAt(heavy));
     CHECK(heavy_pass == 10);
-    CHECK(f.n_drop == (uint32_t)heavy_drop);
-    CHECK(f.saved_ms == (uint32_t)heavy_drop * PACKET_MS);
   }
 
-  // Alone on the channel: no limit. Once another source appears, the first is held to twice the
-  // newcomer's demand, here the floor; the newcomer passes.
+  // Alone: no limit. Once another source appears, the first is held to twice the newcomer's demand,
+  // here the floor; the newcomer passes.
   {
     SourceFairness f;
     f.update(1000);
     for (int i = 0; i < 40; i++) {
-      CHECK(f.check(sender(0x01, 0xF7), PACKET_MS, LOADED) == FAIR_PASS);
+      CHECK(offer(f, sender(0x01, 0xF7), true));
     }
-    CHECK(f.n_drop == 0);
-    CHECK(f.check(sender(0x02, 0xF7), PACKET_MS, LOADED) == FAIR_PASS);
-    CHECK(f.check(sender(0x01, 0xF7), PACKET_MS, LOADED) == FAIR_DROP);
+    CHECK(offer(f, sender(0x02, 0xF7), true));
+    CHECK(!offer(f, sender(0x01, 0xF7), true));
     CHECK(f.shareAt(f.busiest(0)) == FAIR_FLOOR_MS);
   }
 
@@ -134,29 +155,17 @@ int main() {
     SourceFairness f;
     f.update(1000);
     for (uint8_t i = 1; i <= 20; i++) {
-      f.check(sender(i, 0x44), PACKET_MS, LOADED);
+      offer(f, sender(i, 0x44), true);
     }
-    // The others average one packet each; with headroom 2 that is 500 ms, below the floor.
+    // The others average one flood each; twice that is 500 ms, below the floor of 1500 ms. Source 01
+    // already had 250 ms forwarded: five more fit.
     int passed = 0;
     for (int i = 0; i < 10; i++) {
-      if (f.check(sender(0x01, 0x44), PACKET_MS, LOADED) == FAIR_PASS) {
+      if (offer(f, sender(0x01, 0x44), true)) {
         passed++;
       }
     }
-    // Source 01 already had 250 ms; the floor lets it reach 1500 ms: five more.
     CHECK(passed == 5);
-  }
-
-  // Demand noted from an earlier drop counts against the share but not as forwarded.
-  {
-    SourceFairness f;
-    f.update(1000);
-    f.noteDemand(sender(0x01, 0xF7), PACKET_MS);
-    int index = f.busiest(0);
-    CHECK(index >= 0);
-    CHECK(f.demandAt(index) == PACKET_MS);
-    CHECK(f.forwardedAt(index) == 0);
-    CHECK(f.n_pass == 0);
   }
 
   // The window slides: a minute later the heavy source's airtime has aged out and it passes again.
@@ -165,16 +174,16 @@ int main() {
     uint32_t now = 1000;
     f.update(now);
     for (uint8_t i = 1; i <= 9; i++) {
-      f.check(sender(i, 0x44), PACKET_MS, LOADED);
+      offer(f, sender(i, 0x44), true);
     }
     for (int i = 0; i < 30; i++) {
-      f.check(sender(0xAA, 0xF7), PACKET_MS, LOADED);
+      offer(f, sender(0xAA, 0xF7), true);
     }
-    CHECK(f.check(sender(0xAA, 0xF7), PACKET_MS, LOADED) == FAIR_DROP);
+    CHECK(f.overLimit(sender(0xAA, 0xF7), PACKET_MS));
     now += RESERVE_WINDOW_MS + RESERVE_SLOT_MS;
     f.update(now);
     CHECK(f.activeSources() == 0);
-    CHECK(f.check(sender(0xAA, 0xF7), PACKET_MS, LOADED) == FAIR_PASS);
+    CHECK(!f.overLimit(sender(0xAA, 0xF7), PACKET_MS));
   }
 
   // Table full: a new source replaces the lightest, never the busiest.
@@ -182,16 +191,14 @@ int main() {
     SourceFairness f;
     f.update(1000);
     for (int i = 0; i < 10; i++) {
-      f.check(sender(0xAA, 0xF7), PACKET_MS, QUIET);
+      f.record(sender(0xAA, 0xF7), PACKET_MS, true);
     }
     for (int i = 0; i < FAIR_SOURCES - 1; i++) {
-      f.check(key(0x10000000UL + i), PACKET_MS, QUIET);
-      f.check(key(0x10000000UL + i), PACKET_MS, QUIET);
+      f.record(key(0x10000000UL + i), PACKET_MS, true);
+      f.record(key(0x10000000UL + i), PACKET_MS, true);
     }
-    // Full now. One more with a single packet each time: each replaces another newcomer or a
-    // two-packet key, never 0xAA.
     for (int i = 0; i < 5; i++) {
-      f.check(key(0x20000000UL + i), PACKET_MS, QUIET);
+      f.record(key(0x20000000UL + i), PACKET_MS, true);
     }
     CHECK(f.activeSources() == FAIR_SOURCES);
     int top = f.busiest(0);
@@ -200,51 +207,102 @@ int main() {
     CHECK(f.demandAt(top) == 10 * PACKET_MS);
   }
 
-  // busiest(): ranks by demand, -1 past the last active source.
+  // busiest(): ranks by demand, each source once (ties too), -1 past the last.
   {
     SourceFairness f;
     f.update(1000);
-    for (int i = 0; i < 3; i++) f.check(sender(0x03, 0x44), PACKET_MS, QUIET);
-    for (int i = 0; i < 5; i++) f.check(sender(0x05, 0x44), PACKET_MS, QUIET);
-    f.check(sender(0x01, 0x44), PACKET_MS, QUIET);
+    for (int i = 0; i < 3; i++) f.record(sender(0x03, 0x44), PACKET_MS, true);
+    for (int i = 0; i < 5; i++) f.record(sender(0x05, 0x44), PACKET_MS, true);
+    f.record(sender(0x01, 0x44), PACKET_MS, true);
+    f.record(sender(0x02, 0x44), PACKET_MS, true);
     CHECK(f.sourceAt(f.busiest(0)).sameAs(sender(0x05, 0x44)));
     CHECK(f.sourceAt(f.busiest(1)).sameAs(sender(0x03, 0x44)));
-    CHECK(f.sourceAt(f.busiest(2)).sameAs(sender(0x01, 0x44)));
-    CHECK(f.busiest(3) == -1);
+    int third = f.busiest(2);
+    int fourth = f.busiest(3);
+    CHECK(third >= 0 && fourth >= 0 && third != fourth);
+    CHECK(f.busiest(4) == -1);
   }
 
-  // busiest() with ties lists each source once.
+  // The reserve's three stages at pces.reserve 80: the line is 20 % of the channel (12 s a minute),
+  // heavy sources give way from half of it (6 s).
   {
-    SourceFairness f;
-    f.update(1000);
-    f.check(sender(0x01, 0x44), PACKET_MS, QUIET);
-    f.check(sender(0x02, 0x44), PACKET_MS, QUIET);
-    f.check(sender(0x03, 0x44), PACKET_MS, QUIET);
-    int a = f.busiest(0);
-    int b = f.busiest(1);
-    int c = f.busiest(2);
-    CHECK(a >= 0 && b >= 0 && c >= 0);
-    CHECK(a != b && b != c && a != c);
-    CHECK(f.busiest(3) == -1);
-  }
-
-  // AirtimeReserve::loadPct: the larger of own TX over its allowance and channel over the window.
-  {
-    AirtimeReserve r;
-    uint32_t now = 1000;
-    uint32_t tx = 0;
-    uint32_t rx = 0;
-    r.update(now, tx, rx);
-    for (int s = 0; s < 55; s++) {
-      now += 1000;
-      tx += 100;   // 5.5 s of own TX over the 55 s
-      rx += 200;   // 11 s of decoded packets
-      r.update(now, tx, rx);
+    const uint8_t RESERVE = 80;
+    // Under half the line (4 s busy): even a source far over its limit passes.
+    {
+      AirtimeReserve r;
+      SourceFairness f;
+      uint32_t now = 1000;
+      uint32_t rx = 0;
+      r.update(now, 0, rx);
+      f.update(now);
+      loadChannel(r, &now, &rx, 4000);
+      offerReserve(r, f, RESERVE, sender(0x01, 0x44));
+      for (int i = 0; i < 20; i++) {
+        CHECK(offerReserve(r, f, RESERVE, sender(0xAA, 0xF7)) == RESERVE_PASS);
+      }
+      CHECK(r.n_drop_heavy == 0);
     }
-    // af 1: TX 5500 / 30000 = 18 %, channel (5500 + 11000) / 60000 = 27 %: 27.
-    CHECK(r.loadPct(1.0f) == 27);
-    // af 9: TX 5500 / 6000 = 91 %: 91.
-    CHECK(r.loadPct(9.0f) == 91);
+    // Past half the line (9 s busy): the heavy source is held back, a light one passes.
+    {
+      AirtimeReserve r;
+      SourceFairness f;
+      uint32_t now = 1000;
+      uint32_t rx = 0;
+      r.update(now, 0, rx);
+      f.update(now);
+      loadChannel(r, &now, &rx, 9000);
+      for (uint8_t i = 1; i <= 5; i++) {
+        CHECK(offerReserve(r, f, RESERVE, sender(i, 0x44)) == RESERVE_PASS);
+      }
+      int heavy_drops = 0;
+      for (int i = 0; i < 20; i++) {
+        if (offerReserve(r, f, RESERVE, sender(0xAA, 0xF7)) == RESERVE_DROP_HEAVY) {
+          heavy_drops++;
+        }
+      }
+      // The others average 250 ms, so the floor (1500 ms, six floods) applies: 14 of 20 dropped.
+      CHECK(heavy_drops == 14);
+      CHECK(r.n_drop_heavy == 14);
+      CHECK(offerReserve(r, f, RESERVE, sender(0x06, 0x44)) == RESERVE_PASS);
+      CHECK(r.saved_ms == 14 * PACKET_MS);
+    }
+    // Past the line (13 s busy): every unscoped flood is dropped, light or heavy.
+    {
+      AirtimeReserve r;
+      SourceFairness f;
+      uint32_t now = 1000;
+      uint32_t rx = 0;
+      r.update(now, 0, rx);
+      f.update(now);
+      loadChannel(r, &now, &rx, 13000);
+      CHECK(offerReserve(r, f, RESERVE, sender(0x01, 0x44)) == RESERVE_DROP_CHANNEL);
+      CHECK(r.n_drop_heavy == 0);
+      // Its demand is still counted.
+      CHECK(f.demandAt(f.busiest(0)) == PACKET_MS);
+      CHECK(f.forwardedAt(f.busiest(0)) == 0);
+    }
+    // Reserve 0: off, whatever the load and the source.
+    {
+      AirtimeReserve r;
+      SourceFairness f;
+      uint32_t now = 1000;
+      uint32_t rx = 0;
+      r.update(now, 0, rx);
+      f.update(now);
+      loadChannel(r, &now, &rx, 50000);
+      offerReserve(r, f, 0, sender(0x01, 0x44));
+      for (int i = 0; i < 20; i++) {
+        CHECK(offerReserve(r, f, 0, sender(0xAA, 0xF7)) == RESERVE_PASS);
+      }
+    }
+    // Reserve 100: every unscoped flood dropped, as in 1.1.1.
+    {
+      AirtimeReserve r;
+      SourceFairness f;
+      uint32_t now = 1000;
+      r.update(now, 0, 0);
+      CHECK(offerReserve(r, f, 100, sender(0x01, 0x44)) == RESERVE_DROP_TX);
+    }
   }
 
   if (fails == 0) {

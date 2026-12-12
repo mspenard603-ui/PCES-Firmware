@@ -14,6 +14,10 @@
 //   rarely comes near its own allowance.
 // Scoped floods and direct packets are never dropped here. A reserve of 0 (the default) does nothing.
 //
+// Heavy sources first: from RESERVE_FAIR_FROM_PCT of the way to the line, an unscoped flood whose
+// source is over its fair share (SourceFairness, decided by the caller) is dropped already; at the
+// line every unscoped flood is. So as the load rises, the busiest unscoped senders give way first.
+//
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_reserve.cpp).
 
 #include <stdint.h>
@@ -22,12 +26,14 @@
 #define RESERVE_SLOT_MS      10000UL
 #define RESERVE_WINDOW_MS    (RESERVE_SLOTS * RESERVE_SLOT_MS)   // the last 50 to 60 s
 #define RESERVE_MAX_PCT      100
+#define RESERVE_FAIR_FROM_PCT 50   // heavy sources are held back from half the way to the line
 
 // Why an unscoped flood was dropped.
 enum ReserveVerdict : uint8_t {
   RESERVE_PASS = 0,
   RESERVE_DROP_TX = 1,        // own TX near the duty-cycle allowance
   RESERVE_DROP_CHANNEL = 2,   // channel near full
+  RESERVE_DROP_HEAVY = 3,     // past half the way to the line, and its source over its fair share
 };
 
 class AirtimeReserve {
@@ -46,6 +52,7 @@ public:
   uint32_t n_fwd_unscoped;
   uint32_t n_drop_tx;
   uint32_t n_drop_channel;
+  uint32_t n_drop_heavy;
   uint32_t saved_ms;           // estimated airtime of the dropped floods
 
   AirtimeReserve() { clear(); }
@@ -62,11 +69,8 @@ public:
   // Own TX allowance for the window at a duty cycle of 1 / (1 + airtime_factor).
   static uint32_t txAllowance(float airtime_factor);
 
-  // The load in percent: the larger of own TX against its allowance and the channel against the
-  // window (the two figures above). pces.fair compares it with its load line.
-  uint8_t loadPct(float airtime_factor) const;
-
-  // The decision for one unscoped flood of est_ms airtime, with pct % reserved. Counts it.
-  ReserveVerdict checkUnscoped(uint8_t pct, float airtime_factor, uint32_t est_ms);
+  // The decision for one unscoped flood of est_ms airtime, with pct % reserved. heavy says whether
+  // its source is over its fair share (SourceFairness::overLimit). Counts it.
+  ReserveVerdict checkUnscoped(uint8_t pct, float airtime_factor, uint32_t est_ms, bool heavy = false);
   void countScoped() { n_fwd_scoped++; }
 };

@@ -14,6 +14,7 @@ void AirtimeReserve::clear() {
   n_fwd_unscoped = 0;
   n_drop_tx = 0;
   n_drop_channel = 0;
+  n_drop_heavy = 0;
   saved_ms = 0;
 }
 
@@ -70,50 +71,49 @@ uint32_t AirtimeReserve::txAllowance(float airtime_factor) {
   return (uint32_t)(RESERVE_WINDOW_MS / (1.0f + airtime_factor));
 }
 
-static uint32_t percentOf(uint32_t used, uint32_t allowance) {
-  if (allowance == 0) {
-    return 100;
-  }
-  uint32_t pct = (uint32_t)((uint64_t)used * 100 / allowance);
-  if (pct > 100) {
-    pct = 100;
-  }
-  return pct;
-}
+// Where one figure stands after this packet: under half the way to the line, past half the way, or
+// past the line. The line is the airtime used at which only the reserve is left free.
+enum ReserveZone : uint8_t {
+  ZONE_FREE = 0,
+  ZONE_HEAVY_FIRST = 1,
+  ZONE_FULL = 2,
+};
 
-uint8_t AirtimeReserve::loadPct(float airtime_factor) const {
-  uint32_t tx_pct = percentOf(txUsed(), txAllowance(airtime_factor));
-  uint32_t channel_pct = percentOf(channelUsed(), RESERVE_WINDOW_MS);
-  if (tx_pct > channel_pct) {
-    return (uint8_t)tx_pct;
-  }
-  return (uint8_t)channel_pct;
-}
-
-// True when what is left of the allowance after this packet would cut into the reserve.
-static bool cutsIntoReserve(uint32_t allowance, uint32_t used, uint8_t pct, uint32_t est_ms) {
-  uint32_t remaining = 0;
-  if (allowance > used) {
-    remaining = allowance - used;
-  }
+static ReserveZone zoneOf(uint32_t allowance, uint32_t used, uint8_t pct, uint32_t est_ms) {
   uint32_t reserve = (uint32_t)((uint64_t)allowance * pct / 100);
-  return remaining < (uint64_t)reserve + est_ms;
+  uint32_t line = allowance - reserve;
+  uint64_t after = (uint64_t)used + est_ms;
+  if (after > line) {
+    return ZONE_FULL;
+  }
+  if (after > (uint64_t)line * RESERVE_FAIR_FROM_PCT / 100) {
+    return ZONE_HEAVY_FIRST;
+  }
+  return ZONE_FREE;
 }
 
-ReserveVerdict AirtimeReserve::checkUnscoped(uint8_t pct, float airtime_factor, uint32_t est_ms) {
+ReserveVerdict AirtimeReserve::checkUnscoped(uint8_t pct, float airtime_factor, uint32_t est_ms, bool heavy) {
   if (pct > RESERVE_MAX_PCT) {
     pct = RESERVE_MAX_PCT;
   }
   if (pct > 0) {
-    if (cutsIntoReserve(txAllowance(airtime_factor), txUsed(), pct, est_ms)) {
+    ReserveZone tx_zone = zoneOf(txAllowance(airtime_factor), txUsed(), pct, est_ms);
+    ReserveZone channel_zone = zoneOf(RESERVE_WINDOW_MS, channelUsed(), pct, est_ms);
+    if (tx_zone == ZONE_FULL) {
       n_drop_tx++;
       saved_ms += est_ms;
       return RESERVE_DROP_TX;
     }
-    if (cutsIntoReserve(RESERVE_WINDOW_MS, channelUsed(), pct, est_ms)) {
+    if (channel_zone == ZONE_FULL) {
       n_drop_channel++;
       saved_ms += est_ms;
       return RESERVE_DROP_CHANNEL;
+    }
+    bool heavy_first = tx_zone == ZONE_HEAVY_FIRST || channel_zone == ZONE_HEAVY_FIRST;
+    if (heavy_first && heavy) {
+      n_drop_heavy++;
+      saved_ms += est_ms;
+      return RESERVE_DROP_HEAVY;
     }
   }
   n_fwd_unscoped++;

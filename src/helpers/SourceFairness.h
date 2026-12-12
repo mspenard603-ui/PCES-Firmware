@@ -1,14 +1,17 @@
 #pragma once
 
-// Per-source fairness for floods (pces.fair). When the channel is loaded, each source is forwarded at
-// most twice what the other sources average (and always at least FAIR_FLOOR_MS), so one chatty node
-// (an advert every few minutes, a retry loop, a bot) can't crowd out everyone else. See
-// docs/pces/fairness.md.
+// Per-source fairness for the airtime reserve (pces.reserve, docs/pces/region_reserve.md). It keeps,
+// per source of unscoped floods, what the source asked this repeater to forward over the last minute
+// and what was forwarded. A source is over its fair share when it has been forwarded more than twice
+// what the other sources average (and at least FAIR_FLOOR_MS); the reserve drops such a source's
+// floods before anyone else's as the load rises, so one chatty node (an advert every few minutes, a
+// retry loop, a bot) gives way first.
 //
 // A source is whatever the packet says about its sender (FairSource): a public key prefix where the
 // packet carries the key, otherwise a one-byte hash together with the first relay the flood went
 // through. Two senders that share both land in one bucket and share its allowance; nothing is
-// blocked outright, and only while the bucket is over its share on a loaded channel.
+// blocked outright, and only while the bucket is over its share on a loaded channel. This class only
+// keeps the figures; AirtimeReserve::checkUnscoped makes the decision.
 //
 // The window is the airtime reserve's: RESERVE_SLOTS slots of RESERVE_SLOT_MS, sliding.
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_fairness.cpp).
@@ -21,9 +24,8 @@
 #define FAIR_RELAY_MAX      3        // bytes of the first relay's hash (MeshCore path hashes are 1 to 3)
 #define FAIR_HEADROOM       2        // a source may take this many times what the others average
 #define FAIR_FLOOR_MS       1500UL   // every source may always use this much airtime in the window
-#define FAIR_MAX_PCT        100
 
-// What kind of identity a FairSource holds. The letters are what `get pces.fair.top` prints.
+// What kind of identity a FairSource holds. The letters are what `get pces.reserve.top` prints.
 enum FairKind : uint8_t {
   FAIR_KIND_NONE = 0,
   FAIR_KIND_KEY = 'K',       // a public key prefix (adverts, anonymous requests): exact
@@ -49,16 +51,11 @@ struct FairSource {
 
 #define FAIR_TEXT_SIZE  (2 + 2 * FAIR_ID_MAX + 1 + 2 * FAIR_RELAY_MAX + 1)
 
-enum FairVerdict : uint8_t {
-  FAIR_PASS = 0,
-  FAIR_DROP = 1,
-};
-
 class SourceFairness {
   struct Entry {
     FairSource source;
     uint16_t demand[RESERVE_SLOTS];      // airtime of the floods it asked us to forward, per slot
-    uint16_t forwarded[RESERVE_SLOTS];   // of that, what this check let through
+    uint16_t forwarded[RESERVE_SLOTS];   // of that, what was let through
   };
   Entry _entries[FAIR_SOURCES];
   uint8_t _open;                         // index of the open slot
@@ -68,24 +65,23 @@ class SourceFairness {
   int find(const FairSource& source) const;
   int findOrAdd(const FairSource& source);
 
-public:
-  // Counters since boot (RAM only).
-  uint32_t n_pass;
-  uint32_t n_drop;
-  uint32_t saved_ms;      // estimated airtime of the dropped floods
+  uint32_t shareFor(const FairSource& source) const;
 
+public:
   SourceFairness() { clear(); }
   void clear();
 
   // Moves the window up to now. Call it often (every loop).
   void update(uint32_t now_ms);
 
-  // A flood from this source that an earlier check dropped: it still counts as the source's demand.
-  void noteDemand(const FairSource& source, uint32_t est_ms);
+  // Whether forwarding one more flood of est_ms airtime would take this source over its fair share.
+  // Changes nothing.
+  bool overLimit(const FairSource& source, uint32_t est_ms) const;
 
-  // The decision for one flood of est_ms airtime. loaded says whether the channel is over the
-  // operator's load line; when it isn't, every flood passes (and is counted).
-  FairVerdict check(const FairSource& source, uint32_t est_ms, bool loaded);
+  // Counts one flood of est_ms airtime as this source's demand, and as forwarded if it was. Call it
+  // for every unscoped flood after the decision, dropped ones too, so a held-back source can't clear
+  // its record by being held back.
+  void record(const FairSource& source, uint32_t est_ms, bool forwarded);
 
   int activeSources() const;       // sources with any demand in the window
   uint32_t totalDemand() const;
