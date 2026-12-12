@@ -8,8 +8,8 @@ name: PCES Release
 # The notes come from tools/release/release-notes.md.in (English, the only text to edit). Translations
 # cost an API call per language, so they are made only when asked: Run workflow with "Translate the
 # release notes" ticked (a pushed tag never translates). tools/release/translate_notes.py then
-# translates the English into Spanish, French, German and Japanese with the repository secret
-# ANTHROPIC_API_KEY; each language is a section that opens on a click, above the English. Edits made
+# translates the English into Spanish, French, German, Japanese and Mandarin (Simplified Chinese)
+# with the repository secret ANTHROPIC_API_KEY; each language is a section that opens on a click, above the English. Edits made
 # on the draft itself are not translated.
 #
 # Builds are reproducible: SOURCE_DATE_EPOCH is the time of the last commit that changed anything
@@ -32,7 +32,7 @@ on:
         description: 'New release tag, vX.Y.Z-pces_vA.B.C (made on the chosen branch''s newest commit)'
         required: true
       translate:
-        description: 'Translate the release notes (Spanish, French, German, Japanese; uses the Claude API, costs per run)'
+        description: 'Translate the release notes (Spanish, French, German, Japanese, Mandarin; uses the Claude API, costs per run)'
         type: boolean
         default: false
 
@@ -162,7 +162,7 @@ jobs:
 
       - name: Translate the Release Notes
         # Only when Run workflow was started with "Translate the release notes" ticked. Spanish, French,
-        # German and Japanese from tools/release/release-notes.md.in, by the Claude API (repository
+        # German, Japanese and Mandarin from tools/release/release-notes.md.in, by the Claude API (repository
         # secret ANTHROPIC_API_KEY). A language that fails is left out with a warning; when none comes
         # through (e.g. no credit on the API account) the run stops here, before the tag and the draft.
         if: inputs.translate

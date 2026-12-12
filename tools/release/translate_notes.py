@@ -55,6 +55,10 @@ LANGUAGES = [
     Language("ja", "日本語", "日本語（機械翻訳）", "Japanese",
              "Polite です/ます style. Keep English technical terms in Latin letters where Japanese "
              "radio and software users would (LoRa, MeshCore, OTA, CLI, SNR)."),
+    Language("zh", "简体中文", "简体中文（机器翻译）", "Mandarin Chinese, written in Simplified Chinese characters",
+             "Standard written Mandarin (Mainland usage), simplified characters, '你' for the reader, "
+             "full-width Chinese punctuation in Chinese sentences. Keep English technical terms in Latin "
+             "letters where Chinese radio and software users would (LoRa, MeshCore, OTA, CLI, SNR)."),
 ]
 
 SYSTEM_PROMPT = """\
