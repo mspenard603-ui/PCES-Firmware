@@ -71,6 +71,24 @@ With a .mota file in hand you now need to push the update out to your repeater. 
 
 Specification documents: [docs/pces](https://github.com/mspenard603-ui/PCES-Firmware/tree/main/docs/pces).
 
+## Airtime Reserve for Regions
+ When the channel gets busy, every flood competes for the same airtime. With `set pces.reserve <percent>`, a
+repeater keeps that share of its airtime for scoped floods: under load it stops repeating unscoped
+floods first, so traffic between nodes that set a region keeps getting through.
+
+```
+drop if  allowance - used  <  allowance × percent / 100  +  this packet's airtime
+```
+## Commands
+
+| COMMANDS | |
+|---|---|
+| `get pces.reserve` | `> 0` (the percent) |
+| `set pces.reserve <0-100>` | saved in `/pces_ls` (5th byte; a shorter file from an older build reads as 0) |
+| `get pces.reserve.stats` | `> reserve=80% scoped=812 unscoped=95 drop_tx=0 drop_ch=1043 saved=214500ms tx=1180/30000ms ch=9400/60000ms` |
+
+Specification documents: [docs/pces](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/region_reserve.md).
+
 ## New For This Release
 
 - Airtime Reserve for Regions
