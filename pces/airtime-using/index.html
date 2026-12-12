@@ -1,0 +1,1656 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the open source MeshCore firmware">
+      
+      
+      
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/airtime-using/">
+      
+      
+        <link rel="prev" href="../PCES_protocol_spec/">
+      
+      
+        <link rel="next" href="../fairness/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Managing a busy channel: pces.reserve and pces.fair, step by step - MeshCore Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../_stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#managing-a-busy-channel-pcesreserve-and-pcesfair-step-by-step" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MeshCore Docs" class="md-header__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MeshCore Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Managing a busy channel: pces.reserve and pces.fair, step by step
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MeshCore Docs" class="md-nav__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    MeshCore Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli_commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../companion_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kiss_modem_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MeshCore KISS Modem Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nrf52_power_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    nRF52 Power Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../number_allocations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Number Allocations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../packet_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../payloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Payload Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../qr_codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QR Codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../radio_presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radio Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stats_binary_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stats Binary Frame Structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terminal_chat_cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Chat CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path Computation Element Service (PCES)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managing a busy channel: pces.reserve and pces.fair, step by step
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managing a busy channel: pces.reserve and pces.fair, step by step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-a-repeater-does-with-a-flood" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What a repeater does with a flood
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-how-busy-is-the-channel-read-the-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. How busy is the channel? Read the load
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-region-codes-scoped-and-unscoped-floods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Region codes: scoped and unscoped floods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-pcesreserve-keep-room-for-scoped-floods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. pces.reserve: keep room for scoped floods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-pcesfair-one-chatty-node-shouldnt-crowd-out-the-rest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. pces.fair: one chatty node shouldn't crowd out the rest
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. pces.fair: one chatty node shouldn&#39;t crowd out the rest">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-source-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a "source" is
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-setting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The setting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-much-is-too-much" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How much is "too much"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-safety-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two safety rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#watch-before-you-set-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Watch before you set it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-both-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Both together
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-recipes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Recipes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-what-this-cant-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. What this can't do
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fairness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-source fairness for floods (pces.fair)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Link Statistics (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Channel Load (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Updating repeater firmware over the mesh (how to use it)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh: protocol specification (draft v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_reserve/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airtime reserve for region-scoped floods (pces.reserve)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-a-repeater-does-with-a-flood" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What a repeater does with a flood
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-how-busy-is-the-channel-read-the-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. How busy is the channel? Read the load
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-region-codes-scoped-and-unscoped-floods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Region codes: scoped and unscoped floods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-pcesreserve-keep-room-for-scoped-floods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. pces.reserve: keep room for scoped floods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-pcesfair-one-chatty-node-shouldnt-crowd-out-the-rest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. pces.fair: one chatty node shouldn't crowd out the rest
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. pces.fair: one chatty node shouldn&#39;t crowd out the rest">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-source-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a "source" is
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-setting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The setting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-much-is-too-much" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How much is "too much"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-safety-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two safety rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#watch-before-you-set-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Watch before you set it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-both-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Both together
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-recipes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Recipes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-what-this-cant-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. What this can't do
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/airtime-using.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="managing-a-busy-channel-pcesreserve-and-pcesfair-step-by-step">Managing a busy channel: <code>pces.reserve</code> and <code>pces.fair</code>, step by step</h1>
+<p>This guide walks through the two PCES settings that decide which floods a repeater stops repeating
+when its channel gets busy. It starts from what a repeater does with a flood, and builds up one idea at
+a time, with numbers. The full specifications are <a href="../region_reserve/">region_reserve.md</a> and
+<a href="../fairness/">fairness.md</a>; you don't need them to follow this.</p>
+<p>Both settings are off by default. Turning them on sends nothing on air: they only change which floods
+this repeater passes on.</p>
+<h2 id="1-what-a-repeater-does-with-a-flood">1. What a repeater does with a flood</h2>
+<p>A <em>flood</em> is a packet meant to spread across the mesh: an advert, a channel message, a message to a
+node whose route isn't known yet. Each repeater that hears a new flood repeats it once, so it spreads
+hop by hop.</p>
+<p>Every repeat costs <strong>airtime</strong>: the time the repeater's radio is transmitting. A short flood at the
+common US settings (SF7, 62.5 kHz) takes about a quarter of a second. Only one radio in range can
+transmit at a time without the packets colliding, so airtime is the channel's limited resource.</p>
+<p>MeshCore always allows a repeater to <em>not</em> repeat a flood. Other repeaters may still pass it on, so
+dropping a flood here doesn't stop it everywhere; it stops this repeater spending airtime on it.</p>
+<h2 id="2-how-busy-is-the-channel-read-the-load">2. How busy is the channel? Read the load</h2>
+<p>Before changing anything, look. Send this to your repeater (over USB, or remotely as admin):</p>
+<pre><code>get pces.reserve.stats
+</code></pre>
+<p>A typical answer:</p>
+<pre><code>&gt; reserve=0% scoped=812 unscoped=95 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
+</code></pre>
+<p>For now, only the last two figures matter. Both cover the <strong>last minute</strong>:</p>
+<ul>
+<li><code>tx=4200/30000ms</code>: this repeater transmitted for 4.2 s in the last minute. Its allowance is 30 s
+  (with MeshCore's default airtime factor <code>af 1</code>, a repeater may transmit up to half the time). So its
+  own TX is at <strong>14 %</strong> of its allowance.</li>
+<li><code>ch=15600/60000ms</code>: its own TX plus the packets it received and decoded came to 15.6 s of the last
+  60 s. So the channel, as this repeater hears it, was busy <strong>26 %</strong> of the time.</li>
+</ul>
+<p>The <strong>load</strong> is the larger of the two: here <strong>26 %</strong>. Both settings below work from this load.</p>
+<p>How busy is busy? LoRa nodes don't wait for each other in an orderly way, so packets start to collide
+long before the channel is full. Around 20 to 30 % busy, a noticeable share of packets is already being
+lost. Under 10 %, there is nothing to manage: leave both settings off.</p>
+<p>(The <code>ch</code> figure counts only packets this repeater could decode. Collisions and packets too weak to
+decode don't count, so the real channel is a little busier than <code>ch</code> says.)</p>
+<h2 id="3-region-codes-scoped-and-unscoped-floods">3. Region codes: scoped and unscoped floods</h2>
+<p>MeshCore floods can carry a <strong>region code</strong>, such as <code>#nh</code>, set by the sender's app. A flood with one is
+<em>scoped</em>; a flood without one is <em>unscoped</em>. Nodes that haven't set a region, and older firmware, send
+unscoped floods.</p>
+<p>A repeater can tell the two apart. That is all <code>pces.reserve</code> needs.</p>
+<h2 id="4-pcesreserve-keep-room-for-scoped-floods">4. <code>pces.reserve</code>: keep room for scoped floods</h2>
+<p><strong>The idea:</strong> when the channel gets busy, stop repeating unscoped floods first, so scoped traffic keeps
+getting through.</p>
+<p><strong>The setting</strong> is the share of airtime to <em>keep free</em>, in percent. Unscoped floods are dropped once
+less than that is free:</p>
+<pre><code>set pces.reserve 80
+</code></pre>
+<p>means "keep 80 % free for scoped floods": unscoped floods are repeated while the load is under
+<strong>20 %</strong>, and dropped above it. Scoped floods are never dropped by this setting.</p>
+<table>
+<thead>
+<tr>
+<th><code>pces.reserve</code></th>
+<th>unscoped floods stop at a load of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>never (off)</td>
+</tr>
+<tr>
+<td>70</td>
+<td>30 %</td>
+</tr>
+<tr>
+<td>80</td>
+<td>20 %</td>
+</tr>
+<tr>
+<td>90</td>
+<td>10 %</td>
+</tr>
+<tr>
+<td>100</td>
+<td>0 %: no unscoped flood is ever repeated</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Worked example.</strong> The load from step 2 is 26 %.</p>
+<ul>
+<li>With <code>pces.reserve 70</code> (line at 30 %): 26 % is under the line. Every flood is repeated.</li>
+<li>With <code>pces.reserve 80</code> (line at 20 %): 26 % is over the line. Unscoped floods are dropped; scoped
+  floods are repeated. As the channel quietens below 20 %, unscoped floods are repeated again.</li>
+</ul>
+<p><strong>Check it</strong> after a while with <code>get pces.reserve.stats</code>: <code>drop_tx</code> and <code>drop_ch</code> count the unscoped
+floods it dropped (by which of the two figures), and <code>saved</code> the airtime that saved.</p>
+<p><strong>When it helps:</strong> your area uses region codes, and unscoped traffic from outside or from unconfigured
+nodes is crowding the channel. If nobody near you sets a region, everything is unscoped and this setting
+would just drop floods: leave it off.</p>
+<h2 id="5-pcesfair-one-chatty-node-shouldnt-crowd-out-the-rest">5. <code>pces.fair</code>: one chatty node shouldn't crowd out the rest</h2>
+<p><strong>The idea:</strong> some floods come from a node that sends far too many: a node advertising every few
+minutes, an app stuck retrying, a bot. When the channel is busy, hold that node back to a fair amount,
+and leave everyone else alone.</p>
+<h3 id="what-a-source-is">What a "source" is</h3>
+<p>The repeater can't read most packets (they're encrypted), so it groups floods by what each packet shows:
+the sender's key for adverts, otherwise a short sender or channel hash plus the first repeater the flood
+passed through. Each group is a <strong>source</strong>. You'll see them in <code>get pces.fair.top</code> as, for example,
+<code>K:1F2E3D4C</code> (an advert key) or <code>S:7C&gt;F7</code> (sender 7C, first relayed by F7).</p>
+<h3 id="the-setting">The setting</h3>
+<p><code>pces.fair</code> is the load at which fairness <strong>starts</strong>, in percent:</p>
+<pre><code>set pces.fair 25
+</code></pre>
+<p>means "below 25 % load, repeat everything; above it, hold back sources that send too much".</p>
+<p>Note the two settings count in opposite directions: <code>pces.reserve</code> names the share to keep <em>free</em>,
+<code>pces.fair</code> names the <em>load</em> where it starts. <code>pces.reserve 75</code> and <code>pces.fair 25</code> start at about the
+same load.</p>
+<h3 id="how-much-is-too-much">How much is "too much"</h3>
+<p>Each source's limit is <strong>twice what the other sources average</strong> over the last minute. A source under its
+limit is always repeated. A source over it has its further floods dropped until it is back under.</p>
+<p>Step by step, with every flood taking 250 ms. In the last minute the repeater was asked to repeat
+floods from five sources:</p>
+<table>
+<thead>
+<tr>
+<th>source</th>
+<th>floods in the last minute</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A (a node stuck re-advertising)</td>
+<td>40</td>
+</tr>
+<tr>
+<td>B</td>
+<td>6</td>
+</tr>
+<tr>
+<td>C</td>
+<td>4</td>
+</tr>
+<tr>
+<td>D</td>
+<td>2</td>
+</tr>
+<tr>
+<td>E</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
+<p>Take A. The <em>other</em> four sent 6, 4, 2 and 8: an average of 5. Twice that is <strong>10</strong>. So A gets 10
+of its 40 floods repeated, and 30 are dropped.</p>
+<p>Take E. The others sent 40, 6, 4 and 2: an average of 13. Twice that is 26. E sent 8, well under: all
+repeated. B, C and D are under theirs too.</p>
+<table>
+<thead>
+<tr>
+<th>source</th>
+<th>the other four</th>
+<th>their average</th>
+<th>× 2 = limit</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>6, 4, 2, 8</td>
+<td>5</td>
+<td><strong>10</strong></td>
+<td>10 of 40 repeated</td>
+</tr>
+<tr>
+<td>B</td>
+<td>40, 4, 2, 8</td>
+<td>13.5</td>
+<td>27</td>
+<td>all 6 repeated</td>
+</tr>
+<tr>
+<td>C</td>
+<td>40, 6, 2, 8</td>
+<td>14</td>
+<td>28</td>
+<td>all 4 repeated</td>
+</tr>
+<tr>
+<td>D</td>
+<td>40, 6, 4, 8</td>
+<td>14.5</td>
+<td>29</td>
+<td>all 2 repeated</td>
+</tr>
+<tr>
+<td>E</td>
+<td>40, 6, 4, 2</td>
+<td>13</td>
+<td>26</td>
+<td>all 8 repeated</td>
+</tr>
+</tbody>
+</table>
+<p>Two things to notice:</p>
+<ul>
+<li><strong>Only A is held back.</strong> A's flooding raises the others' averages, so ordinary nodes are nowhere near
+  their limits.</li>
+<li><strong>A can't raise its own limit by sending more</strong>, because its own floods aren't in its average.</li>
+</ul>
+<h3 id="two-safety-rules">Two safety rules</h3>
+<ul>
+<li><strong>A minimum.</strong> Every source may always use 1.5 s of airtime a minute, about 6 short floods. If the
+  others were nearly silent (1 flood each), twice their average would be just 2 floods; A still gets 6.</li>
+<li><strong>Alone, no limit.</strong> A source with no others to compare with is never held back.</li>
+</ul>
+<p>The limits are counted in airtime rather than floods, because a long packet costs several times a short
+one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.</p>
+<h3 id="watch-before-you-set-it">Watch before you set it</h3>
+<p>Sources are counted even with fairness off, so you can see who is busy first:</p>
+<pre><code>get pces.fair.top
+&gt; S:AA&gt;F7 10000/10000/2500 K:1F2E3D4C 2000/2000/6250 C:11&gt;44 1500/1500/6375
+</code></pre>
+<p>Each source shows <strong>demand / forwarded / limit</strong> in milliseconds of the last minute. Here <code>S:AA&gt;F7</code>
+asked for 10 s of airtime, which is four times its limit of 2.5 s. With fairness off (or the load under
+the line) it was all forwarded; with fairness on above the line, its forwarded figure would stop near
+2.5 s. The other two are under their limits.</p>
+<pre><code>get pces.fair.stats
+&gt; fair=25% load=31% sources=14 pass=812 drop=37 saved=9250ms
+</code></pre>
+<p><code>load</code> is the load now (the same figure as step 2), <code>sources</code> the number of sources heard in the last
+minute, and <code>drop</code> / <code>saved</code> what fairness held back since the restart.</p>
+<h2 id="6-both-together">6. Both together</h2>
+<p>The two settings don't override each other. Every flood goes through both, in this order, and has to
+pass both to be repeated:</p>
+<pre><code>flood heard
+   │
+   ▼
+pces.reserve:  is it unscoped, and is the load over the reserve's line?  ── yes ──► dropped
+   │ no
+   ▼
+pces.fair:     is the load over the fairness line, and its source over its limit?  ── yes ──► dropped
+   │ no
+   ▼
+repeated
+</code></pre>
+<p>A flood the reserve drops still counts against its source in fairness, so a flooding node can't use
+the reserve to keep its fairness record clean.</p>
+<p><strong>Worked example.</strong> <code>pces.reserve 80</code> (unscoped stop at 20 %) and <code>pces.fair 25</code>. Three moments:</p>
+<table>
+<thead>
+<tr>
+<th>load</th>
+<th>an unscoped flood from a quiet node</th>
+<th>a scoped flood from a quiet node</th>
+<th>a scoped flood from source A (over its limit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>15 %</td>
+<td>repeated</td>
+<td>repeated</td>
+<td>repeated (both lines are above 15 %)</td>
+</tr>
+<tr>
+<td>22 %</td>
+<td><strong>dropped</strong> by the reserve</td>
+<td>repeated</td>
+<td>repeated (fairness starts at 25 %)</td>
+</tr>
+<tr>
+<td>31 %</td>
+<td><strong>dropped</strong> by the reserve</td>
+<td>repeated</td>
+<td><strong>dropped</strong> by fairness</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-recipes">7. Recipes</h2>
+<ul>
+<li><strong>Quiet channel (load mostly under 10 %):</strong> leave both at 0.</li>
+<li><strong>One misbehaving node, no region codes in use:</strong> <code>set pces.fair 25</code>. Leave <code>pces.reserve</code> at 0.</li>
+<li><strong>Region codes in use, outside traffic crowding in:</strong> <code>set pces.reserve 75</code>. Add <code>set pces.fair 25</code> if
+  <code>get pces.fair.top</code> shows a single source far above the rest.</li>
+<li><strong>Not sure:</strong> watch <code>get pces.reserve.stats</code> and <code>get pces.fair.top</code> over a busy evening first.</li>
+</ul>
+<p>To undo either, set it back to 0:</p>
+<pre><code>set pces.reserve 0
+set pces.fair 0
+</code></pre>
+<p>Settings take effect at once and are kept across restarts. The counters (<code>scoped</code>, <code>drop</code>, <code>saved</code>...)
+start from zero after each restart.</p>
+<h2 id="8-what-this-cant-do">8. What this can't do</h2>
+<ul>
+<li><strong>Stop a flood mesh-wide.</strong> Dropping a flood here only saves this repeater's airtime; other repeaters
+  decide for themselves.</li>
+<li><strong>Stop a deliberate attacker.</strong> The short hashes in most packets can't be checked, so a sender can
+  change them. Fairness handles broken and chatty nodes.</li>
+<li><strong>See the whole channel.</strong> The load counts what this repeater decodes. A noisy site, or collisions,
+  make the real channel busier than the figures say.</li>
+<li><strong>Measured settings.</strong> These are new: the numbers in this guide are arithmetic, not results from a
+  busy mesh yet. Reports of what works are welcome.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.action.edit", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
