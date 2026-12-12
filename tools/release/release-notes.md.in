@@ -78,12 +78,15 @@ When the channel gets busy, every flood competes for the same airtime. With `set
 ```
 drop if  allowance - used  <  allowance × percent / 100  +  this packet's airtime
 ```
+With 'fair' enabled the heaviest airtime flooders will be dropped first. Starting at half of the non-reserve space.
+
 | Commands | |
 |---|---|
-| `get pces.reserve` | `> 0` (the percent) |
-| `set pces.reserve <0-100>` | saved in `/pces_ls` (5th byte; a shorter file from an older build reads as 0) |
-| `get pces.reserve.stats` | `> reserve=80% scoped=812 unscoped=95 drop_tx=0 drop_ch=1043 saved=214500ms tx=1180/30000ms ch=9400/60000ms` |
-
+| `get pces.reserve` |  The set percentage reserved for scoped traffic |
+| `set pces.reserve <0-100>` | Set the percentage of airtime to reserve for scoped traffic |
+| `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | Supplements the reserve by first dropping heavy flooders first  |
+| `get pces.reserve.stats` | `> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms` |
+| `get pces.reserve.top` | `> Sndr:AA>F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11>44 1500/1500/7000ms` (source demand/forwarded/limit) |
 Specification documents: [docs/pces](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/region_reserve.md).
 
 ## New For This Release
