@@ -15,6 +15,9 @@
 > - **Airtime reserve for region codes** (from PCES v1.1.1): `set pces.reserve <percent>` keeps that share of
 >   a repeater's airtime for region-scoped floods; under load it stops repeating unscoped floods first.
 >   Off (0) by default, local only. Idea from ACETyr's forward filter. [Details](docs/pces/region_reserve.md).
+> - **Per-source fairness for floods** (next release): `set pces.fair <load %>`: once the channel is loaded past
+>   that line, each flood source is forwarded at most twice what the other sources average, so one chatty node
+>   can't crowd out the rest. Floods only, off (0) by default, local only. [Details](docs/pces/fairness.md).
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
 > - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
 >   the Heltec V3, RAK4631 and T114 from the next release, the Heltec V4 and RAK3401 too but not yet tested on one): an admin's

@@ -190,6 +190,9 @@ For a V4 already running a MeshCore repeater:
 | `load clear` | empty the load history |
 | `get pces.reserve` / `set pces.reserve <0-100>` | airtime reserve for region-scoped floods: under load, unscoped floods are dropped before scoped ones. Default **0** (off). Saved in `/pces_ls` (5th byte). More in [`docs/pces/region_reserve.md`](docs/pces/region_reserve.md) |
 | `get pces.reserve.stats` | since the restart: scoped / unscoped floods passed, unscoped dropped (by own TX or channel), airtime saved, and the two load figures over their allowances |
+| `get pces.fair` / `set pces.fair <0-100>` | per-source fairness for floods: over this load line (percent, the larger of `tx` and `ch` above), each source is forwarded at most twice what the other sources average. Default **0** (off). Saved in `/pces_ls` (6th byte). More in [`docs/pces/fairness.md`](docs/pces/fairness.md) |
+| `get pces.fair.stats` | the line, the load now, active sources, floods passed / dropped and airtime saved since the restart |
+| `get pces.fair.top` | the three busiest sources in the last minute: demand / forwarded / limit in ms (counted even when off) |
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |
 | `get pces.ota` / `set pces.ota on\|off` | `*_pces_ota` builds only: firmware updates over the mesh. Default **off**; on: answers `0x1E` from an admin, marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
 | `ota status` | `*_pces_ota` builds: what is staged (state, blocks, version), the boot state, and on nRF52 `bl: ok` or why it can't install |

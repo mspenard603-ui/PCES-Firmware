@@ -70,6 +70,26 @@ uint32_t AirtimeReserve::txAllowance(float airtime_factor) {
   return (uint32_t)(RESERVE_WINDOW_MS / (1.0f + airtime_factor));
 }
 
+static uint32_t percentOf(uint32_t used, uint32_t allowance) {
+  if (allowance == 0) {
+    return 100;
+  }
+  uint32_t pct = (uint32_t)((uint64_t)used * 100 / allowance);
+  if (pct > 100) {
+    pct = 100;
+  }
+  return pct;
+}
+
+uint8_t AirtimeReserve::loadPct(float airtime_factor) const {
+  uint32_t tx_pct = percentOf(txUsed(), txAllowance(airtime_factor));
+  uint32_t channel_pct = percentOf(channelUsed(), RESERVE_WINDOW_MS);
+  if (tx_pct > channel_pct) {
+    return (uint8_t)tx_pct;
+  }
+  return (uint8_t)channel_pct;
+}
+
 // True when what is left of the allowance after this packet would cut into the reserve.
 static bool cutsIntoReserve(uint32_t allowance, uint32_t used, uint8_t pct, uint32_t est_ms) {
   uint32_t remaining = 0;

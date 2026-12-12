@@ -62,6 +62,10 @@ public:
   // Own TX allowance for the window at a duty cycle of 1 / (1 + airtime_factor).
   static uint32_t txAllowance(float airtime_factor);
 
+  // The load in percent: the larger of own TX against its allowance and the channel against the
+  // window (the two figures above). pces.fair compares it with its load line.
+  uint8_t loadPct(float airtime_factor) const;
+
   // The decision for one unscoped flood of est_ms airtime, with pct % reserved. Counts it.
   ReserveVerdict checkUnscoped(uint8_t pct, float airtime_factor, uint32_t est_ms);
   void countScoped() { n_fwd_scoped++; }
