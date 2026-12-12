@@ -1351,7 +1351,7 @@ before), turn it off:</p>
 <p>The repeater can't read most packets (they're encrypted), so it groups floods by what each packet shows:
 the sender's key for adverts, otherwise a short sender or channel hash plus the first repeater the flood
 passed through. Each group is a <strong>source</strong>. You'll see them in <code>get pces.reserve.top</code> as, for example,
-<code>K:1F2E3D4C</code> (an advert key) or <code>S:7C&gt;F7</code> (sender 7C, first relayed by F7).</p>
+<code>Key:1F2E3D4C</code> (an advert key) or <code>Sndr:7C&gt;F7</code> (sender 7C, first relayed by F7).</p>
 <h3 id="what-a-fair-share-is">What a fair share is</h3>
 <p>Each source's limit is <strong>twice what the other sources average</strong> over the last minute.</p>
 <p>Step by step, with every flood taking 250 ms. In the last minute the repeater was asked to repeat
@@ -1490,12 +1490,12 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 <h2 id="7-watch-it">7. Watch it</h2>
 <p><strong>Who is busy.</strong> Sources are counted even with the reserve at 0, so you can look before you set it:</p>
 <pre><code>get pces.reserve.top
-&gt; S:AA&gt;F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11&gt;44 1500/1500/7000
+&gt; Sndr:AA&gt;F7 10000/2750/2750 Key:1F2E3D4C 2000/2000/6750 Chan:11&gt;44 1500/1500/7000
 </code></pre>
 <p>The three busiest unscoped sources in the last minute, each as <strong>demand / forwarded / limit</strong> in
 milliseconds. Five sources were heard in the last minute (the other two asked for 1 s each), 15.5 s
-in all. <code>S:AA&gt;F7</code> asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
-twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. <code>K:1F2E3D4C</code> and <code>C:11&gt;44</code>
+in all. <code>Sndr:AA&gt;F7</code> asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
+twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. <code>Key:1F2E3D4C</code> and <code>Chan:11&gt;44</code>
 asked for far less than their limits (the others' averages include AA's 10 s), so they got everything
 they asked for.</p>
 <p><strong>What was dropped.</strong> <code>get pces.reserve.stats</code> counts since the last restart:</p>

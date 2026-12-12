@@ -1294,27 +1294,27 @@ packet is encrypted):</p>
 <tr>
 <td>advert</td>
 <td>the first 4 bytes of the sender's public key</td>
-<td><code>K:1F2E3D4C</code></td>
+<td><code>Key:1F2E3D4C</code></td>
 </tr>
 <tr>
 <td>anonymous request (logins, link stats, load)</td>
 <td>the first 4 bytes of the sender's public key</td>
-<td><code>K:...</code></td>
+<td><code>Key:...</code></td>
 </tr>
 <tr>
 <td>DM, request, response, PATH</td>
 <td>the 1-byte source hash, with the first relay's hash</td>
-<td><code>S:7C&gt;F7</code> (sender 7C, first relay F7)</td>
+<td><code>Sndr:7C&gt;F7</code> (sender 7C, first relay F7)</td>
 </tr>
 <tr>
 <td>channel message or datagram</td>
 <td>the 1-byte channel hash, with the first relay's hash</td>
-<td><code>C:11&gt;44</code></td>
+<td><code>Chan:11&gt;44</code></td>
 </tr>
 <tr>
 <td>anything else (ACK, TRACE, multipart, control, raw)</td>
 <td>the payload type, with the first relay's hash</td>
-<td><code>T:03&gt;F7</code></td>
+<td><code>Type:03&gt;F7</code></td>
 </tr>
 </tbody>
 </table>
@@ -1416,7 +1416,7 @@ limits more lenient.</p>
 </tr>
 <tr>
 <td><code>get pces.reserve.top</code></td>
-<td><code>&gt; S:AA&gt;F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11&gt;44 1500/1500/7000</code></td>
+<td><code>&gt; Sndr:AA&gt;F7 10000/2750/2750 Key:1F2E3D4C 2000/2000/6750 Chan:11&gt;44 1500/1500/7000</code></td>
 </tr>
 </tbody>
 </table>
