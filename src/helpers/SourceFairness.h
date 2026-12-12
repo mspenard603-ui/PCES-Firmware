@@ -25,14 +25,17 @@
 #define FAIR_HEADROOM       2        // a source may take this many times what the others average
 #define FAIR_FLOOR_MS       1500UL   // every source may always use this much airtime in the window
 
-// What kind of identity a FairSource holds. The letters are what `get pces.reserve.top` prints.
+// What kind of identity a FairSource holds. `get pces.reserve.top` prints each with its label:
+// Key, Sndr, Chan, Type.
 enum FairKind : uint8_t {
   FAIR_KIND_NONE = 0,
-  FAIR_KIND_KEY = 'K',       // a public key prefix (adverts, anonymous requests): exact
-  FAIR_KIND_SENDER = 'S',    // the one-byte source hash of a DM, request, response or PATH
-  FAIR_KIND_CHANNEL = 'C',   // the one-byte channel hash of a channel message
-  FAIR_KIND_TYPE = 'T',      // nothing about the sender in the clear: the payload type
+  FAIR_KIND_KEY = 1,         // a public key prefix (adverts, anonymous requests): exact
+  FAIR_KIND_SENDER = 2,      // the one-byte source hash of a DM, request, response or PATH
+  FAIR_KIND_CHANNEL = 3,     // the one-byte channel hash of a channel message
+  FAIR_KIND_TYPE = 4,        // nothing about the sender in the clear: the payload type
 };
+
+#define FAIR_LABEL_MAX  4    // characters in the longest label
 
 struct FairSource {
   uint8_t kind;
@@ -44,12 +47,12 @@ struct FairSource {
   void clear();
   bool sameAs(const FairSource& other) const;
 
-  // Writes the source as text, such as "K:1F2E3D4C" or "S:7C>F7" (sender 7C, first relay F7), into
+  // Writes the source as text, such as "Key:1F2E3D4C" or "Sndr:7C>F7" (sender 7C, first relay F7), into
   // buf of at least FAIR_TEXT_SIZE bytes.
   void format(char* buf) const;
 };
 
-#define FAIR_TEXT_SIZE  (2 + 2 * FAIR_ID_MAX + 1 + 2 * FAIR_RELAY_MAX + 1)
+#define FAIR_TEXT_SIZE  (FAIR_LABEL_MAX + 1 + 2 * FAIR_ID_MAX + 1 + 2 * FAIR_RELAY_MAX + 1)
 
 class SourceFairness {
   struct Entry {

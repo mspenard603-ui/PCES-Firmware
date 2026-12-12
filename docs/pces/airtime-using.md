@@ -112,7 +112,7 @@ So, as the load rises, three stages:
 The repeater can't read most packets (they're encrypted), so it groups floods by what each packet shows:
 the sender's key for adverts, otherwise a short sender or channel hash plus the first repeater the flood
 passed through. Each group is a **source**. You'll see them in `get pces.reserve.top` as, for example,
-`K:1F2E3D4C` (an advert key) or `S:7C>F7` (sender 7C, first relayed by F7).
+`Key:1F2E3D4C` (an advert key) or `Sndr:7C>F7` (sender 7C, first relayed by F7).
 
 ### What a fair share is
 
@@ -178,13 +178,13 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 
 ```
 get pces.reserve.top
-> S:AA>F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11>44 1500/1500/7000
+> Sndr:AA>F7 10000/2750/2750 Key:1F2E3D4C 2000/2000/6750 Chan:11>44 1500/1500/7000
 ```
 
 The three busiest unscoped sources in the last minute, each as **demand / forwarded / limit** in
 milliseconds. Five sources were heard in the last minute (the other two asked for 1 s each), 15.5 s
-in all. `S:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
-twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `K:1F2E3D4C` and `C:11>44`
+in all. `Sndr:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
+twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `Key:1F2E3D4C` and `Chan:11>44`
 asked for far less than their limits (the others' averages include AA's 10 s), so they got everything
 they asked for.
 

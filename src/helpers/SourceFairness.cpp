@@ -26,9 +26,27 @@ bool FairSource::sameAs(const FairSource& other) const {
   return memcmp(relay, other.relay, relay_len) == 0;
 }
 
+static const char* kindLabel(uint8_t kind) {
+  switch (kind) {
+    case FAIR_KIND_KEY:
+      return "Key";
+    case FAIR_KIND_SENDER:
+      return "Sndr";
+    case FAIR_KIND_CHANNEL:
+      return "Chan";
+    case FAIR_KIND_TYPE:
+      return "Type";
+    default:
+      return "?";
+  }
+}
+
 void FairSource::format(char* buf) const {
   char* out = buf;
-  *out++ = (char)kind;
+  const char* label = kindLabel(kind);
+  while (*label) {
+    *out++ = *label++;
+  }
   *out++ = ':';
   out = putHex(out, id, id_len);
   if (relay_len > 0) {

@@ -66,17 +66,30 @@ int main() {
   {
     char text[FAIR_TEXT_SIZE];
     sender(0x7C, 0xF7).format(text);
-    CHECK(strcmp(text, "S:7C>F7") == 0);
+    CHECK(strcmp(text, "Sndr:7C>F7") == 0);
     key(0x1F2E3D4C).format(text);
-    CHECK(strcmp(text, "K:1F2E3D4C") == 0);
+    CHECK(strcmp(text, "Key:1F2E3D4C") == 0);
     FairSource wide = sender(0x01, 0x00);
     wide.relay_len = 3;
     wide.relay[0] = 0xAB;
     wide.relay[1] = 0xCD;
     wide.relay[2] = 0xEF;
     wide.format(text);
-    CHECK(strcmp(text, "S:01>ABCDEF") == 0);
+    CHECK(strcmp(text, "Sndr:01>ABCDEF") == 0);
     CHECK(strlen(text) < FAIR_TEXT_SIZE);
+    FairSource channel = sender(0x11, 0x44);
+    channel.kind = FAIR_KIND_CHANNEL;
+    channel.format(text);
+    CHECK(strcmp(text, "Chan:11>44") == 0);
+    FairSource type = sender(0x03, 0xF7);
+    type.kind = FAIR_KIND_TYPE;
+    type.format(text);
+    CHECK(strcmp(text, "Type:03>F7") == 0);
+    FairSource direct = key(0x01020304);
+    direct.kind = FAIR_KIND_TYPE;
+    direct.id_len = 1;
+    direct.format(text);
+    CHECK(strcmp(text, "Type:01") == 0);
   }
 
   // Same hash through another first relay is another source; same both is the same source.

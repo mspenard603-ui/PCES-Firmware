@@ -76,11 +76,11 @@ packet is encrypted):
 
 | packet | source | text in `pces.reserve.top` |
 |---|---|---|
-| advert | the first 4 bytes of the sender's public key | `K:1F2E3D4C` |
-| anonymous request (logins, link stats, load) | the first 4 bytes of the sender's public key | `K:...` |
-| DM, request, response, PATH | the 1-byte source hash, with the first relay's hash | `S:7C>F7` (sender 7C, first relay F7) |
-| channel message or datagram | the 1-byte channel hash, with the first relay's hash | `C:11>44` |
-| anything else (ACK, TRACE, multipart, control, raw) | the payload type, with the first relay's hash | `T:03>F7` |
+| advert | the first 4 bytes of the sender's public key | `Key:1F2E3D4C` |
+| anonymous request (logins, link stats, load) | the first 4 bytes of the sender's public key | `Key:...` |
+| DM, request, response, PATH | the 1-byte source hash, with the first relay's hash | `Sndr:7C>F7` (sender 7C, first relay F7) |
+| channel message or datagram | the 1-byte channel hash, with the first relay's hash | `Chan:11>44` |
+| anything else (ACK, TRACE, multipart, control, raw) | the payload type, with the first relay's hash | `Type:03>F7` |
 
 A flood heard straight from its sender has no relay yet, and is shown without `>`.
 
@@ -127,7 +127,7 @@ limits more lenient.
 | `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | the heavy-sources-first stage. Default **on**; it only acts while `pces.reserve` is above 0. Saved in `/pces_ls` (6th byte; a shorter file reads as on) |
 | `get pces.reserve.stats` | `> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 airtime_saved=223750ms` |
 | `get pces.reserve.load` | `> 1min_load_tx=1180/30000ms 1min_load_ch=9400/60000ms` |
-| `get pces.reserve.top` | `> S:AA>F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11>44 1500/1500/7000` |
+| `get pces.reserve.top` | `> Sndr:AA>F7 10000/2750/2750 Key:1F2E3D4C 2000/2000/6750 Chan:11>44 1500/1500/7000` |
 
 The stats count since the last restart (RAM only: writing per packet to flash would wear it):
 
