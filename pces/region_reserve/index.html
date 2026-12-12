@@ -1194,12 +1194,12 @@ counters it keeps anyway:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>tx</code></td>
+<td><code>1min_load_tx</code></td>
 <td>its own transmit airtime</td>
 <td>its duty cycle's share of the window: 60 s / (1 + <code>af</code>) — 30 s at the default <code>af 1</code>, 6 s at <code>af 9</code> (10 %)</td>
 </tr>
 <tr>
-<td><code>ch</code></td>
+<td><code>1min_load_ch</code></td>
 <td>its own transmit airtime plus the airtime of the packets it decoded</td>
 <td>the whole window, 60 s</td>
 </tr>
@@ -1273,9 +1273,9 @@ by default; <code>set pces.reserve.fair off</code> turns it off, and the reserve
 </table>
 <p>A LoRa channel shared by unsynchronised nodes loses much of its traffic to collisions well before it is
 half busy, so the channel line is usually the one that matters at <code>af 1</code>; the own-TX line matters at a
-low duty cycle. Start around 70 to 80, watch <code>get pces.reserve.stats</code> for a few hours, and adjust.</p>
-<p>The <code>ch</code> figure counts only packets this node decoded: collisions, packets too weak to decode and
-other users of the band don't count, so the channel is busier than <code>ch</code> says. (The channel-busy share
+low duty cycle. Start around 70 to 80, watch <code>get pces.reserve.load</code> and <code>get pces.reserve.stats</code> for a few hours, and adjust.</p>
+<p>The <code>1min_load_ch</code> figure counts only packets this node decoded: collisions, packets too weak to decode
+and other users of the band don't count, so the channel is busier than it says. (The channel-busy share
 in <code>load</code>, from RSSI samples, sees more of that; it is not used here because it is not sampled with
 <code>powersaving on</code>.)</p>
 <h2 id="heavy-sources-first">Heavy sources first</h2>
@@ -1408,7 +1408,11 @@ limits more lenient.</p>
 </tr>
 <tr>
 <td><code>get pces.reserve.stats</code></td>
-<td><code>&gt; reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms</code></td>
+<td><code>&gt; reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 airtime_saved=223750ms</code></td>
+</tr>
+<tr>
+<td><code>get pces.reserve.load</code></td>
+<td><code>&gt; 1min_load_tx=1180/30000ms 1min_load_ch=9400/60000ms</code></td>
 </tr>
 <tr>
 <td><code>get pces.reserve.top</code></td>
@@ -1418,14 +1422,15 @@ limits more lenient.</p>
 </table>
 <p>The stats count since the last restart (RAM only: writing per packet to flash would wear it):</p>
 <ul>
-<li><code>scoped</code> / <code>unscoped</code>: floods passed by this check (a passed flood can still be held back later,
-  for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)</li>
-<li><code>heavy</code>: unscoped floods dropped in the heavy-sources-first stage</li>
+<li><code>pass_scoped</code> / <code>pass_unscoped</code>: floods passed by this check (a passed flood can still be held back
+  later, for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)</li>
+<li><code>drop_heavy</code>: unscoped floods dropped in the heavy-sources-first stage</li>
 <li><code>drop_tx</code> / <code>drop_ch</code>: unscoped floods dropped past the line, by which figure</li>
-<li><code>saved</code>: the estimated airtime of all the dropped floods</li>
-<li><code>tx</code> / <code>ch</code>: the two figures now, over their allowances. Far below the line, the reserve doesn't engage
-  whatever its value</li>
+<li><code>airtime_saved</code>: the estimated airtime of all the dropped floods</li>
 </ul>
+<p><code>load</code> gives the two figures over the last minute, against their allowances. They are separate from the
+stats because one remote CLI reply holds at most 159 characters. Far below the line, the reserve doesn't
+engage whatever its value.</p>
 <p><code>top</code> lists the three busiest unscoped sources in the window as <strong>demand / forwarded / limit</strong> in ms (<code>-</code>
 when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
 who is busy before choosing a value; the limit only applies in the heavy-sources-first stage.</p>
@@ -1445,7 +1450,8 @@ stats command that shows the gate's inputs. The code is written new.</p>
 <li><strong>A sliding window</strong> of 10-second slots instead of a tumbling 60-second one, so a burst just after the
   window turns over still counts.</li>
 <li><strong>Heavy sources first</strong>, before every unscoped flood is dropped.</li>
-<li><strong>Names:</strong> <code>pces.reserve</code>, <code>pces.reserve.stats</code> and <code>pces.reserve.top</code>, next to the other PCES settings.</li>
+<li><strong>Names:</strong> <code>pces.reserve</code>, <code>pces.reserve.fair</code>, <code>.stats</code>, <code>.load</code> and <code>.top</code>, next to the other PCES
+  settings.</li>
 </ul>
 <h2 id="not-yet-known">Not yet known</h2>
 <ul>
