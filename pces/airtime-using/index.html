@@ -1490,11 +1490,14 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 <h2 id="7-watch-it">7. Watch it</h2>
 <p><strong>Who is busy.</strong> Sources are counted even with the reserve at 0, so you can look before you set it:</p>
 <pre><code>get pces.reserve.top
-&gt; S:AA&gt;F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11&gt;44 1500/1500/6375
+&gt; S:AA&gt;F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11&gt;44 1500/1500/7000
 </code></pre>
 <p>The three busiest unscoped sources in the last minute, each as <strong>demand / forwarded / limit</strong> in
-milliseconds. <code>S:AA&gt;F7</code> asked for 10 s of airtime and was forwarded 2.5 s, its limit: it is being held
-back. The other two are under their limits, so they got everything they asked for.</p>
+milliseconds. Five sources were heard in the last minute (the other two asked for 1 s each), 15.5 s
+in all. <code>S:AA&gt;F7</code> asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
+twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. <code>K:1F2E3D4C</code> and <code>C:11&gt;44</code>
+asked for far less than their limits (the others' averages include AA's 10 s), so they got everything
+they asked for.</p>
 <p><strong>What was dropped.</strong> <code>get pces.reserve.stats</code> counts since the last restart:</p>
 <pre><code>&gt; reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
 </code></pre>
