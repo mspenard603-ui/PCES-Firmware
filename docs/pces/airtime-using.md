@@ -178,12 +178,15 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 
 ```
 get pces.reserve.top
-> S:AA>F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375
+> S:AA>F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11>44 1500/1500/7000
 ```
 
 The three busiest unscoped sources in the last minute, each as **demand / forwarded / limit** in
-milliseconds. `S:AA>F7` asked for 10 s of airtime and was forwarded 2.5 s, its limit: it is being held
-back. The other two are under their limits, so they got everything they asked for.
+milliseconds. Five sources were heard in the last minute (the other two asked for 1 s each), 15.5 s
+in all. `S:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
+twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `K:1F2E3D4C` and `C:11>44`
+asked for far less than their limits (the others' averages include AA's 10 s), so they got everything
+they asked for.
 
 **What was dropped.** `get pces.reserve.stats` counts since the last restart:
 

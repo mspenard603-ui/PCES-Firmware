@@ -127,7 +127,7 @@ limits more lenient.
 | `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | the heavy-sources-first stage. Default **on**; it only acts while `pces.reserve` is above 0. Saved in `/pces_ls` (6th byte; a shorter file reads as on) |
 | `get pces.reserve.stats` | `> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 airtime_saved=223750ms` |
 | `get pces.reserve.load` | `> 1min_load_tx=1180/30000ms 1min_load_ch=9400/60000ms` |
-| `get pces.reserve.top` | `> S:AA>F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375` |
+| `get pces.reserve.top` | `> S:AA>F7 10000/2750/2750 K:1F2E3D4C 2000/2000/6750 C:11>44 1500/1500/7000` |
 
 The stats count since the last restart (RAM only: writing per packet to flash would wear it):
 
