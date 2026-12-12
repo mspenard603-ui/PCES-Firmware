@@ -1250,7 +1250,7 @@ dropping a flood here doesn't stop it everywhere; it stops this repeater spendin
 <pre><code>get pces.reserve.stats
 </code></pre>
 <p>A typical answer:</p>
-<pre><code>&gt; reserve=0% scoped=812 unscoped=95 heavy=0 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
+<pre><code>&gt; reserve=0% fair=on scoped=812 unscoped=95 heavy=0 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
 </code></pre>
 <p>For now, only the last two figures matter. Both cover the <strong>last minute</strong>:</p>
 <ul>
@@ -1316,6 +1316,10 @@ the line, the reserve first holds back just those.</p>
 <p>From <strong>half the line</strong> (10 % load at <code>pces.reserve 80</code>), an unscoped flood is dropped if its <strong>source</strong>
 has already been repeated more than its <strong>fair share</strong> in the last minute. Everyone else's unscoped
 floods are still repeated, until the line.</p>
+<p>This stage is on by default. To have only the line (every unscoped flood dropped past it, nothing
+before), turn it off:</p>
+<pre><code>set pces.reserve.fair off
+</code></pre>
 <p>So, as the load rises, three stages:</p>
 <table>
 <thead>
@@ -1492,7 +1496,7 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 milliseconds. <code>S:AA&gt;F7</code> asked for 10 s of airtime and was forwarded 2.5 s, its limit: it is being held
 back. The other two are under their limits, so they got everything they asked for.</p>
 <p><strong>What was dropped.</strong> <code>get pces.reserve.stats</code> again:</p>
-<pre><code>&gt; reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=212 saved=62250ms tx=4200/30000ms ch=15600/60000ms
+<pre><code>&gt; reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=212 saved=62250ms tx=4200/30000ms ch=15600/60000ms
 </code></pre>
 <ul>
 <li><code>heavy=37</code>: unscoped floods dropped in the heavy-sources-first stage</li>
@@ -1507,6 +1511,7 @@ back. The other two are under their limits, so they got everything they asked fo
 <li><strong>Nobody near you sets a region:</strong> everything is unscoped, so past the line this would drop every
   flood. Leave it off, or use a low value such as <code>50</code> (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources stage acts.</li>
+<li><strong>You want only the hard line, as in PCES v1.1.1:</strong> <code>set pces.reserve.fair off</code>.</li>
 <li><strong>Not sure:</strong> watch <code>get pces.reserve.stats</code> and <code>get pces.reserve.top</code> over a busy evening first.</li>
 </ul>
 <p>To undo:</p>

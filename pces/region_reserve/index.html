@@ -1237,7 +1237,8 @@ An unscoped flood goes through three stages as the figures rise (<code>used</cod
 its allowance and the channel under 10 % busy; between 10 and 20 % it holds back only the heaviest
 unscoped senders; beyond 20 % it drops every unscoped flood. <code>100</code> drops every unscoped flood.</p>
 <p>The full stage is exactly the 1.1.1 behaviour; the heavy-sources-first stage is new, and only ever
-drops floods that 1.1.1 would have repeated from a source sending far more than the others.</p>
+drops floods that 1.1.1 would have repeated from a source sending far more than the others. It is on
+by default; <code>set pces.reserve.fair off</code> turns it off, and the reserve then behaves exactly as in 1.1.1.</p>
 <p><strong>Choosing a value.</strong> The figures need fairly high values to engage on a typical LoRa mesh:</p>
 <table>
 <thead>
@@ -1402,8 +1403,12 @@ limits more lenient.</p>
 <td>saved in <code>/pces_ls</code> (5th byte; a shorter file from an older build reads as 0)</td>
 </tr>
 <tr>
+<td><code>get pces.reserve.fair</code> / <code>set pces.reserve.fair on\|off</code></td>
+<td>the heavy-sources-first stage. Default <strong>on</strong>; it only acts while <code>pces.reserve</code> is above 0. Saved in <code>/pces_ls</code> (6th byte; a shorter file reads as on)</td>
+</tr>
+<tr>
 <td><code>get pces.reserve.stats</code></td>
-<td><code>&gt; reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms</code></td>
+<td><code>&gt; reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms</code></td>
 </tr>
 <tr>
 <td><code>get pces.reserve.top</code></td>
