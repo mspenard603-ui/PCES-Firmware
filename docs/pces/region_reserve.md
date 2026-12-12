@@ -29,8 +29,8 @@ counters it keeps anyway:
 
 | figure | what | allowance |
 |---|---|---|
-| `tx` | its own transmit airtime | its duty cycle's share of the window: 60 s / (1 + `af`) — 30 s at the default `af 1`, 6 s at `af 9` (10 %) |
-| `ch` | its own transmit airtime plus the airtime of the packets it decoded | the whole window, 60 s |
+| `1min_load_tx` | its own transmit airtime | its duty cycle's share of the window: 60 s / (1 + `af`) — 30 s at the default `af 1`, 6 s at `af 9` (10 %) |
+| `1min_load_ch` | its own transmit airtime plus the airtime of the packets it decoded | the whole window, 60 s |
 
 For each figure, **the line** is where only the reserve is left free: `allowance × (100 − percent) / 100`.
 An unscoped flood goes through three stages as the figures rise (`used` includes this packet):
@@ -60,10 +60,10 @@ by default; `set pces.reserve.fair off` turns it off, and the reserve then behav
 
 A LoRa channel shared by unsynchronised nodes loses much of its traffic to collisions well before it is
 half busy, so the channel line is usually the one that matters at `af 1`; the own-TX line matters at a
-low duty cycle. Start around 70 to 80, watch `get pces.reserve.stats` for a few hours, and adjust.
+low duty cycle. Start around 70 to 80, watch `get pces.reserve.load` and `get pces.reserve.stats` for a few hours, and adjust.
 
-The `ch` figure counts only packets this node decoded: collisions, packets too weak to decode and
-other users of the band don't count, so the channel is busier than `ch` says. (The channel-busy share
+The `1min_load_ch` figure counts only packets this node decoded: collisions, packets too weak to decode
+and other users of the band don't count, so the channel is busier than it says. (The channel-busy share
 in `load`, from RSSI samples, sees more of that; it is not used here because it is not sampled with
 `powersaving on`.)
 
@@ -125,18 +125,21 @@ limits more lenient.
 | `get pces.reserve` | `> 0` (the percent) |
 | `set pces.reserve <0-100>` | saved in `/pces_ls` (5th byte; a shorter file from an older build reads as 0) |
 | `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | the heavy-sources-first stage. Default **on**; it only acts while `pces.reserve` is above 0. Saved in `/pces_ls` (6th byte; a shorter file reads as on) |
-| `get pces.reserve.stats` | `> reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms` |
+| `get pces.reserve.stats` | `> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 airtime_saved=223750ms` |
+| `get pces.reserve.load` | `> 1min_load_tx=1180/30000ms 1min_load_ch=9400/60000ms` |
 | `get pces.reserve.top` | `> S:AA>F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375` |
 
 The stats count since the last restart (RAM only: writing per packet to flash would wear it):
 
-- `scoped` / `unscoped`: floods passed by this check (a passed flood can still be held back later,
-  for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)
-- `heavy`: unscoped floods dropped in the heavy-sources-first stage
+- `pass_scoped` / `pass_unscoped`: floods passed by this check (a passed flood can still be held back
+  later, for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)
+- `drop_heavy`: unscoped floods dropped in the heavy-sources-first stage
 - `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure
-- `saved`: the estimated airtime of all the dropped floods
-- `tx` / `ch`: the two figures now, over their allowances. Far below the line, the reserve doesn't engage
-  whatever its value
+- `airtime_saved`: the estimated airtime of all the dropped floods
+
+`load` gives the two figures over the last minute, against their allowances. They are separate from the
+stats because one remote CLI reply holds at most 159 characters. Far below the line, the reserve doesn't
+engage whatever its value.
 
 `top` lists the three busiest unscoped sources in the window as **demand / forwarded / limit** in ms (`-`
 when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
@@ -160,7 +163,8 @@ Different here:
 - **A sliding window** of 10-second slots instead of a tumbling 60-second one, so a burst just after the
   window turns over still counts.
 - **Heavy sources first**, before every unscoped flood is dropped.
-- **Names:** `pces.reserve`, `pces.reserve.stats` and `pces.reserve.top`, next to the other PCES settings.
+- **Names:** `pces.reserve`, `pces.reserve.fair`, `.stats`, `.load` and `.top`, next to the other PCES
+  settings.
 
 ## Not yet known
 

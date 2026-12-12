@@ -2053,16 +2053,21 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       strcpy(reply, "Err - on or off");
     }
   } else if (strcmp(command, "get pces.reserve.stats") == 0) {
-    // tx= own TX in the window / the duty-cycle allowance; ch= own TX + decoded packets / the window.
-    // These are the gate's inputs: far below the allowance, the reserve doesn't engage.
-    // A remote CLI reply has room for 160 characters with its terminator (temp[166] less the 5-byte
-    // header, where remote commands are answered): snprintf keeps large counters from running past it.
+    // The counters since the restart. A remote CLI reply has room for 160 characters with its
+    // terminator (temp[166] less the 5-byte header, where remote commands are answered), so the
+    // one-minute load figures have their own command, and snprintf keeps large counters inside it.
     const size_t REPLY_SIZE = 160;
     const AirtimeReserve& r = airtime_reserve;
-    snprintf(reply, REPLY_SIZE, "> reserve=%d%% fair=%s scoped=%lu unscoped=%lu heavy=%lu drop_tx=%lu drop_ch=%lu saved=%lums tx=%lu/%lums ch=%lu/%lums",
-            (int)reserve_pct, reserve_fair_on ? "on" : "off", (unsigned long)r.n_fwd_scoped, (unsigned long)r.n_fwd_unscoped,
-            (unsigned long)r.n_drop_heavy, (unsigned long)r.n_drop_tx, (unsigned long)r.n_drop_channel,
-            (unsigned long)r.saved_ms,
+    snprintf(reply, REPLY_SIZE,
+             "> reserve=%d%% fair=%s pass_scoped=%lu pass_unscoped=%lu drop_heavy=%lu drop_tx=%lu drop_ch=%lu airtime_saved=%lums",
+             (int)reserve_pct, reserve_fair_on ? "on" : "off", (unsigned long)r.n_fwd_scoped,
+             (unsigned long)r.n_fwd_unscoped, (unsigned long)r.n_drop_heavy, (unsigned long)r.n_drop_tx,
+             (unsigned long)r.n_drop_channel, (unsigned long)r.saved_ms);
+  } else if (strcmp(command, "get pces.reserve.load") == 0) {
+    // The reserve's inputs over the last minute: own TX against the duty-cycle allowance, and own TX
+    // plus decoded packets against the window. Far below the allowance, the reserve doesn't engage.
+    const AirtimeReserve& r = airtime_reserve;
+    sprintf(reply, "> 1min_load_tx=%lu/%lums 1min_load_ch=%lu/%lums",
             (unsigned long)r.txUsed(), (unsigned long)AirtimeReserve::txAllowance(_prefs.airtime_factor),
             (unsigned long)r.channelUsed(), (unsigned long)RESERVE_WINDOW_MS);
   } else if (strcmp(command, "get pces.reserve.top") == 0) {

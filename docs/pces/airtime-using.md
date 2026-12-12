@@ -26,21 +26,21 @@ dropping a flood here doesn't stop it everywhere; it stops this repeater spendin
 Before changing anything, look. Send this to your repeater (over USB, or remotely as admin):
 
 ```
-get pces.reserve.stats
+get pces.reserve.load
 ```
 
 A typical answer:
 
 ```
-> reserve=0% fair=on scoped=812 unscoped=95 heavy=0 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
+> 1min_load_tx=4200/30000ms 1min_load_ch=15600/60000ms
 ```
 
-For now, only the last two figures matter. Both cover the **last minute**:
+Both figures cover the **last minute**:
 
-- `tx=4200/30000ms`: this repeater transmitted for 4.2 s in the last minute. Its allowance is 30 s
+- `1min_load_tx=4200/30000ms`: this repeater transmitted for 4.2 s in the last minute. Its allowance is 30 s
   (with MeshCore's default airtime factor `af 1`, a repeater may transmit up to half the time). So its
   own TX is at **14 %** of its allowance.
-- `ch=15600/60000ms`: its own TX plus the packets it received and decoded came to 15.6 s of the last
+- `1min_load_ch=15600/60000ms`: its own TX plus the packets it received and decoded came to 15.6 s of the last
   60 s. So the channel, as this repeater hears it, was busy **26 %** of the time.
 
 The **load** is the larger of the two: here **26 %**. The rest of this guide works from it.
@@ -49,8 +49,8 @@ How busy is busy? LoRa nodes don't wait for each other in an orderly way, so pac
 long before the channel is full. Around 20 to 30 % busy, a noticeable share of packets is already being
 lost. Under 10 %, there is nothing to manage: leave the setting off.
 
-(The `ch` figure counts only packets this repeater could decode. Collisions and packets too weak to
-decode don't count, so the real channel is a little busier than `ch` says.)
+(The `1min_load_ch` figure counts only packets this repeater could decode. Collisions and packets too
+weak to decode don't count, so the real channel is a little busier than it says.)
 
 ## 3. Region codes: scoped and unscoped floods
 
@@ -185,15 +185,17 @@ The three busiest unscoped sources in the last minute, each as **demand / forwar
 milliseconds. `S:AA>F7` asked for 10 s of airtime and was forwarded 2.5 s, its limit: it is being held
 back. The other two are under their limits, so they got everything they asked for.
 
-**What was dropped.** `get pces.reserve.stats` again:
+**What was dropped.** `get pces.reserve.stats` counts since the last restart:
 
 ```
-> reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=212 saved=62250ms tx=4200/30000ms ch=15600/60000ms
+> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
 ```
 
-- `heavy=37`: unscoped floods dropped in the heavy-sources-first stage
-- `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure crossed it
-- `saved`: the airtime all of that saved this repeater
+- `pass_scoped` / `pass_unscoped`: floods it let through
+- `drop_heavy=37`: unscoped floods dropped in the heavy-sources-first stage
+- `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure crossed it (`tx` own
+  transmitting, `ch` the channel)
+- `airtime_saved`: the airtime all of that saved this repeater
 
 ## 8. Recipes
 
@@ -204,7 +206,7 @@ back. The other two are under their limits, so they got everything they asked fo
   flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources stage acts.
 - **You want only the hard line, as in PCES v1.1.1:** `set pces.reserve.fair off`.
-- **Not sure:** watch `get pces.reserve.stats` and `get pces.reserve.top` over a busy evening first.
+- **Not sure:** watch `get pces.reserve.load` and `get pces.reserve.top` over a busy evening first.
 
 To undo:
 
@@ -212,8 +214,8 @@ To undo:
 set pces.reserve 0
 ```
 
-The setting takes effect at once and is kept across restarts. The counters (`scoped`, `heavy`,
-`saved`...) start from zero after each restart.
+The setting takes effect at once and is kept across restarts. The counters (`pass_scoped`,
+`drop_heavy`, `airtime_saved`...) start from zero after each restart.
 
 ## 9. What this can't do
 
