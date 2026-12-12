@@ -46,7 +46,8 @@ its allowance and the channel under 10 % busy; between 10 and 20 % it holds back
 unscoped senders; beyond 20 % it drops every unscoped flood. `100` drops every unscoped flood.
 
 The full stage is exactly the 1.1.1 behaviour; the heavy-sources-first stage is new, and only ever
-drops floods that 1.1.1 would have repeated from a source sending far more than the others.
+drops floods that 1.1.1 would have repeated from a source sending far more than the others. It is on
+by default; `set pces.reserve.fair off` turns it off, and the reserve then behaves exactly as in 1.1.1.
 
 **Choosing a value.** The figures need fairly high values to engage on a typical LoRa mesh:
 
@@ -123,7 +124,8 @@ limits more lenient.
 |---|---|
 | `get pces.reserve` | `> 0` (the percent) |
 | `set pces.reserve <0-100>` | saved in `/pces_ls` (5th byte; a shorter file from an older build reads as 0) |
-| `get pces.reserve.stats` | `> reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms` |
+| `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | the heavy-sources-first stage. Default **on**; it only acts while `pces.reserve` is above 0. Saved in `/pces_ls` (6th byte; a shorter file reads as on) |
+| `get pces.reserve.stats` | `> reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms` |
 | `get pces.reserve.top` | `> S:AA>F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11>44 1500/1500/6375` |
 
 The stats count since the last restart (RAM only: writing per packet to flash would wear it):

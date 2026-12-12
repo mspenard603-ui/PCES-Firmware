@@ -125,6 +125,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/region_reserve.md)
   uint8_t reserve_pct;       // 0 (off, the default) to 100
   SourceFairness source_fairness;   // the reserve's per-source figures: heavy sources give way first
+  bool reserve_fair_on;      // pces.reserve.fair: the heavy-sources-first stage (default on)
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading

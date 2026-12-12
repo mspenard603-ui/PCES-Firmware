@@ -32,7 +32,7 @@ get pces.reserve.stats
 A typical answer:
 
 ```
-> reserve=0% scoped=812 unscoped=95 heavy=0 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
+> reserve=0% fair=on scoped=812 unscoped=95 heavy=0 drop_tx=0 drop_ch=0 saved=0ms tx=4200/30000ms ch=15600/60000ms
 ```
 
 For now, only the last two figures matter. Both cover the **last minute**:
@@ -91,6 +91,13 @@ the line, the reserve first holds back just those.
 From **half the line** (10 % load at `pces.reserve 80`), an unscoped flood is dropped if its **source**
 has already been repeated more than its **fair share** in the last minute. Everyone else's unscoped
 floods are still repeated, until the line.
+
+This stage is on by default. To have only the line (every unscoped flood dropped past it, nothing
+before), turn it off:
+
+```
+set pces.reserve.fair off
+```
 
 So, as the load rises, three stages:
 
@@ -181,7 +188,7 @@ back. The other two are under their limits, so they got everything they asked fo
 **What was dropped.** `get pces.reserve.stats` again:
 
 ```
-> reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=212 saved=62250ms tx=4200/30000ms ch=15600/60000ms
+> reserve=80% fair=on scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=212 saved=62250ms tx=4200/30000ms ch=15600/60000ms
 ```
 
 - `heavy=37`: unscoped floods dropped in the heavy-sources-first stage
@@ -196,6 +203,7 @@ back. The other two are under their limits, so they got everything they asked fo
 - **Nobody near you sets a region:** everything is unscoped, so past the line this would drop every
   flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources stage acts.
+- **You want only the hard line, as in PCES v1.1.1:** `set pces.reserve.fair off`.
 - **Not sure:** watch `get pces.reserve.stats` and `get pces.reserve.top` over a busy evening first.
 
 To undo:
