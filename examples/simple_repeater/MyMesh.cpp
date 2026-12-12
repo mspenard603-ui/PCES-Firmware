@@ -2071,7 +2071,8 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
             (unsigned long)r.txUsed(), (unsigned long)AirtimeReserve::txAllowance(_prefs.airtime_factor),
             (unsigned long)r.channelUsed(), (unsigned long)RESERVE_WINDOW_MS);
   } else if (strcmp(command, "get pces.reserve.top") == 0) {
-    // The three busiest sources of unscoped floods in the window: demand/forwarded/limit, in ms.
+    // The three busiest sources of unscoped floods in the window: demand/forwarded/limit, in ms
+    // ("-" for the limit of a source alone, which has none).
     const int TOP_SOURCES = 3;
     char* out = reply;
     out += sprintf(out, ">");
@@ -2087,7 +2088,7 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
         out += sprintf(out, " %s %lu/%lu/-", text, (unsigned long)source_fairness.demandAt(index),
                        (unsigned long)source_fairness.forwardedAt(index));
       } else {
-        out += sprintf(out, " %s %lu/%lu/%lu", text, (unsigned long)source_fairness.demandAt(index),
+        out += sprintf(out, " %s %lu/%lu/%lums", text, (unsigned long)source_fairness.demandAt(index),
                        (unsigned long)source_fairness.forwardedAt(index), (unsigned long)limit);
       }
     }

@@ -178,7 +178,7 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 
 ```
 get pces.reserve.top
-> Sndr:AA>F7 10000/2750/2750 Key:1F2E3D4C 2000/2000/6750 Chan:11>44 1500/1500/7000
+> Sndr:AA>F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11>44 1500/1500/7000ms
 ```
 
 The three busiest unscoped sources in the last minute, each as **demand / forwarded / limit** in
