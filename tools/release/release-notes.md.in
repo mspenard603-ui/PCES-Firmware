@@ -80,7 +80,7 @@ floods first, so traffic between nodes that set a region keeps getting through.
 ```
 drop if  allowance - used  <  allowance × percent / 100  +  this packet's airtime
 ```
-| COMMANDS | 
+| Commands | 
 |---|---|
 | `get pces.reserve` | `> 0` (the percent) |
 | `set pces.reserve <0-100>` | saved in `/pces_ls` (5th byte; a shorter file from an older build reads as 0) |
