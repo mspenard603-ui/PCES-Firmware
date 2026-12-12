@@ -18,6 +18,7 @@
 > - **Per-source fairness for floods** (next release): `set pces.fair <load %>`: once the channel is loaded past
 >   that line, each flood source is forwarded at most twice what the other sources average, so one chatty node
 >   can't crowd out the rest. Floods only, off (0) by default, local only. [Details](docs/pces/fairness.md).
+>   Both, step by step: [managing a busy channel](docs/pces/airtime-using.md).
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
 > - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
 >   the Heltec V3, RAK4631 and T114 from the next release, the Heltec V4 and RAK3401 too but not yet tested on one): an admin's

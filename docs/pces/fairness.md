@@ -2,6 +2,8 @@
 
 Status: in the repeater firmware, not yet released. Built and host-tested; not yet run on air.
 
+New to this? [airtime-using.md](airtime-using.md) walks through it, and `pces.reserve`, step by step.
+
 ## What it does
 
 Every flood a repeater hears asks it for airtime. Usually there is enough for all of them, but one

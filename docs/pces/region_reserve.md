@@ -2,6 +2,8 @@
 
 Status: in the repeater firmware from PCES v1.1.1. Built and host-tested; not yet run on air.
 
+New to this? [airtime-using.md](airtime-using.md) walks through it, and `pces.fair`, step by step.
+
 ## What it does
 
 MeshCore floods can carry a region code (a *scoped* flood, sent on a region such as `#nh`) or none
