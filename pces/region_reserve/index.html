@@ -714,35 +714,7 @@
   <span class="md-ellipsis">
     
   
-    Managing a busy channel: pces.reserve and pces.fair, step by step
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../fairness/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Per-source fairness for floods (pces.fair)
+    Managing a busy channel with pces.reserve, step by step
   
 
     
@@ -957,6 +929,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#heavy-sources-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heavy sources first
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Heavy sources first">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fair-share" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fair share
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1054,6 +1065,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#heavy-sources-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heavy sources first
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Heavy sources first">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fair-share" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fair share
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1112,14 +1162,16 @@
 
 
 <h1 id="airtime-reserve-for-region-scoped-floods-pcesreserve">Airtime reserve for region-scoped floods (<code>pces.reserve</code>)</h1>
-<p>Status: in the repeater firmware from PCES v1.1.1. Built and host-tested; not yet run on air.</p>
-<p>New to this? <a href="../airtime-using/">airtime-using.md</a> walks through it, and <code>pces.fair</code>, step by step.</p>
+<p>Status: in the repeater firmware from PCES v1.1.1; the heavy-sources-first stage from the next
+release. Built and host-tested; not yet run on air.</p>
+<p>New to this? <a href="../airtime-using/">airtime-using.md</a> walks through it step by step.</p>
 <h2 id="what-it-does">What it does</h2>
 <p>MeshCore floods can carry a region code (a <em>scoped</em> flood, sent on a region such as <code>#nh</code>) or none
 (<em>unscoped</em>: every node that hasn't set a region sends this way, and so do older firmwares). When the
 channel gets busy, every flood competes for the same airtime. With <code>set pces.reserve &lt;percent&gt;</code>, a
 repeater keeps that share of its airtime for scoped floods: under load it stops repeating unscoped
-floods first, so traffic between nodes that set a region keeps getting through.</p>
+floods first, so traffic between nodes that set a region keeps getting through. And among the
+unscoped floods, the busiest senders give way first.</p>
 <ul>
 <li><strong>Default 0:</strong> nothing changes. A repeater only does this when its operator sets a value.</li>
 <li><strong>Never dropped here:</strong> scoped floods (a region this repeater knows), direct packets (logins,
@@ -1153,42 +1205,68 @@ counters it keeps anyway:</p>
 </tr>
 </tbody>
 </table>
-<p>An unscoped flood is dropped when, for either figure, what is left of the allowance after this packet
-would be less than the reserve (that percent of the allowance):</p>
-<pre><code>drop if  allowance - used  &lt;  allowance × percent / 100  +  this packet's airtime
-</code></pre>
-<p>So <code>set pces.reserve 80</code> repeats unscoped floods while the node's own TX stays under 20 % of its
-allowance and the channel (as this node hears it) under 20 % busy, and drops them beyond either line.
-<code>100</code> drops every unscoped flood.</p>
-<p><strong>Choosing a value.</strong> The two figures need fairly high values to engage on a typical LoRa mesh:</p>
+<p>For each figure, <strong>the line</strong> is where only the reserve is left free: <code>allowance × (100 − percent) / 100</code>.
+An unscoped flood goes through three stages as the figures rise (<code>used</code> includes this packet):</p>
+<table>
+<thead>
+<tr>
+<th>stage</th>
+<th>when, for either figure</th>
+<th>unscoped floods</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>free</td>
+<td><code>used</code> ≤ half the line</td>
+<td>all repeated</td>
+</tr>
+<tr>
+<td>heavy sources first</td>
+<td>half the line &lt; <code>used</code> ≤ the line</td>
+<td>dropped if their <strong>source is over its fair share</strong> (below); others repeated</td>
+</tr>
+<tr>
+<td>full</td>
+<td><code>used</code> &gt; the line</td>
+<td>all dropped</td>
+</tr>
+</tbody>
+</table>
+<p>So <code>set pces.reserve 80</code> (line at 20 %) repeats every unscoped flood while own TX stays under 10 % of
+its allowance and the channel under 10 % busy; between 10 and 20 % it holds back only the heaviest
+unscoped senders; beyond 20 % it drops every unscoped flood. <code>100</code> drops every unscoped flood.</p>
+<p>The full stage is exactly the 1.1.1 behaviour; the heavy-sources-first stage is new, and only ever
+drops floods that 1.1.1 would have repeated from a source sending far more than the others.</p>
+<p><strong>Choosing a value.</strong> The figures need fairly high values to engage on a typical LoRa mesh:</p>
 <table>
 <thead>
 <tr>
 <th>percent</th>
-<th>own TX line at <code>af 1</code> (30 s allowance)</th>
-<th>channel line</th>
+<th>heavy sources held back from</th>
+<th>every unscoped flood stops at (own TX at <code>af 1</code> / channel)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>50</td>
-<td>15 s of TX a minute</td>
-<td>30 s busy a minute (50 %)</td>
+<td>25 %</td>
+<td>15 s of TX a minute / 30 s busy (50 %)</td>
 </tr>
 <tr>
 <td>70</td>
-<td>9 s</td>
-<td>18 s (30 %)</td>
+<td>15 %</td>
+<td>9 s / 18 s (30 %)</td>
 </tr>
 <tr>
 <td>80</td>
-<td>6 s</td>
-<td>12 s (20 %)</td>
+<td>10 %</td>
+<td>6 s / 12 s (20 %)</td>
 </tr>
 <tr>
 <td>90</td>
-<td>3 s</td>
-<td>6 s (10 %)</td>
+<td>5 %</td>
+<td>3 s / 6 s (10 %)</td>
 </tr>
 </tbody>
 </table>
@@ -1199,6 +1277,113 @@ low duty cycle. Start around 70 to 80, watch <code>get pces.reserve.stats</code>
 other users of the band don't count, so the channel is busier than <code>ch</code> says. (The channel-busy share
 in <code>load</code>, from RSSI samples, sees more of that; it is not used here because it is not sampled with
 <code>powersaving on</code>.)</p>
+<h2 id="heavy-sources-first">Heavy sources first</h2>
+<h3 id="sources">Sources</h3>
+<p>The repeater groups unscoped floods by what each packet shows about its sender in the clear (most of a
+packet is encrypted):</p>
+<table>
+<thead>
+<tr>
+<th>packet</th>
+<th>source</th>
+<th>text in <code>pces.reserve.top</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>advert</td>
+<td>the first 4 bytes of the sender's public key</td>
+<td><code>K:1F2E3D4C</code></td>
+</tr>
+<tr>
+<td>anonymous request (logins, link stats, load)</td>
+<td>the first 4 bytes of the sender's public key</td>
+<td><code>K:...</code></td>
+</tr>
+<tr>
+<td>DM, request, response, PATH</td>
+<td>the 1-byte source hash, with the first relay's hash</td>
+<td><code>S:7C&gt;F7</code> (sender 7C, first relay F7)</td>
+</tr>
+<tr>
+<td>channel message or datagram</td>
+<td>the 1-byte channel hash, with the first relay's hash</td>
+<td><code>C:11&gt;44</code></td>
+</tr>
+<tr>
+<td>anything else (ACK, TRACE, multipart, control, raw)</td>
+<td>the payload type, with the first relay's hash</td>
+<td><code>T:03&gt;F7</code></td>
+</tr>
+</tbody>
+</table>
+<p>A flood heard straight from its sender has no relay yet, and is shown without <code>&gt;</code>.</p>
+<p>A one-byte hash is shared by one node in 256; a stationary node nearly always enters the mesh through
+the same relay, so two senders only share a source if they have the same hash <em>and</em> the same first
+relay. If they do, they share one fair share. Channel messages carry no sender in the clear, so
+everyone on one channel behind one first relay is one source. A repeater can't verify a one-byte hash,
+so this deals with broken and chatty nodes, not a deliberate attacker. (Adverts are signed, so their
+key prefix is the sender's.)</p>
+<h3 id="fair-share">Fair share</h3>
+<p>For up to 32 sources the repeater keeps, over the same window, the airtime of the unscoped floods each
+asked it to forward (<strong>demand</strong>, dropped ones included) and what it <strong>forwarded</strong>. A source is over its
+fair share when forwarding this flood would take it past:</p>
+<pre><code>limit = max(2 × average demand of the OTHER active sources, 1500 ms)        (alone: no limit)
+</code></pre>
+<p>The limit is measured against the others, so a source's own flooding never raises its own limit.</p>
+<p><strong>Example</strong>, every flood 250 ms, in the heavy-sources-first stage:</p>
+<table>
+<thead>
+<tr>
+<th>source</th>
+<th>floods in the last minute</th>
+<th>the other four average</th>
+<th>× 2 = limit</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>40</td>
+<td>(6 + 4 + 2 + 8) / 4 = 5</td>
+<td><strong>10</strong></td>
+<td>10 of 40 repeated</td>
+</tr>
+<tr>
+<td>B</td>
+<td>6</td>
+<td>(40 + 4 + 2 + 8) / 4 = 13.5</td>
+<td>27</td>
+<td>all repeated</td>
+</tr>
+<tr>
+<td>C</td>
+<td>4</td>
+<td>14</td>
+<td>28</td>
+<td>all repeated</td>
+</tr>
+<tr>
+<td>D</td>
+<td>2</td>
+<td>14.5</td>
+<td>29</td>
+<td>all repeated</td>
+</tr>
+<tr>
+<td>E</td>
+<td>8</td>
+<td>13</td>
+<td>26</td>
+<td>all repeated</td>
+</tr>
+</tbody>
+</table>
+<p>The 1500 ms floor (about 6 short floods a minute) keeps a busy source from being cut to almost nothing
+when the others are nearly silent. When the table is full, a new source replaces the one with the least
+demand in the window, never the busiest; sources past 32 aren't in the averages, which only makes the
+limits more lenient.</p>
 <h2 id="commands">Commands</h2>
 <table>
 <thead>
@@ -1218,7 +1403,11 @@ in <code>load</code>, from RSSI samples, sees more of that; it is not used here 
 </tr>
 <tr>
 <td><code>get pces.reserve.stats</code></td>
-<td><code>&gt; reserve=80% scoped=812 unscoped=95 drop_tx=0 drop_ch=1043 saved=214500ms tx=1180/30000ms ch=9400/60000ms</code></td>
+<td><code>&gt; reserve=80% scoped=812 unscoped=95 heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms</code></td>
+</tr>
+<tr>
+<td><code>get pces.reserve.top</code></td>
+<td><code>&gt; S:AA&gt;F7 10000/2500/2500 K:1F2E3D4C 2000/2000/6250 C:11&gt;44 1500/1500/6375</code></td>
 </tr>
 </tbody>
 </table>
@@ -1226,11 +1415,15 @@ in <code>load</code>, from RSSI samples, sees more of that; it is not used here 
 <ul>
 <li><code>scoped</code> / <code>unscoped</code>: floods passed by this check (a passed flood can still be held back later,
   for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)</li>
-<li><code>drop_tx</code> / <code>drop_ch</code>: unscoped floods dropped, by which line</li>
-<li><code>saved</code>: the estimated airtime of the dropped floods</li>
+<li><code>heavy</code>: unscoped floods dropped in the heavy-sources-first stage</li>
+<li><code>drop_tx</code> / <code>drop_ch</code>: unscoped floods dropped past the line, by which figure</li>
+<li><code>saved</code>: the estimated airtime of all the dropped floods</li>
 <li><code>tx</code> / <code>ch</code>: the two figures now, over their allowances. Far below the line, the reserve doesn't engage
   whatever its value</li>
 </ul>
+<p><code>top</code> lists the three busiest unscoped sources in the window as <strong>demand / forwarded / limit</strong> in ms (<code>-</code>
+when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
+who is busy before choosing a value; the limit only applies in the heavy-sources-first stage.</p>
 <h2 id="where-the-idea-comes-from">Where the idea comes from</h2>
 <p>ACETyr's MeshCore forward filter (<code>fwd.scoped.reserve</code>, <a href="https://github.com/ACETyr/MeshCore">github.com/ACETyr/MeshCore</a>,
 <code>docs/forward-filter.md</code>). Kept from it: one percentage, default 0, unscoped floods only, scoped and
@@ -1246,12 +1439,15 @@ stats command that shows the gate's inputs. The code is written new.</p>
   gate would rarely engage. The channel figure engages on a busy channel whatever the duty cycle.</li>
 <li><strong>A sliding window</strong> of 10-second slots instead of a tumbling 60-second one, so a burst just after the
   window turns over still counts.</li>
-<li><strong>Names:</strong> <code>pces.reserve</code> and <code>pces.reserve.stats</code>, next to the other PCES settings.</li>
+<li><strong>Heavy sources first</strong>, before every unscoped flood is dropped.</li>
+<li><strong>Names:</strong> <code>pces.reserve</code>, <code>pces.reserve.stats</code> and <code>pces.reserve.top</code>, next to the other PCES settings.</li>
 </ul>
 <h2 id="not-yet-known">Not yet known</h2>
 <ul>
 <li>Behaviour on air under real load: the lines above are arithmetic, not measurements.</li>
 <li>Whether one percentage for both figures is the right control, or each needs its own.</li>
+<li>Whether half the line, twice the others' average and a 1.5 s floor are the right constants
+  (<code>RESERVE_FAIR_FROM_PCT</code> in <code>AirtimeReserve.h</code>; <code>FAIR_HEADROOM</code>, <code>FAIR_FLOOR_MS</code> in <code>SourceFairness.h</code>).</li>
 </ul>
 
 
