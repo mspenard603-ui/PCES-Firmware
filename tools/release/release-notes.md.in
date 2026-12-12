@@ -68,7 +68,7 @@ With a .mota file in hand you now need to push the update out to your repeater. 
 - 'ota status' reports idle
 - 'clock' is correct
 
-
+Usage: [docs/pces/ota-using.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/ota-using.md)
 Specification documents: [docs/pces](https://github.com/mspenard603-ui/PCES-Firmware/tree/main/docs/pces).
 
 ## Airtime Reserve for Regions
