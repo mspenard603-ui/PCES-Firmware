@@ -1,4 +1,4 @@
-// Host test for src/helpers/AirtimeReserve (pces.reserve, docs/pces/reserve.md).
+// Host test for src/helpers/AirtimeReserve (pces.reserve, docs/pces/region_reserve.md).
 //   g++ -std=c++17 -I src/helpers -o /tmp/tr test/pces/test_reserve.cpp src/helpers/AirtimeReserve.cpp && /tmp/tr
 #include "AirtimeReserve.h"
 #include <stdio.h>

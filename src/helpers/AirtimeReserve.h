@@ -2,7 +2,7 @@
 
 // Airtime reserve for region-scoped floods (pces.reserve). Under load a repeater drops unscoped floods
 // (no region code) before scoped ones, so traffic between nodes that set a region keeps its airtime.
-// Idea from ACETyr's forward filter (fwd.scoped.reserve); see docs/pces/reserve.md for what is the
+// Idea from ACETyr's forward filter (fwd.scoped.reserve); see docs/pces/region_reserve.md for what is the
 // same and what differs.
 //
 // Load is measured two ways over the last minute, and an unscoped flood is dropped when either

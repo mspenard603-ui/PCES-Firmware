@@ -17,4 +17,4 @@ Firmware updates over the mesh
   needs USB (or Bluetooth DFU) at the node. Update repeaters someone can reach, with an image that
   has run on a bench unit first.
 - Needs the OTA bootloader (vk496/Adafruit_nRF52_Bootloader_OTAFIX, branch feature/ota-delta-apply),
-  in this zip, installed once over USB (install.txt). Spec: docs/pces/ota.md in the repository.
+  in this zip, installed once over USB (install.txt). Spec: docs/pces/ota_protocol_spec.md in the repository.

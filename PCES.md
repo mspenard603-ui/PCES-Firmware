@@ -3,8 +3,8 @@
 Official MeshCore v1.18.0 (`81dbae592ffad40b4212bc0b37e82b38da08f4bc`) repeater firmware plus two
 measurements for PCES, the Path Computation Element Service (a best-path service for MeshCore, named
 after RFC 4655), on branch `main` of this repo. Specs: [`docs/pces/link-stats.md`](docs/pces/link-stats.md)
-and [`docs/pces/load.md`](docs/pces/load.md); firmware updates over the mesh (the `*_pces_ota` envs: SenseCAP
-Solar and MeshTower S1 V2 so far): [`docs/pces/ota.md`](docs/pces/ota.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
+and [`docs/pces/load.md`](docs/pces/load.md); firmware updates over the mesh (the `*_pces_ota` envs): how to use them,
+[`docs/pces/ota-using.md`](docs/pces/ota-using.md), and the protocol, [`docs/pces/ota_protocol_spec.md`](docs/pces/ota_protocol_spec.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
 
 A repeater with this change measures how well it hears each neighboring repeater from the
 packets it receives anyway (nothing is sent on its own), and answers one anonymous request,
@@ -72,7 +72,7 @@ board with updates over the mesh, without Python.
 Releases after v1.18.0-pces1 are built by the `PCES Release` Action from a tag `vX.Y.Z-pces_vA.B.C`:
 X.Y.Z the MeshCore version it is built on (changes only when MeshCore does), A.B.C the version of the
 PCES additions (v1.18.0-pces1 counts as PCES v1.0.0). `ver` shows the tag; the image's packed version
-carries both (docs/pces/ota.md, "Versions, releases and deltas"). Each board's zip then also holds `deltas/`: a `.mota` from every earlier
+carries both (docs/pces/ota_protocol_spec.md, "Versions"). Each board's zip then also holds `deltas/`: a `.mota` from every earlier
 release image of that board to the new one, checked by applying it, listed by body hash in
 `deltas/README.txt` and in the release's `images.json`. A pair too big to stage is listed as USB only.
 
@@ -188,13 +188,13 @@ For a V4 already running a MeshCore repeater:
 | `get pces.load` / `set pces.load on\|off` | default on; off: no sampling, no answers to `0x1D`, marker bit `0x0008` off (from the next advert). Saved in `/pces_ls` (2nd byte; a 1-byte file from a build without load reads as on) |
 | `load` | percent of time spent on TX / RX (decoded) / channel busy, then queue avg/max, for `1m` `15m` `1h` `24h` and `peak-Nh` (the busiest complete hour of the day, N hours ago). After a restart a window covers only the complete minutes / hours so far: a short one says so (`15m(4)`, `24h(3h)`), one that would repeat the window before it is left out, and `peak` appears from 2 hours |
 | `load clear` | empty the load history |
-| `get pces.reserve` / `set pces.reserve <0-100>` | airtime reserve for region-scoped floods: under load, unscoped floods are dropped before scoped ones. Default **0** (off). Saved in `/pces_ls` (5th byte). More in [`docs/pces/reserve.md`](docs/pces/reserve.md) |
+| `get pces.reserve` / `set pces.reserve <0-100>` | airtime reserve for region-scoped floods: under load, unscoped floods are dropped before scoped ones. Default **0** (off). Saved in `/pces_ls` (5th byte). More in [`docs/pces/region_reserve.md`](docs/pces/region_reserve.md) |
 | `get pces.reserve.stats` | since the restart: scoped / unscoped floods passed, unscoped dropped (by own TX or channel), airtime saved, and the two load figures over their allowances |
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |
 | `get pces.ota` / `set pces.ota on\|off` | `*_pces_ota` builds only: firmware updates over the mesh. Default **off**; on: answers `0x1E` from an admin, marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
 | `ota status` | `*_pces_ota` builds: what is staged (state, blocks, version), the boot state, and on nRF52 `bl: ok` or why it can't install |
 | `ota image` | `*_pces_ota` builds: the running image, `<board> <version> target <id> body <hash> len <bytes>`; a delta is made for that body hash |
-| `ota install` / `ota abort` | install the complete staged firmware and reboot / drop it. More in [`docs/pces/ota.md`](docs/pces/ota.md) |
+| `ota install` / `ota abort` | install the complete staged firmware and reboot / drop it. More in [`docs/pces/ota-using.md`](docs/pces/ota-using.md) |
 
 Over USB serial, `linkstats` prints every entry with RSSI and sample count, and `load` adds the
 held-by-airtime-budget share and the packet counts (rx, tx, flood, dup, err) per window.
@@ -227,8 +227,9 @@ is answered unless `set pces.ota on`.
 - **ESP32 (Station G3, Heltec V3, Heltec V4):** A/B slots, rollback until the new image is confirmed.
   Run on air on the G3 and the V3; the V4 has the same update code and is not yet tested on a device.
 - On air: SenseCAP Solar (2026-12-04/05) and MeshTower S1 V2 (2026-12-05/06), several updates over one
-  relay, power cut mid-transfer, wrong-board and wrong-base files refused. Spec and details:
-  [`docs/pces/ota.md`](docs/pces/ota.md).
+  relay, power cut mid-transfer, wrong-board and wrong-base files refused. How to use it:
+  [`docs/pces/ota-using.md`](docs/pces/ota-using.md); the protocol and the test record:
+  [`docs/pces/ota_protocol_spec.md`](docs/pces/ota_protocol_spec.md).
 
 ## Build
 

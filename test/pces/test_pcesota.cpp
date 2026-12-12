@@ -1,4 +1,4 @@
-// Host test for src/helpers/ota/PcesOta (firmware updates over the mesh, receiving side; docs/pces/ota.md).
+// Host test for src/helpers/ota/PcesOta (firmware updates over the mesh, receiving side; docs/pces/ota_protocol_spec.md).
 //   g++ -std=c++17 -I src -I src/helpers -I test/mocks -o /tmp/to test/pces/test_pcesota.cpp src/helpers/ota/PcesOta.cpp src/helpers/ota/MerkleTree.cpp src/helpers/ota/MotaContainer.cpp src/Utils.cpp && /tmp/to
 // A .mota is built here the way tools/mota packs one, pushed through the request handler as the
 // station would send it, and the staged container must come out byte for byte the same.

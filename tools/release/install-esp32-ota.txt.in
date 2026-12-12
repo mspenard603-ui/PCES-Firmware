@@ -60,7 +60,7 @@ its -update.bin with tools/mota/make_delta.py in the repository (Windows: make_d
 download on the release page). A delta too big to stage (listed as USB only) means that update
 goes over USB, as in step 1.
 
-A sender (Commsol, or any that follows docs/pces/ota-sender.md) logs in as admin, sends the .mota
+A sender (Commsol, or any that follows docs/pces/ota_protocol_spec.md) logs in as admin, sends the .mota
 direct along a route, and after the transfer `ota install` checks every block, decodes the new
 image into the spare app slot, checks its hash, answers, and restarts into it. The new image is on
 trial for an hour ("pending verify"):

@@ -8,7 +8,7 @@
 // Installing is not a request: it is the CLI command `ota install`.
 //
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_pcesota.cpp).
-// Spec: docs/pces/ota.md.
+// Spec: docs/pces/ota_protocol_spec.md.
 
 #include <stdint.h>
 #include <stddef.h>

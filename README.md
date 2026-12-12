@@ -14,7 +14,7 @@
 > - **PCES marker:** its adverts carry feature 1 = `0xC5xx`, so PCES can tell which repeaters answer.
 > - **Airtime reserve for region codes** (from PCES v1.1.1): `set pces.reserve <percent>` keeps that share of
 >   a repeater's airtime for region-scoped floods; under load it stops repeating unscoped floods first.
->   Off (0) by default, local only. Idea from ACETyr's forward filter. [Details](docs/pces/reserve.md).
+>   Off (0) by default, local only. Idea from ACETyr's forward filter. [Details](docs/pces/region_reserve.md).
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
 > - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
 >   the Heltec V3, RAK4631 and T114 from the next release, the Heltec V4 and RAK3401 too but not yet tested on one): an admin's
@@ -27,7 +27,7 @@
 >   rollback included; not yet on the V4 or the RAK3401. Any station can send: each release ships a delta from every earlier
 >   release image of the board (`deltas/` in its zip, `images.json`), `ota image` names the image a
 >   repeater runs, and `tools/mota/make_delta.py` (Windows: `make_delta.exe` on the release page) makes a delta between any two builds. Specs:
->   [the repeater](docs/pces/ota.md), [a sender](docs/pces/ota-sender.md).
+>   [how to use it](docs/pces/ota-using.md), [the protocol](docs/pces/ota_protocol_spec.md).
 >
 > - **Download:** [release v1.18.0-pces_v1.1.0](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0):
 >   one zip per board (SenseCAP Solar, MeshTower S1 V2; Heltec V3, V4, T114; RAK4631, RAK3401 1 W;
@@ -35,7 +35,7 @@
 >   firmware updates over the mesh and the OTA bootloader, the Station G3 zip updates over the mesh; the others
 >   are marked `NO_OTA` (USB, Bluetooth or Wi-Fi only).
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats.md),
->   [channel load](docs/pces/load.md), [firmware updates over the mesh](docs/pces/ota.md).
+>   [channel load](docs/pces/load.md), [firmware updates over the mesh](docs/pces/ota-using.md) ([protocol](docs/pces/ota_protocol_spec.md)).
 > - **Beta testers wanted:** tell us how it runs on your board:
 >   [open a beta report](https://github.com/mspenard603-ui/PCES-Firmware/issues/new?template=beta-report.yml).
 > - **Off switch:** `set pces.linkstats off`, `set pces.load off`, `set pces.ota off`. **Back to stock:** install stock

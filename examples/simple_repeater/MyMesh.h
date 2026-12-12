@@ -121,14 +121,14 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   LoadStats load_stats;      // PCES channel load (docs/pces/load.md)
   bool load_on;
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
-  AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/reserve.md)
+  AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/region_reserve.md)
   uint8_t reserve_pct;       // 0 (off, the default) to 100
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading
   unsigned long last_load_tick;     // millis of the last once-a-second load update
 #if defined(PCES_OTA)
-  PcesOta pces_ota;          // PCES firmware updates over the mesh (docs/pces/ota.md)
+  PcesOta pces_ota;          // PCES firmware updates over the mesh (docs/pces/ota_protocol_spec.md)
   bool pces_ota_on;
   PcesOtaSelf pces_ota_self;
 #if defined(NRF52_PLATFORM)

@@ -1,0 +1,222 @@
+# Updating repeater firmware over the mesh (how to use it)
+
+With a PCES `*_pces_ota` build, a repeater can take a firmware update over LoRa: a station logged in as
+its admin sends it a `.mota` file block by block, the repeater checks and keeps every block, and it
+installs only when the admin types `ota install`. The station sends **direct** along a route it chooses,
+never floods, and paces itself to an airtime budget you set.
+
+This page is the operator's side: what you need, how to send an update, how to read the repeater's
+answers, and what to do when something goes wrong. The protocol itself, for anyone writing a sender or
+receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
+
+## What you need
+
+- A repeater running a `*_pces_ota` build of a supported board (below), installed once over USB.
+- **nRF52 boards:** the OTA bootloader, installed once over USB (the `update-*_bootloader-*.uf2` in the
+  board's release zip).
+- The repeater's admin password, and a route to it (direct, any number of relays).
+- A sender: **Commsol** (Repeaters > Firmware), **wadamesh**, or any program that follows the
+  protocol spec. Nothing else: no server, no Internet.
+- The `.mota` for your repeater's exact image (step 2).
+
+## Boards
+
+| board | env | how it installs | room for a `.mota` | run on a device |
+|---|---|---|---|---|
+| Seeed SenseCAP Solar | `SenseCap_Solar_repeater_pces_ota` | OTA bootloader (`sensecap_solar_p1`), no rollback | 84 KB | yes (2026-12-04/05) |
+| Heltec MeshTower S1 V2 | `Heltec_tower_v2_repeater_pces_ota` | OTA bootloader (`heltec_t114`), no rollback | 88 KB | yes (2026-12-05/06) |
+| RAK WisBlock RAK4631 | `RAK_4631_repeater_pces_ota` | OTA bootloader (`wiscore_rak4631_board`), no rollback | 88 KB | yes (2026-12-09) |
+| RAK WisBlock RAK3401 + RAK13302 1 W | `RAK_3401_repeater_pces_ota` | the RAK4631's OTA bootloader, no rollback | 88 KB | not yet |
+| Heltec T114 (with / without display) | `Heltec_t114_repeater_pces_ota`, `Heltec_t114_without_display_repeater_pces_ota` | OTA bootloader (`heltec_t114`), no rollback | 88 KB | yes, with display (2026-12-10) |
+| B&Q Station G3 | `Station_G3_ESP32_repeater_pces_ota` | A/B app slots, rollback | about 56 KB | yes (2026-12-08) |
+| Heltec WiFi LoRa 32 V3 | `Heltec_v3_repeater_pces_ota` | A/B app slots, rollback | about 2 MB | yes (2026-12-09) |
+| Heltec V4 | `heltec_v4_repeater_pces_ota` | A/B app slots, rollback | about 5 MB | not yet |
+
+- **nRF52 (no rollback):** the bootloader writes the new image over the old one. If that write fails,
+  the node needs USB or Bluetooth DFU on site, so update only repeaters someone can reach, with an image
+  that has run on a bench unit. With the resume bootloader (`ota status` says `bl: ok, resumes`), a
+  power cut during the write is finished at the next power-on.
+- **ESP32 (rollback):** the new image goes into the other app slot. It must be confirmed within an hour
+  (step 5), or the repeater goes back to the old image by itself.
+- **Room for a `.mota`:** the largest delta the board can stage. A version-only change is 1 or 2
+  blocks; a larger code change can be tens of KB (on ESP32, LZMA compression keeps it small). A delta
+  too big to stage is USB only.
+- The details of each board (flash layout, bootloader pins, what was tested) are in the spec's
+  appendix A.
+
+## 1. Prepare the repeater
+
+1. Install the board's `*_pces_ota` build over USB (its release zip has `install.txt`). nRF52: install
+   the OTA bootloader first, also over USB.
+2. Turn updates on: `set pces.ota on` (default **off**: until then the repeater answers no update
+   requests). It is saved, and the repeater's adverts then carry the PCES marker bit `0x0010`.
+3. Check: `ota status` should say `ota on, idle; boot normal;` and then `slots: A/B` (ESP32) or
+   `bl: ok, resumes` (nRF52). Anything else after `bl:` means it can't install yet (step 4).
+
+## 2. Get the right `.mota`
+
+A delta is made for one exact image. Ask the repeater which one it runs:
+
+```
+ota image
+> Heltec_t114 1.18.0-pces_v1.1.2 target 517ea76a body c4714b3031e9823d len 425340
+```
+
+The `body` hash is what matters (the version is for people). Then:
+
+- **From a release:** each board's zip has `deltas/`, a `.mota` from every earlier release image to the
+  new one, and `deltas/README.txt` lists them by body hash. The release's `images.json` lists the same
+  for programs: `boards[].deltas[]` with `from_body_hash`, `file`, `size`, `blocks`, `sha256`. A pair
+  listed without a `file` is too big to stage: USB only.
+- **Your own builds:** `tools/mota/make_delta.py OLD NEW -o x.mota` (each a `.hex`, a `.bin` or a release
+  zip; on Windows, `make_delta.exe` from the release page, same arguments: it is built by the
+  `make_delta for Windows` workflow, because `pip install detools` on Windows needs Microsoft's C++
+  Build Tools). It checks the delta by applying it, and exits with status 2 when it is too big to
+  stage. It warns for boards not yet tested on a device.
+
+## 3. Send it
+
+In **Commsol**: Repeaters > Firmware, choose the repeater and the file; Commsol logs in as admin, picks
+the route (its PCES best path both ways), and sends at the rate you set (windows per hour, default 6;
+1 to 60). With **wadamesh** you can send from a node next to the repeater (0 hop).
+
+What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
+26 minutes, a 20-block one about an hour. Each DATA window is about 4.5 s on air at each transmitter on
+the path. A transfer survives the sender restarting and the repeater rebooting: it carries on from the
+blocks already staged.
+
+## 4. Watch it: `ota status`
+
+One line in three parts: **the update ; this boot ; the installer**.
+
+```
+ota on, idle; boot normal; bl: ok, resumes
+ota on, receiving 12/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
+ota on, idle; boot pending verify, 47 min left; slots: A/B
+ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
+```
+
+### The update
+
+`ota on` / `ota off` is `set pces.ota`. Then `idle` when nothing is staged, else
+`<state> <have>/<total> blocks, leaves <n>, drops <n>, <id> <version> full|delta`:
+
+| state | meaning |
+|---|---|
+| `idle` | nothing staged |
+| `manifest` | a sender has started; the update's description (size, target, hashes) is arriving |
+| `leaves` | the check hashes are arriving (4 bytes per block). After a reboot mid-transfer it comes back here: the hashes were in RAM, the received blocks are kept |
+| `receiving` | blocks are arriving |
+| `complete` | every block is in and checked: ready for `ota install` |
+| `failed` | the update was refused or dropped; the sender has to start again (`ota abort`, then send again) |
+
+| field | meaning |
+|---|---|
+| `12/32 blocks` | blocks (1 KB each) received, of the total |
+| `leaves 32` | check hashes received; a block can only be checked once its hash is in |
+| `drops 0` | blocks thrown away because they didn't match their hash (damaged on the way; they are sent again). A count that keeps climbing points to a bad link |
+| `3CA8FC77` | the first 4 bytes of the update's id, to tell transfers apart |
+| `1.18.0-pces_v1.1.2` | the version the update installs (`?` until known) |
+| `delta` / `full` | a change from the image it runs now, or a whole image |
+
+### This boot
+
+| text | meaning |
+|---|---|
+| `normal` | running as usual |
+| `normal, confirmed by <how>` | ESP32, first boot after an install: the new image is kept. `<how>`: `admin login`, `own advert relayed` (another repeater repeated its advert, so it transmits and receives) or `ota confirm` |
+| `pending verify, N min left` | ESP32: the new image is on trial; without a confirmation in time it goes back to the previous image |
+| `last update rolled back` | ESP32: the last new image wasn't confirmed; the previous one runs again |
+| `last install failed` | nRF52: the bootloader refused the update before writing; the old image still runs |
+
+### The installer
+
+| text | meaning |
+|---|---|
+| `slots: A/B` | ESP32: no special bootloader needed; rollback works |
+| `bl: ok, resumes` | nRF52: the OTA bootloader with resume: a power cut during the install finishes at the next power-on |
+| `bl: ok` | nRF52: an OTA bootloader without resume (or firmware too old to report it): works, but a power cut during the install needs USB |
+| `bl: no OTA bootloader` | nRF52: the stock bootloader; updates are refused before any block is sent. Install the OTA bootloader over USB |
+| `bl: too old` | nRF52: an OTA bootloader that can't apply this kind of update |
+| `bl: built for another app start` | nRF52: this firmware was built for another SoftDevice layout than the board has |
+
+## 5. Install
+
+When `ota status` says `complete`, send `ota install` (Commsol: Install, after you type the version back).
+The repeater checks every block again, answers `OK - ...`, and restarts.
+
+- **nRF52:** the bootloader writes the new image (about 45 s for a 470 KB image) and boots it.
+- **ESP32:** it boots the new image **pending verify**. It is kept when, within the hour, either an
+  admin logs in over LoRa (Commsol does this by itself about 90 s after Install), or the repeater hears
+  its own advert relayed by a neighbour (it sends one 20 s after the boot, then every 15 minutes), or you
+  type `ota confirm` at the node. Otherwise it goes back to the old image. A power cut in that hour also
+  rolls back: send `ota install` again.
+- **Set the clock** afterwards on boards without a battery-backed clock (the nRF52 boards): they come
+  back at MeshCore's default date, and other nodes ignore their adverts until it is set. Commsol sends
+  `time <seconds>` by itself; otherwise send `clock sync`.
+- **Check:** `ver` shows the new version, `ota image` the new body hash (the next delta is made from it),
+  `ota status` `boot normal`.
+
+No answer to `ota install`? The repeater restarts right after it answers, so it has usually installed.
+Wait a minute or two and check with `ver`.
+
+## 6. When something goes wrong
+
+| you see | what it means / what to do |
+|---|---|
+| The sender says the manifest was refused (bad manifest) | the `.mota` is for another board or another image (check `ota image` against the file's base), or the board can't apply its codec (nRF52 without the OTA bootloader) |
+| `busy` | another update is staged; `ota abort` it first |
+| A power cut or reboot during the transfer | nothing to do: the sender carries on from the blocks already staged |
+| `drops` keeps climbing | a bad link: choose another route or a lower rate |
+| `Err - nothing complete staged` after `ota install` | an install already ran: check `ver` and `ota status` |
+| `last update rolled back` (ESP32) | the new image wasn't confirmed within the hour; the old one runs. Install again and make sure an admin logs in |
+| `last install failed` (nRF52) | the bootloader refused it before writing (wrong base or codec); the old image runs |
+| nRF52 stuck in the bootloader, no app (LED dark, UF2 drive or DFU only) | the write failed, or was cut on a bootloader without resume: reflash over USB (UF2 or serial DFU) or Bluetooth DFU |
+
+## 7. Abort
+
+`ota abort` at the repeater (or ABORT from the sender) drops the staged update. A complete update is
+already in flash and comes back after a reboot until it is installed or aborted.
+
+## CLI
+
+| command | |
+|---|---|
+| `get pces.ota` / `set pces.ota on\|off` | updates over the mesh on or off. Default **off**; on: answers request `0x1E` from an admin, advert marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
+| `ota status` | the update, the boot state and the installer (step 4) |
+| `ota image` | the running image: `<hw_id> <version> target <target_id> body <body hash> len <body length>`; a delta is made for that body hash |
+| `ota install` | install the complete staged update and restart |
+| `ota abort` | drop the staged update |
+| `ota confirm` | ESP32: keep a new image that is pending verify |
+
+## Building your own images
+
+- `pio run -e <env>` for a board's `*_pces_ota` env. The `EndF` hook (`tools/mota/pio_endf.py`) appends
+  the image's identity; on nRF52 it needs `intelhex` in PlatformIO's own Python (`<platformio python> -m
+  pip install intelhex`, or `<venv>/bin/pip install intelhex` for a venv install); without it the build
+  stops at the `.hex`.
+- Only images from the same env are accepted (the target id is derived from the env name). An OTA
+  env is the board's repeater env plus `-D PCES_OTA -D OTA_FLASH_STORE -D MOTA_HW_ID='"<board>"'`,
+  `src/helpers/ota/` and the `EndF` post-build hook; the SenseCAP adds
+  `-D MOTA_NRF52_APP_BASE_ADDR=0x27000` (its SoftDevice is S140 7.3.0).
+- nRF52 bootloaders: `make BOARD=<board>` in the bootloader repo (vk496/Adafruit_nRF52_Bootloader_OTAFIX,
+  branch `feature/ota-delta-apply`, with the patches in `tools/bootloader/`): `sensecap_solar_p1`,
+  `heltec_t114` (the T114 and the MeshTower), `wiscore_rak4631_board` (the RAK4631 and the RAK3401).
+  Install it over USB (its `update-*.uf2` onto the UF2 drive). The release carries them built.
+- **Build reproducibly.** A delta is made from the exact image a node runs. Libraries compile
+  `__DATE__ __TIME__` into the image (RadioLib, Crypto's RNG: 11 bytes), so set `SOURCE_DATE_EPOCH` for
+  every build: the same source and the same value then give the same image, byte for byte, and a delta
+  can be made from a rebuild. Without it, keep each flashed `firmware.hex` (or the `.bin` in the DFU
+  `.zip`, which carries `EndF`) and make the next delta from it.
+- **Releases.** The `PCES Release` Action (`.github/workflows/pces-release.yml`, on a pushed tag or Run
+  workflow) builds every board in `tools/release/boards.json` with the tag as version and
+  `SOURCE_DATE_EPOCH` set to the time of the last commit that changed anything outside `docs/`, `tools/`,
+  `.github/` and `*.md` (an annotated tag can pin it with a line `source-date-epoch: <seconds>`). For
+  each board with updates over the mesh it makes one zip with the images, the nRF52 OTA bootloader,
+  `install.txt`, `about.txt`, `SHA256SUMS` and `deltas/` (a `.mota` from each earlier release image,
+  each checked by applying it; one too big to stage is listed as USB only), plus `images.json` for the
+  release. The nRF52 bootloader is carried over from the newest earlier zip, else taken from
+`tools/release/bootloaders/`. Boards are listed by kind in `boards.json`: `nrf52_ota` and `esp32_ota`
+have updates over the mesh, `nrf52` and `esp32` don't and get a `<env>_NO_OTA-<tag>.zip` with their USB,
+Bluetooth or Wi-Fi images. `tools/release/release.py` assembles it all. The release is left as a draft to check
+  and publish. Tests: `pytest tools/mota tools/release`.

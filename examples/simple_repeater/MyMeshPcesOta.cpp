@@ -1,4 +1,4 @@
-// PCES firmware updates over the mesh, the repeater's side (docs/pces/ota.md): requests 0x1E from an
+// PCES firmware updates over the mesh, the repeater's side (docs/pces/ota_protocol_spec.md): requests 0x1E from an
 // admin client, answered direct only; the CLI (pces.ota, ota status / image / abort / install / confirm); and
 // what happens at install, which depends on the platform:
 //   ESP32: the new image goes to the inactive A/B slot and boots pending verify; it rolls back by

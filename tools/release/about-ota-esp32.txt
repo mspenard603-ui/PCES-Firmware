@@ -18,4 +18,4 @@ Firmware updates over the mesh
   or after a crash or hang, it goes back to the image it ran before.
 - Safeguards: off until `set pces.ota on`; admin only and direct only; a file is accepted only for
   this board (hardware id), this build and the exact image the repeater runs (its body hash).
-  Spec: docs/pces/ota.md in the repository.
+  Spec: docs/pces/ota_protocol_spec.md in the repository.

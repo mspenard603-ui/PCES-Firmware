@@ -8,7 +8,7 @@ write used to leave a half-written app that no longer started: detools kept its 
 `0001-ota-resume.patch` (on 21c8a9c) makes the write resume. Every step detools completes is logged
 in flash, in the page just below the staged `.mota`, after the step's writes are flushed. At the next
 boot, whatever woke the board, an unfinished log for the same `.mota` carries the write on from its
-last logged step. Details: `docs/pces/ota.md`, "Resume after a reset during the install (nRF52)".
+last logged step. Details: `docs/pces/ota_protocol_spec.md`, "Resume after a reset during the install".
 `0002-resume-sim-double-cut.patch` fixes a check in the host test only (the bootloader is unchanged).
 
 ## Build

@@ -169,7 +169,7 @@ uint8_t MyMesh::handleLoginReq(const mesh::Identity& sender, const uint8_t* secr
   }
 #if defined(PCES_OTA)
   if (client->isAdmin()) {
-    pcesOtaConfirm("admin login");   // an admin login over LoRa confirms a new image (docs/pces/ota.md, Rollback)
+    pcesOtaConfirm("admin login");   // an admin login over LoRa confirms a new image (docs/pces/ota_protocol_spec.md, "Rollback (ESP32)")
   }
 #endif
 

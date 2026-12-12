@@ -71,7 +71,7 @@ from its .hex with tools/mota/make_delta.py in the repository (Windows: make_del
 on the release page). A delta too big to stage (listed as
 USB only) means that update goes over USB, as in step 2.
 
-A sender (Commsol, or any that follows docs/pces/ota-sender.md) logs in as admin, sends the .mota
+A sender (Commsol, or any that follows docs/pces/ota_protocol_spec.md) logs in as admin, sends the .mota
 direct along a route, and after the transfer `ota install` checks every block, answers, and
 restarts into the bootloader, which writes the new image and boots it. The write takes about 45 s
 (USB is off meanwhile, so the serial port disappears): leave the node alone. If the power is cut

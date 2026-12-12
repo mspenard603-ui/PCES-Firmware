@@ -37,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import motalib  # noqa: E402
 
-BLOCK_SIZE = 1024             # bytes per block on air (docs/pces/ota.md)
+BLOCK_SIZE = 1024             # bytes per block on air (docs/pces/ota_protocol_spec.md)
 SEGMENT_SIZE = 4096           # detools in-place segment = the nRF52 flash page
 INPLACE_MEMORY = 0x98000      # the bootloader's apply workspace from the app base (OtaFlashLayout_nrf52.h)
 FS_START = 0xD4000            # staging ceiling: the filesystem starts here (OtaFlashLayout_nrf52.h)

@@ -144,7 +144,7 @@ def carried_bootloader(earlier: list[Earlier], file_name: str, folder: Path) -> 
         shutil.copy(kept, target)
         return target
     raise ReleaseError(f"neither an earlier zip nor tools/release/bootloaders/ holds {file_name}: put it in "
-                       "--previous as a board zip, or build the bootloader (docs/pces/ota.md)")
+                       "--previous as a board zip, or build the bootloader (docs/pces/ota-using.md, 'Building your own images')")
 
 
 def bullet_notes(notes: list[str]) -> str:
