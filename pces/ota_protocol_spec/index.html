@@ -1,0 +1,1939 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the open source MeshCore firmware">
+      
+      
+      
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/ota_protocol_spec/">
+      
+      
+        <link rel="prev" href="../ota-using/">
+      
+      
+        <link rel="next" href="../region_reserve/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>PCES firmware updates over the mesh: protocol specification (draft v1) - MeshCore Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../_stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#pces-firmware-updates-over-the-mesh-protocol-specification-draft-v1" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MeshCore Docs" class="md-header__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MeshCore Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              PCES firmware updates over the mesh: protocol specification (draft v1)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MeshCore Docs" class="md-nav__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    MeshCore Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli_commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../companion_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kiss_modem_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MeshCore KISS Modem Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nrf52_power_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    nRF52 Power Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../number_allocations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Number Allocations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../packet_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../payloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Payload Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../qr_codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QR Codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../radio_presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radio Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stats_binary_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stats Binary Frame Structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terminal_chat_cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Chat CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path Computation Element Service (PCES)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Link Statistics (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Channel Load (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Updating repeater firmware over the mesh (how to use it)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh: protocol specification (draft v1)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh: protocol specification (draft v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-is-reused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What is reused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-image-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Image identity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-mota-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The .mota file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-route-and-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Route and login
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Route and login">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The route
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#log-in-as-admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Log in as admin
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-request-0x1e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Request 0x1E
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-receiver-order-and-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. The receiver: order and checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-the-receiver-after-a-reboot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. The receiver: after a reboot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-the-sender-the-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. The sender: the session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-the-sender-pacing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. The sender: pacing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Install
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-repeater" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The repeater
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rollback-esp32" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rollback (ESP32)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sender-after-ota-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The sender after ota install
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-the-nrf52-ota-bootloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. The nRF52 OTA bootloader
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_reserve/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airtime reserve for region-scoped floods (pces.reserve)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-is-reused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What is reused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-image-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Image identity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-mota-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The .mota file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-route-and-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Route and login
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Route and login">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-route" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The route
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#log-in-as-admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Log in as admin
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-request-0x1e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Request 0x1E
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-receiver-order-and-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. The receiver: order and checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-the-receiver-after-a-reboot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. The receiver: after a reboot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-the-sender-the-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. The sender: the session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-the-sender-pacing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. The sender: pacing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Install
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-repeater" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The repeater
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rollback-esp32" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rollback (ESP32)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sender-after-ota-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The sender after ota install
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-the-nrf52-ota-bootloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. The nRF52 OTA bootloader
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/ota_protocol_spec.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="pces-firmware-updates-over-the-mesh-protocol-specification-draft-v1">PCES firmware updates over the mesh: protocol specification (draft v1)</h1>
+<p>A repeater running a PCES <code>*_pces_ota</code> build can receive a new firmware image over LoRa from one
+station that is logged in as its admin, keep it staged, and install it when that admin says so. The
+station decides the route (direct, both ways), the order and the pace. Nothing is flooded. Nothing is
+sent unless the station asks, and nothing installs without a separate command.</p>
+<p>This document specifies both ends: the repeater (the receiver) and the station (the sender), so that
+any node can be a sender: a companion firmware, a phone app, a script on a station. How to update a
+repeater with it, step by step, is in <a href="../ota-using/"><code>ota-using.md</code></a>.</p>
+<p>The sender's half is written from the first sender (Commsol, run on air 2026-12-04..06 against a
+SenseCAP Solar and a MeshTower S1 V2 over one relay) and keeps its numbers where they were measured.
+Request type <code>0x1E</code> is provisional until MeshCore allocates one.</p>
+<p>All integers are little-endian.</p>
+<h2 id="1-what-is-reused">1. What is reused</h2>
+<p>Storage and verification come from MeshCore PR #2864 (vk496, <code>feature/ota-lora</code>), ported unchanged
+into <code>src/helpers/ota/</code>: the <code>.mota</code> container (manifest, merkle <code>leaves[]</code>, payload, trailer), the
+<code>EndF</code> self-identity trailer (<code>tools/mota/pio_endf.py</code>), the merkle tree, the ESP32 flash store
+(the container staged in the inactive A/B slot, writes coalesced per 4 KB sector), the signer
+allowlist, the detools decoder and the apply step with its checks (<code>image_hash</code>, <code>hw_id</code>,
+<code>base_hash</code>, signature). A <code>.mota</code> built with #2864's tools works here.</p>
+<p>Not ported: #2864's LoRa transport (<code>PAYLOAD_TYPE_OTA</code> floods, discovery beacons, <code>OTA_HAVE</code>
+gossip, re-seeding, folder and serial sources) and its CLI. <code>OtaSelf.cpp</code> lost <code>ota_serve_self</code>
+(serving its own image to others); nothing else was changed.</p>
+<h2 id="2-image-identity">2. Image identity</h2>
+<p>Every OTA build appends an <code>EndF</code> trailer (56 bytes) to its image (<code>tools/mota/pio_endf.py</code>). It
+carries:</p>
+<ul>
+<li><strong>target id:</strong> sha2-256:4 of the PlatformIO env name, so a <code>.mota</code> is only accepted by images built
+  from the same env;</li>
+<li><strong>hw_id:</strong> the board (<code>MOTA_HW_ID</code>, e.g. <code>Heltec_V4</code>, <code>SenseCap_Solar</code>);</li>
+<li><strong>version:</strong> packed as in section 13;</li>
+<li><strong>body hash</strong> (sha2-256:8) and <strong>body length</strong> of the image without the <code>EndF</code>.</li>
+</ul>
+<p>A delta is made for one exact image: its <code>base_hash</code> must equal the body hash of the image the
+repeater runs. The CLI command <code>ota image</code> and the INFO answer (section 5) give these values.</p>
+<h2 id="3-the-mota-file">3. The <code>.mota</code> file</h2>
+<pre><code>&quot;mOTA&quot; | total u32 | manifest 197 | leaves (4 per block) | payload | &quot;vk496&quot;
+manifest = format_ver u8 (2) | flags u8 (bit 0 full, bit 1 signed) | hash_algo u8 (0x12) | target_id u32
+         | fw_version u32 | image_size u32 | payload_size u32 | block_size_log2 u8 | merkle_root 4
+         | image_hash 32 | codec u8 | hw_id 32 | base_hash 8 | signer_pubkey 32 | signature 64 | approval 4
+</code></pre>
+<p>Codecs: 0 full image, 1 detools sequential, 2 detools in-place, 3 detools sequential with LZMA
+(ESP32, PCES v1.1.3 and later). <code>merkle_root</code> is the session id, <code>mid</code>, in every request.</p>
+<p><strong>A sender reads and checks the file before anything goes on air</strong>, and refuses to send it unless:
+<code>total</code> is the file length and the sizes add up; <code>hash_algo</code> is sha2-256; blocks are 128..1024 bytes
+and at most 65535; every leaf is sha2-256:4 of its block and the leaves give <code>merkle_root</code> (pairs
+hashed level by level, an odd last node promoted unchanged); no leaf is <code>FFFFFFFF</code> (the repeater
+reads that as "not present": rebuild the image); <code>approval</code> is <code>FFFFFFFF</code>; <code>flags</code> bit 0 agrees with
+the codec; a full image's payload hashes to <code>image_hash</code>; a signature, if present, verifies (Ed25519
+over the first 129 bytes).</p>
+<p><strong>Codec 3</strong> (LZMA): the payload is the patch's length as a u32, then an LZMA "alone" stream (13-byte
+header; dictionary 16 KB, lc 3, lp 0, pb 2) of a detools sequential patch made with compression
+"none". A sender doesn't decode the payload: it sends the blocks as they are, as for any codec. An
+image that can apply it carries the text <code>pces-ota-codecs=0,1,2,3</code>; <code>make_delta</code> uses codec 3 only
+when the image the delta is made from has it, so a delta made from the image the repeater runs
+(INFO's body hash = the manifest's <code>base_hash</code>) always suits it. A repeater that can't apply a file's
+codec answers MANIFEST with bad manifest. The receiver decompresses as detools reads (<code>OtaLzmaReader.h</code>,
+LZMA SDK <code>LzmaDec</code>, <code>src/helpers/ota/lzma</code>), reading the staged payload in 256-byte chunks: about
+16 KB of tables plus the dictionary, allocated before the slot is erased, so a <code>.mota</code> asking for more
+(dictionary over 64 KB, lc + lp over 3) is refused with nothing touched.</p>
+<h2 id="4-route-and-login">4. Route and login</h2>
+<h3 id="the-route">The route</h3>
+<p>Every <code>0x1E</code> request goes <strong>direct</strong>, and every answer comes back direct. The repeater ignores a
+<code>0x1E</code> request that arrives as a flood, and answers only along the route it has stored for the
+sender (<code>out_path</code>). A sender never floods a request: if its radio stack would send one as a flood
+(no route stored), it sends nothing and stops the session.</p>
+<ul>
+<li><strong>P</strong>, sender to repeater: a list of relay hashes, chosen by the sender. Prefer links measured
+  both ways (PCES best path both ways, op 3 of the PCES service); else a direct route the sender
+  has already used successfully with this repeater.</li>
+<li><strong>reverse(P)</strong>, repeater to sender: the repeater must have it as its <code>out_path</code> for the sender. It
+  learns it from a PATH packet (<code>PAYLOAD_TYPE_PATH</code>, <code>createPathReturn</code> with reverse(P) as the path,
+  sent direct along P), stored by stock <code>onPeerPathRecv</code> for a client in its ACL.</li>
+<li>Before every window, check the route the radio stack will use is still P; if anything replaced
+  it, set it back or send nothing.</li>
+</ul>
+<h3 id="log-in-as-admin">Log in as admin</h3>
+<p>The repeater answers <code>0x1E</code> only to an admin client.</p>
+<ol>
+<li>If the repeater already knows the sender (it has logged in before; the ACL survives a reboot),
+   seed reverse(P) first (PATH packet along P), then log in direct along P (<code>PAYLOAD_TYPE_ANON_REQ</code>
+   with the admin password): the answer comes back direct.</li>
+<li>A first login: log in direct along P. The repeater has no route back yet, so its answer floods
+   once (stock firmware). Then seed reverse(P) at once. Don't log in by flood: a flooded login resets
+   the stored route back, and its answer and PATH flood too.</li>
+<li>The answer must say admin; a guest login gets no OTA answers.</li>
+</ol>
+<p>Commsol waits about 5 s after the login before the PATH (its daemon sends one of its own first).
+On ESP32 an admin login also confirms a new image that is pending verify (section 10).</p>
+<h2 id="5-request-0x1e">5. Request <code>0x1E</code></h2>
+<p>A <code>PAYLOAD_TYPE_REQ</code> from a logged-in client (<code>CMD_SEND_BINARY_REQ</code> on a companion), encrypted with
+the shared secret as any request:</p>
+<pre><code>[timestamp u32][0x1E][op u8][mid 4][op data]
+</code></pre>
+<p>The repeater handles it in <code>onPeerDataRecv</code> before the stock <code>handleRequest</code>, because only there is
+the packet's route known. It is answered only when <strong>all</strong> of these hold, and otherwise not at all:</p>
+<ul>
+<li><code>pces.ota</code> is on;</li>
+<li>the client is an admin;</li>
+<li>the request came <strong>direct</strong>, and the client has a stored route back (<code>out_path</code>): a stock request
+  arriving as a flood is answered with a flooded PATH, and one with no route back with a flood reply;
+  both are what this transport never does;</li>
+<li>its timestamp is newer than the client's last (replay). It is advanced here, also for requests
+  that get no answer.</li>
+</ul>
+<p>The answer goes direct along <code>out_path</code>, as <code>PAYLOAD_TYPE_RESPONSE</code>: <code>[tag 4]</code> (the request's
+timestamp), then <code>[version = 1][status][state]</code> and the op's data.</p>
+<p>The decrypted request carries the cipher's zero padding, so the receiver takes no length from the
+packet: every length comes from the request's own fields or the image geometry.</p>
+<table>
+<thead>
+<tr>
+<th>op</th>
+<th>data</th>
+<th>answer (after <code>[tag 4][version = 1][status][state]</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00 INFO</code></td>
+<td>(mid ignored; a sender sends zeros)</td>
+<td>running image, boot state, staged session (below)</td>
+</tr>
+<tr>
+<td><code>0x01 MANIFEST</code></td>
+<td>frag u8, frag_total u8 (= 2), bytes (128, then 69)</td>
+<td>after every fragment; after the last, the manifest has been checked and the container staged (state leaves)</td>
+</tr>
+<tr>
+<td><code>0x02 LEAVES</code></td>
+<td>first u16, n u8 (1..32; bit 7: answer wanted), n × leaf 4</td>
+<td>leaves received u16. The range completing the set always answers: the leaves have been checked against the root</td>
+</tr>
+<tr>
+<td><code>0x03 DATA</code></td>
+<td>block u16, frag u8 (bit 7: answer wanted), bytes (128; the last fragment of the last block shorter)</td>
+<td>only with bit 7: block u16, fragments held u8 (bit mask; <code>0xFF</code> = written), written u8, blocks present u16</td>
+</tr>
+<tr>
+<td><code>0x04 STATUS</code></td>
+<td>from u16</td>
+<td>present u16, count u16, from u16, bits u16, drops u16, bitmap of up to 1024 blocks from <code>from</code></td>
+</tr>
+<tr>
+<td><code>0x05 ABORT</code></td>
+<td></td>
+<td>the session is dropped</td>
+</tr>
+</tbody>
+</table>
+<p>INFO answer (45 bytes): <code>[valid u8][target_id u32][fw_version u32][body_hash 8][body_len u32]</code>
+from the running image's <code>EndF</code>; <code>[boot u8][minutes left u8]</code> (0 normal, 1 pending verify, 2 the
+last update was rolled back, 3 the last install failed); then the session: <code>[mid 4][present u16]
+[count u16][leaves u16][drops u16][flags u8][codec u8][fw_version u32][manifest fragments u8]</code>.</p>
+<p>Status: 0 ok, 1 bad state, 2 bad manifest, 3 does not fit, 4 bad leaves, 5 I/O error, 6 busy,
+7 bad request. State: 0 idle, 1 manifest, 2 leaves, 3 receiving, 4 complete, 5 failed.</p>
+<p>DATA and LEAVES without the answer bit get no answer even on an error: the fragment that asks
+reports it. Sizes: DATA is 1 + 1 + 4 + 2 + 1 + 128 = 137 bytes of the 143 a companion frame carries;
+a STATUS answer is 4 + 3 + 10 + 128 = 145 of the 167 a response carries.</p>
+<h2 id="6-the-receiver-order-and-checks">6. The receiver: order and checks</h2>
+<ol>
+<li><strong>MANIFEST</strong>, two fragments (the manifest is a fixed 197 bytes). Refused (status 2) unless:
+   <code>merkle_root</code> = mid; the target id and <code>hw_id</code> are this image's (from its <code>EndF</code>; skipped when
+   either side is unknown); the codec is one this platform applies (ESP32: full, detools sequential,
+   detools in-place, and from PCES v1.1.3 detools sequential with LZMA; nRF52: detools in-place only,
+   and only with the OTA bootloader, section 11); a delta's <code>base_hash</code> is the running image's body
+   hash; blocks of 128 to 1024 bytes. Then the store places the container (status 3 if it doesn't
+   fit) and the header, manifest and trailer are written; every leaf slot is erased (= no block present).</li>
+<li><strong>LEAVES</strong>: all <code>leaves[]</code> (4 bytes per block; 37 requests for a 1157-block V4 image), kept in
+   RAM. When the last arrives, they must give the root (else status 4 and they are all sent again),
+   and any block already staged must carry the same leaf (else state failed: ABORT).</li>
+<li><strong>DATA</strong>: blocks in any order, each in 8 fragments of 128 bytes. One block is reassembled at a
+   time: a fragment of another block drops the partial one. A complete block must match its leaf;
+   then the payload is written and its leaf after it, so a staged leaf always means its block is
+   there. A mismatch drops the block (counted in drops) and it is sent again. #2864's per-block proof
+   round trip isn't needed: the leaves were checked against the signed root once.</li>
+<li>Progress is persisted after every block (<code>checkpoint</code>: the open payload sector and the meta
+   region). At LoRa block rates that is a few sector erases an hour.</li>
+<li>When every block is present the store is finalized: state complete.</li>
+</ol>
+<h2 id="7-the-receiver-after-a-reboot">7. The receiver: after a reboot</h2>
+<p>At start the store is searched for a staged container (<code>reopen</code>). One whose manifest still fits
+this image is adopted in state leaves with its present blocks counted: the verified leaves were in
+RAM, so the station sends LEAVES again (INFO shows leaves 0), then the missing blocks. A complete
+container is checked against its root from the staged leaves and adopted as complete.</p>
+<p>A MANIFEST for the staged firmware is accepted and changes nothing; one for another firmware answers
+busy until ABORT. ABORT spoils the container's header so a reboot doesn't adopt it again, except a
+complete container, which is already committed to flash: it comes back after a reboot.</p>
+<p>ESP32: an install leaves its container in the slot, and <code>reopen</code> scans the slot from the top down;
+staging a container erases old headers above its own (section A.1). The spare slot holds only the
+image a rollback returns to: a new image's first boot (pending verify) drops any <code>.mota</code> still staged
+there (<code>OtaStoreFlashEsp32::discard_staged</code>: the header sectors only, the image untouched). After a
+rollback, the rolled-back update's <code>.mota</code> is dropped when its image is the one in the slot
+(<code>staged_image_in_slot</code>); a transfer started since stays. One cost: a full-image <code>.mota</code> (codec 0)
+received completely after a rollback and not installed before a reboot looks spent too (its payload
+is the image in the slot) and is dropped.</p>
+<h2 id="8-the-sender-the-session">8. The sender: the session</h2>
+<p>A session is a sequence of <strong>windows</strong>: a few requests sent back to back (spaced, section 9), the
+last of which asks for an answer. One window at a time; the next is planned from the answer. The
+repeater is the truth: whenever in doubt, ask INFO.</p>
+<ol>
+<li><strong>INFO.</strong> Stop if: the image is unreadable (<code>valid</code> 0) and the file is a delta; the target id
+   differs (both known); a delta's <code>base_hash</code> is not the running body hash. Then by state:
+   idle or manifest: MANIFEST next. Another <code>mid</code> staged: stop (the operator aborts it first).
+   Failed: stop (abort, start again). Leaves (the repeater rebooted): LEAVES from 0. Complete: done.
+   Receiving: STATUS.</li>
+<li><strong>MANIFEST.</strong> Both fragments in one window, each answered. Busy: INFO. Bad manifest: stop (wrong
+   board, target or base, or a codec it can't apply: its answer carries no reason). A lost answer:
+   the window again. State leaves after the last: LEAVES next.</li>
+<li><strong>LEAVES.</strong> A window of up to 8 requests of 32 leaves from the first not yet confirmed, the last
+   one answered. Its <code>leaves</code> count confirms how far they arrived; short of the window: send the
+   window again. State receiving (or complete): every leaf checked against the root, STATUS next.
+   Bad leaves with state leaves: all of them again from 0; with state failed: stop.</li>
+<li><strong>STATUS.</strong> One request per 1024 blocks, each answered: the set of present blocks. A lost answer:
+   ask again.</li>
+<li><strong>DATA.</strong> One block per window: its fragments not yet held, starting at fragment
+   <code>block mod fragments</code> and wrapping (the repeater takes fragments in any order; rotating spreads
+   any loss tied to the first transmission after a quiet spell), the last sent with bit 7. The
+   answer gives the fragments held (resend only the missing ones next window) or written (the block
+   is stored and checked against its leaf; go to the next missing block). If its <code>blocks present</code>
+   differs from the sender's count: STATUS. State complete: done.
+   <strong>No answer to a DATA window:</strong> don't send the whole block again. Send one fragment (the block's
+   last) with bit 7: its answer says what the lost window delivered.</li>
+<li><strong>Complete.</strong> Every block staged and checked. The session ends; installing is a separate step
+   (section 10).</li>
+</ol>
+<p>Stop rules: three windows in a row without any answer: wait 30 minutes, then log in again over a
+freshly chosen P (section 4) and continue with INFO. No answer at all for 24 hours: stop. Any
+request that went out as a flood: stop at once.</p>
+<p>A session survives the sender restarting and the repeater rebooting: keep the file and the session
+id; INFO tells where it stands (a reboot loses the leaves in RAM: LEAVES again, then only the
+missing blocks).</p>
+<h2 id="9-the-sender-pacing">9. The sender: pacing</h2>
+<p>The repeater's neighbours share the channel. A sender transmits only as the session needs and slowly.</p>
+<ul>
+<li><strong>Spacing in a window:</strong> a stock relay can't receive while it transmits, and forwards a direct
+  packet after up to 5 × airtime × <code>direct.txdelay</code> (0.3). Space requests
+  <code>min(relays + 1, 3) × (airtime + 5 × airtime × 0.3) × 2</code>. The factor 2 halved the fragments lost
+  over one relay (15 % to 8 %, 2026-12-04/05) without lengthening the transfer.</li>
+<li><strong>Answer timeout:</strong> <code>(relays + 1) × hop(request) + 0.3 s + (relays + 1) × hop(answer) + 3 s</code>, with
+  hop(x) = airtime(x) × (1 + 5 × 0.3), counted from the moment the request leaves the radio. Take
+  airtime(answer) for the <strong>largest answer</strong> (a full STATUS: 141 bytes before encryption), whatever was
+  asked, as Commsol does. Over one relay at SF7 / 62.5 kHz that is 7.4 s; with each op's own answer size
+  INFO would get 6.0 s, and an INFO answered after 4.3 s on air (2026-12-07, a first wadamesh run) used
+  most of that margin: the radio time is at most 2.2 s, the rest is queueing and listen-before-talk at
+  either end.</li>
+<li><strong>A late answer still counts.</strong> Keep listening after a timeout. An answer that arrives later matches
+  its request by the tag (the request's timestamp), and what it says is true when it arrives: use it
+  (INFO, STATUS and a DATA answer's fragment mask describe the repeater's state, and the next window is
+  planned from the newest one), rather than taking the timeout as a loss.</li>
+<li><strong>Airtime:</strong> the LoRa time on air of the encrypted packet: the request plus its 4-byte timestamp
+  rounded up to 16-byte blocks, plus about 16 bytes of header, hashes and MAC, plus the path
+  (relays × hash width), at the radio's SF, bandwidth, coding rate and preamble.</li>
+<li><strong>Budget:</strong> a fixed number of windows per hour, default <strong>6</strong> (Commsol: 1 to 60, divisors of 60).
+  At SF7 / 62.5 kHz / preamble 32 a DATA window is about 4.5 s on air at each transmitter on the path.</li>
+<li>Hold other transmissions of the sender's own (polls, traces, adverts) from shortly before a window
+  until its answer is in, so they don't collide with it.</li>
+</ul>
+<p>Measured over one relay: a 13-block delta at 60 windows an hour took about 26 minutes; a 20-block
+delta 55 to 62 minutes (2026-12-04/05).</p>
+<h2 id="10-install">10. Install</h2>
+<p>Not a request: the CLI command <code>ota install</code>, typed at the node or sent by the admin as a remote CLI
+message. Installing is the operator's decision, never automatic: a sender shows the version being
+installed and asks the operator to confirm it first.</p>
+<h3 id="the-repeater">The repeater</h3>
+<p><code>ota install</code> checks the staged container again (every block against its leaf), answers, and
+reboots once the answer has gone out (at most 15 s later). An unsigned image installs; a signed one
+only if its signer is in the allowlist, which is empty: the <code>ota key</code> commands are not ported yet.</p>
+<ul>
+<li><strong>ESP32:</strong> #2864's apply runs on the complete container (signature and allowlist when signed,
+  <code>image_hash</code>, delta decode into the inactive slot) and arms the slot. The install raises the CPU to
+  240 MHz and restores the board's speed after (section A.2). The new image then boots <strong>pending
+  verify</strong> (below).</li>
+<li><strong>nRF52:</strong> one app slot, so the firmware cannot write the new image itself. <code>ota install</code> checks the
+  <code>.mota</code> (<code>ota_apply_mota_nrf52</code>: merkle root, signature when signed, base hash against the running
+  image's <code>EndF</code>), writes <code>APRV</code> into its approval field, and resets with <code>GPREGRET = 0x6A</code>. The OTA
+  bootloader writes the image (section 11).</li>
+</ul>
+<h3 id="rollback-esp32">Rollback (ESP32)</h3>
+<p>The bootloader in the Arduino core 2.0.17 build has rollback, but the core confirms every new image
+in <code>initArduino()</code> before <code>setup()</code>. This firmware defines <code>verifyRollbackLater()</code> to return true,
+so a new image boots <strong>pending verify</strong> and:</p>
+<ul>
+<li>confirms itself when it hears <strong>its own advert relayed</strong> by a neighbour (v1.1.8 and later): 20 s
+  after boot it floods an advert (the usual boot advert is zero-hop, which no one relays), then
+  again every 15 minutes until confirmed, and keeps the first 8 bytes of each one's signature. A
+  received flood advert with its own key, that signature and at least one hop in its path proves
+  the new image transmits on the right channel and receives. Hearing any packet would prove only
+  the receiver: a broken transmit side (PA enable, RF switch, power setting) would then be kept,
+  and a repeater that can't answer can't be updated again without a site visit;</li>
+<li>is confirmed by the first <strong>admin login received over LoRa</strong> (it proves the radio receives and
+  decodes and the operator can reach it), or by <code>ota confirm</code> at the node. Console commands over a
+  session from before the reboot don't confirm it: MeshCore keeps its clients across a reboot, so
+  only a new login request counts;</li>
+<li>is rolled back (<code>esp_ota_mark_app_invalid_rollback_and_reboot</code>) if not confirmed within an hour
+  (60 minutes, <code>OTA_VERIFY_MINUTES</code>; 30 before v1.1.3);</li>
+<li>runs with the loop watchdog on (<code>enableLoopWDT</code>, 5 s) until confirmed, so a hung loop resets, and
+  any reset before confirmation boots the previous image.</li>
+</ul>
+<p>A power cut in that hour rolls back a good image (the safe direction): <code>ota install</code> again.
+<code>ota status</code> and INFO say "pending verify, N min left" or "last update rolled back"; once confirmed,
+<code>ota status</code> says how until the next reboot ("normal, confirmed by own advert relayed", "by admin
+login" or "by ota confirm"). This applies to every new image, also one installed with <code>start ota</code>
+over WiFi. An image flashed over USB (otadata erased) is not affected.</p>
+<h3 id="the-sender-after-ota-install">The sender after <code>ota install</code></h3>
+<ul>
+<li><code>OK - ...</code>: the repeater restarts into the installer.</li>
+<li>No answer: the repeater restarts right after it answers, so a lost answer usually means it
+  installed. Wait a minute or two and send <code>ota install</code> again.</li>
+<li><code>Err - nothing complete staged</code>: an earlier install ran. Send <code>ver</code> and compare with the session's
+  version; <code>ota status</code> then says <code>boot normal</code> (or <code>last install failed</code>: the bootloader refused it
+  before writing, and the old image still runs).</li>
+<li><strong>Confirm (ESP32).</strong> Don't leave the login to the operator: about 90 s after the <code>OK</code>, log in
+  as admin again over the session's route (a new login request, as in section 4, with reverse(P)
+  sent after it). No answer (it may still be booting): try again every minute a few times, then every
+  5 minutes, all within the hour; Commsol tries 13 times in all. Tell the operator when it worked, or
+  that nothing logged in within the hour. The repeater may already have confirmed itself (own advert
+  relayed): that is fine. For nRF52 the login does no harm.</li>
+<li><strong>Set the clock.</strong> The install reboots the repeater, and a board without a battery-backed clock
+  (the nRF52 boards so far) comes back at MeshCore's default date, 15/5/2024. Its adverts are then
+  dated older than ones other nodes already heard from it, and they ignore them. Once it is back
+  (right after the confirming login above), send the CLI command <code>time &lt;seconds&gt;</code> with the
+  sender's own Unix time. <code>OK - clock set: ...</code> it is; <code>clock cannot go backwards</code> means it was
+  already set later, which is as good. No answer: try again a minute later, a few times, then tell the
+  operator to send <code>clock sync</code>.</li>
+<li>After the install, <code>ota image</code> shows the new body hash: the next delta is made from that image.</li>
+</ul>
+<h2 id="11-the-nrf52-ota-bootloader">11. The nRF52 OTA bootloader</h2>
+<h1 id="2864s-nrf52-path-is-used-as-it-is-the-received-mota-is-staged-in-the-free-flash-below-the-file">2864's nRF52 path is used as it is: the received <code>.mota</code> is staged in the free flash below the file</h1>
+<p>system (<code>OtaStoreFlashNrf52</code>, bottom-aligned so it ends at 0xD4000). The bootloader
+(vk496/Adafruit_nRF52_Bootloader_OTAFIX, branch <code>feature/ota-delta-apply</code>, with the patches in
+<code>tools/bootloader/</code>) finds the highest <code>.mota</code> below 0xD4000, checks trailer, approval, codec and
+base hash once more, applies the delta in place over the app and checks <code>image_hash</code> before it marks
+the app valid.</p>
+<ul>
+<li><strong>The OTA bootloader is required.</strong> It carries a <code>MOTABLDR</code> marker (apply ABI, codec mask, flags)
+  that the firmware looks for at start-up. Without it, or when the SoftDevice's app start differs from
+  the one the firmware was built for, the node accepts no codec at all: every manifest is refused
+  before a block is sent. Stock Seeed / Adafruit bootloaders have no marker.</li>
+<li><strong>In-place deltas only</strong> (codec 2, <code>detools</code> in-place, memory 0x98000, segment 4096). A full image
+  cannot be applied, and would not fit beside the running one anyway. The apply needs the new image
+  in [app start, app start + 0x98000) and the staged <code>.mota</code> above that and below 0xD4000: room for
+  the <code>.mota</code> = 0xD4000 − (app start + 0x98000), 84 KB with the app at 0x27000 (SenseCAP, S140 7.3.0)
+  and 88 KB at 0x26000 (S140 6.1.1). The bootloader takes the app start from the SoftDevice at run
+  time.</li>
+<li><strong>No rollback.</strong> Any check failing before the write (no approved <code>.mota</code>, wrong base, wrong codec)
+  clears the approval and boots the old image; <code>ota status</code> and INFO then say "last install failed"
+  (boot state 3, from the code the bootloader leaves in <code>GPREGRET2</code>). A failure during the write
+  (detools error, wrong size, <code>image_hash</code> mismatch) leaves a broken app: the node then needs USB
+  (UF2 / serial DFU) or Bluetooth DFU on site. <code>ota confirm</code> does nothing here.</li>
+<li>Board hooks: <code>ota_before_reboot()</code> runs right before the reboot into the bootloader (the MeshTower
+  feeds its external watchdog there, so the apply starts with its whole interval).</li>
+</ul>
+<h3 id="resume-after-a-reset-during-the-install">Resume after a reset during the install</h3>
+<p>The write takes about 45 s for a 470 KB image (each 4 KB segment of the old image is erased and
+written once to move it up, then once more as the new image is written from the bottom). detools
+keeps its progress (the "step") in RAM only, so without help a reset or power cut during the write
+leaves no app (section A.4). The bootloader with <code>tools/bootloader/0001-ota-resume.patch</code> (version
+<code>...-g21c8a9c-resume1</code>) resumes it:</p>
+<ul>
+<li>Every step detools completes is logged in flash, in the page just below the staged <code>.mota</code> (above
+  the workspace, which ends at the app start + the patch's memory size 0x98000). The page cache is
+  flushed before a step is logged, so a logged step is fully written. Records are two words (value,
+  complement); one cut while being written fails the check and is skipped. The header ties the log
+  to the <code>.mota</code> (address, image hash, payload size).</li>
+<li>At every boot, whatever woke the board, an unfinished log for the staged and approved <code>.mota</code>
+  carries the write on: steps up to the last logged one are skipped, the one under way is done again
+  from its start (detools' in-place format allows it). The result is checked against the image hash
+  and committed as before; <code>GPREGRET2</code> is 0xB9 then (0xB8 without a resume).</li>
+<li>The approval stays on the <code>.mota</code> until the write ends (DONE or ABORT in the log), then it is
+  cleared. A failure (detools error, wrong size, hash mismatch) logs ABORT: never retried.</li>
+<li>Entering DFU (double reset, UF2 / serial / Bluetooth DFU) marks an unfinished write aborted, so an
+  image flashed there is never overwritten by carrying the old write on.</li>
+<li>The log needs a free page between the workspace and the <code>.mota</code>: a <code>.mota</code> that leaves none (the
+  largest that still fits, within 4 KB of the limit) is written as before, without resume.</li>
+<li>The marker's flags byte has 0x01 (resumes); the firmware's <code>ota status</code> then says
+  <code>bl: ok, resumes</code>. Older bootloaders leave it 0 (<code>bl: ok</code>).</li>
+<li><code>tools/bootloader/0002-resume-sim-double-cut.patch</code> fixes the host test only (an uncut second boot
+  was counted as a resume).</li>
+</ul>
+<h2 id="12-abort">12. Abort</h2>
+<p><code>ABORT</code> (one answered request over P) drops the staged firmware; <code>ota abort</code> at the repeater's CLI
+does the same. A complete container is already in flash and comes back after a reboot until
+installed or aborted.</p>
+<h2 id="13-versions">13. Versions</h2>
+<p>A release tag is <code>vX.Y.Z-pces_vA.B.C</code>: X.Y.Z is the MeshCore version it is built on and changes only
+when MeshCore does; A.B.C is the version of the PCES additions. <code>FIRMWARE_VERSION</code> is set to the tag
+at build (<code>ver</code> shows it). <code>pio_endf.py</code> packs it into the <code>EndF</code> and every <code>.mota</code> in a PCES layout,
+<code>X 4 bits | Y 6 | Z 6 | A 4 | B 6 | C 6</code> (<code>motalib.pack_version</code>; INFO, <code>ota status</code> and <code>ota image</code>
+show it as <code>1.18.0-pces_v1.1.0</code>). MeshCore's own layout, <code>MAJOR&lt;&lt;24 | MINOR&lt;&lt;16 | PATCH&lt;&lt;8 | pre</code>,
+has 0 in its top 4 bits; a PCES version never does (X &gt;= 1), so both read unambiguously. The first
+release, v1.18.0-pces1, predates this and its images carry plain 1.18.0 (PCES v1.0.0). Tools that know
+only MeshCore's layout (#2864's, <code>motatool</code>) show a PCES version wrongly. The version is for people;
+what a delta is matched against is the body hash.</p>
+<h2 id="14-a-sender-must-never">14. A sender must never</h2>
+<ul>
+<li>Flood a <code>0x1E</code> request, a login for it, or its PATH.</li>
+<li>Send to a repeater the operator didn't choose, or without its admin password.</li>
+<li>Install without the operator's confirmation.</li>
+<li>Send faster than the budget, or retry a lost window at once: a lost window is answered by the
+  next window's probe, at the next slot.</li>
+<li>Send a <code>.mota</code> that fails the checks in section 3, or a delta whose base isn't the running image.</li>
+</ul>
+<h2 id="15-testing">15. Testing</h2>
+<ul>
+<li><strong>A sender:</strong> <code>test/pces/test_pcesota.cpp</code> runs the receiver (<code>PcesOta</code>) on the host (its first
+  lines give the <code>g++</code> command): feed it the sender's requests (with the cipher's zero padding, lost
+  and reordered fragments, a reboot in the middle) and check the staged container equals the <code>.mota</code>
+  byte for byte. <code>tools/mota/make_delta.py</code> makes test files from any two builds of the same board.
+  On air, start with a bench repeater over one relay, then a power cut during a transfer: the session
+  must resume where it stopped.</li>
+<li><strong>The receiver:</strong> <code>test/pces/test_pcesota.cpp</code> (a <code>.mota</code> pushed through the receiver as a station
+  sends it, with padding, lost fragments, a corrupted block, bad leaves, a reboot mid-transfer and
+  ABORT). <code>test/pces/test_pcesota_esp32store.cpp</code> runs the real ESP32 flash store over a simulated
+  slot (NOR rules): a power cut after every block, with and without an earlier update's container
+  left in the slot, delta and full. #2864's own tests for the ported core (format, merkle tree, EndF,
+  allowlist, detools, nRF52 flash plan) are in <code>test/test_ota/</code> and run with <code>pio test -e native</code>; its
+  transport tests were left out with the transport. <code>test/mocks/SHA256.h</code> is #2864's real SHA-256
+  (the old mock wasn't one).</li>
+<li><strong>The bootloader:</strong> in its <code>test/</code> (<code>make check</code>): <code>apply_sim</code> (the bootloader's own <code>ota_delta.c</code>
+  applies a <code>.mota</code> to an image) and <code>resume_sim</code> (a power cut at every flash operation, whole and
+  half done: a page write cut after half its words, an erase after half the page; then a boot;
+  double cuts; DFU after a cut).</li>
+<li><strong>Tools:</strong> <code>pytest tools/mota tools/release</code>.</li>
+</ul>
+<p>Code: <code>src/helpers/ota/PcesOta.{h,cpp}</code> (the receiver, plain C++), <code>examples/simple_repeater/
+MyMeshPcesOta.cpp</code> (request gate, CLI, rollback).</p>
+<h2 id="appendix-a-implementation-and-test-record">Appendix A. Implementation and test record</h2>
+<h3 id="a1-esp32-station-g3-first-update-over-the-mesh-2026-12-08">A.1 ESP32: Station G3 (first update over the mesh 2026-12-08)</h3>
+<p>Env <code>Station_G3_ESP32_repeater_pces_ota</code> (<code>variants/station_g3_esp32</code>, hardware id <code>Station_G3_ESP32</code>).
+It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
+and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x290000.</p>
+<ul>
+<li>The image is about 1,251,000 bytes with EndF (95.4 % of a slot with the display pages and the
+  LZMA decoder). A delta <code>.mota</code> is staged sector-aligned at the top of the spare slot and decoded
+  into its bottom (<code>OtaStoreFlashEsp32::layout</code>), so the room for a <code>.mota</code> is the slot less the new
+  image, rounded up to a 4 KB sector: <strong>about 56 KB</strong>. <code>make_delta</code> checks the same rule and exits 2
+  above it.</li>
+<li>The delta is detools <strong>sequential</strong>, made from the two <code>firmware.bin</code> files (the release zips'
+  <code>-update.bin</code>): no apply workspace, the old image is read from the running slot. On ESP32 a code
+  change moves addresses all through the image, so the patch is large before compression: for the
+  display pages (v1.1.2 to v1.1.3) 175 KB with crle, 66 KB with heatshrink, <strong>37 KB with LZMA</strong>.
+  Checked on the host: the firmware's reader and <code>detools.c</code> rebuilt v1.1.3 from v1.1.2 and the
+  36,856-byte payload byte for byte; under AddressSanitizer, flipped bits, cut payloads, bad
+  properties, a 1 MB dictionary and a wrong length were all refused without a fault. <code>--crle</code> forces
+  crle.</li>
+<li>Between two builds differing only in version the delta is one block (331 to 1,044 bytes).</li>
+<li>A full image (codec 0) fits too (payload at the slot's bottom, header at its top) but is ~1,210
+  blocks: not practical over LoRa.</li>
+<li>Before v1.1.6 an earlier update's header above the new container's start was found first after a
+  reboot and refused (another base), so the transfer started again from block 0 (G3, 2026-12-08: power
+  cut after 6 of 15 blocks). Staging a container now erases old headers above its own.</li>
+<li>Before the spare-slot fix (section 7), a <code>.mota</code> left from an earlier update showed in <code>ota status</code>
+  as staged and a plain <code>ota install</code> tried it (the base and image hash checks kept it from installing
+  anything wrong). On air 2026-12-09 (G3, over one relay): bench v1.1.8 -&gt; v1.1.1 (31 blocks) booted
+  pending with the v1.1.8 <code>.mota</code> in the spare slot; it was dropped (<code>ota status</code> idle, <code>ota install</code>
+  "nothing complete staged"), and v1.1.1 confirmed itself. Then v1.1.1 -&gt; v1.1.2 (1 block), installed
+  and reset within 20 s: back on v1.1.1, "last update rolled back", the v1.1.2 <code>.mota</code> dropped, <code>ota
+  install</code> refused.</li>
+<li>On air 2026-12-08: a G3 on v1.18.0-pces_v1.1.1 was sent the 1-block delta to v1.1.2 over one
+  relay, installed it, booted pending verify (<code>ota image</code> showed the expected body hash) and was
+  confirmed by an admin login. Power cut mid-transfer (2026-12-08): the first, on v1.1.3, restarted at
+  block 0 (fixed in v1.1.6); on v1.1.6, v1.1.6 -&gt; v1.1.7 (11 blocks, LZMA) was cut after 3 blocks,
+  resumed with 3 kept, completed and installed. Rollback (2026-12-08): v1.1.7 not confirmed within
+  the hour went back to v1.1.6 by itself, <code>ota status</code> "last update rolled back".</li>
+</ul>
+<h3 id="a2-esp32-heltec-wifi-lora-32-v3-first-update-over-the-mesh-2026-12-09">A.2 ESP32: Heltec WiFi LoRa 32 V3 (first update over the mesh 2026-12-09)</h3>
+<p>Env <code>Heltec_v3_repeater_pces_ota</code> (<code>variants/heltec_v3</code>, hardware id <code>Heltec_v3</code>), the same firmware
+and store as the G3. The V3 has 8 MB of flash, and its stock partition table (<code>default_8MB.csv</code>, as
+MeshCore's own V3 builds) has two app slots of 3,264 KB (0x330000), SPIFFS at 0x670000: a V3 running
+MeshCore keeps its identity and settings. The image is about 1,218,000 bytes (36 % of a slot), so the
+room to stage a <code>.mota</code> is about 2 MB: any delta fits, and a full image (codec 0) would too, though at
+~1,190 blocks it is still not practical over LoRa. Two builds differing only in version: 1 block
+(580 bytes, LZMA).</p>
+<ul>
+<li>The V3 runs its CPU at 80 MHz (<code>ESP32_CPU_FREQ</code>). The install decodes and hashes a whole image, and
+  at 80 MHz took about 24 s: the answer to <code>ota install</code> came after Commsol had stopped waiting (15 s)
+  and arrived later as a DM. From PCES v1.1.5 (dd221e31) <code>installStaged</code> raises the CPU to 240 MHz for
+  the install and restores the board's speed after; the serial log prints
+  <code>OTA install: &lt;ms&gt; ms at 240 MHz (board 80 MHz)</code>. Measured: 8,034 and 8,081 ms.</li>
+<li>On air 2026-12-09 (bench builds, over one relay, all checked with <code>ver</code>, <code>ota status</code>, <code>ota image</code>):
+  v1.1.1 (USB) -&gt; v1.1.2, confirmed by its own advert relayed. Power cut at block 5 of 16
+  (v1.1.2 -&gt; v1.1.3): resumed with the blocks kept, completed, installed. Rollback (v1.1.3 -&gt; v1.1.4,
+  <code>reboot</code> before the verify advert): back on v1.1.3, "last update rolled back" (v1.1.3 predates the
+  spare-slot fix, so the v1.1.4 <code>.mota</code> stayed staged). Power cut right after <code>ota install</code>
+  (v1.1.4 -&gt; v1.1.5): old image kept, 25/25 blocks still staged, installed again from Commsol.
+  Pending boots of v1.1.5 and v1.1.6 dropped their <code>.mota</code> (idle). v1.1.5 -&gt; v1.1.6 from Commsol: the
+  answer arrived in time. Rollback with the fix (v1.1.6 -&gt; v1.1.7, <code>reboot</code> before the verify advert):
+  back on v1.1.6, "last update rolled back", the v1.1.7 <code>.mota</code> dropped, <code>ota install</code> refused.</li>
+</ul>
+<h3 id="a3-esp32-heltec-v4">A.3 ESP32: Heltec V4</h3>
+<p>Env <code>heltec_v4_repeater_pces_ota</code> (hardware id <code>Heltec_V4</code>): the same ESP32 update code as the G3 and
+V3. Its 16 MB flash (<code>default_16MB.csv</code>, the table the earlier V4 builds use) has two app slots of
+6.4 MB (0x640000); the image is about 1,217,000 bytes, so about 5 MB is free to stage a <code>.mota</code>. Not
+yet run on a device.</p>
+<h3 id="a4-nrf52-boards">A.4 nRF52 boards</h3>
+<ul>
+<li><strong>SenseCAP Solar</strong> (env <code>SenseCap_Solar_repeater_pces_ota</code>, hardware id <code>SenseCap_Solar</code>): S140
+  7.3.0, so its app starts at 0x27000, not #2864's 0x26000; its env sets
+  <code>-D MOTA_NRF52_APP_BASE_ADDR=0x27000</code>. Bootloader board <code>sensecap_solar_p1</code> (33.7 KB of its 39 KB
+  region). Host checks (2026-12-04), two real SenseCAP builds each time, base v1.18.0-pces1: (1) to
+  v1.18.1 (version string only): <code>.mota</code> 1.8 KB, 13 blocks; (2) to a build with <code>MESH_DEBUG</code> and packet
+  logging: patch 47 KB, <code>.mota</code> 49 KB, 378 blocks. Each went through Commsol's planner into the real
+  <code>PcesOta</code> (loss 0.2, garbled blocks, a reboot) and staged byte for byte; the bootloader's own
+  <code>ota_delta.c</code> (its <code>test/apply_sim</code>, app start 0x27000) applied each and the result matched the new
+  image. First update over the mesh (NH-AUBURN, 2026-12-04): v1.18.0-pces1 to v1.18.1-pces1, an
+  in-place delta of 1814 bytes in 13 blocks, one relay (F7C3), 60 windows an hour, about 26 minutes
+  from start to install; the bootloader wrote it and the node booted it (<code>ver</code>, <code>ota status</code>: boot
+  normal). Run on air 2026-12-04/05: several updates over one relay, power cut mid-transfer.</li>
+<li><strong>Hashes in software on nRF52.</strong> MeshCore builds nRF52 with <code>USE_CC310_HW_CRYPTO</code>, and
+  <code>Utils::sha256</code> then runs on the CryptoCell, whose DMA reads RAM only. The OTA code hashes
+  memory-mapped flash (the running image for its <code>EndF</code>, the staged <code>.mota</code> at install), so
+  <code>Multihash.h</code> uses the software SHA-256 there. Found on the SenseCAP Solar (2026-12-04): <code>ota install</code>
+  answered "cannot read running firmware (no EndF)" for an image whose <code>EndF</code> was intact, as a
+  read-back of its flash showed.</li>
+<li><strong>MeshTower S1 V2</strong> (env <code>Heltec_tower_v2_repeater_pces_ota</code>, hardware id <code>Heltec_tower_v2</code>): S140
+  6.1.1 (app at 0x26000, the default). It ships with Heltec's T114 bootloader (Board-ID HT-n5262); the
+  OTA bootloader's board <code>heltec_t114</code> builds for it unchanged. That board drives P0.21 high at every
+  boot (the Tower's battery-divider enable) and P0.15 low in BLE DFU mode only (the Tower's PA enable).
+  The Tower's external watchdog is fed right before the reboot into the bootloader
+  (<code>ota_before_reboot()</code>). Run on air 2026-12-05/06: three updates over one relay, power cut
+  mid-transfer.</li>
+<li><strong>RAK WisBlock RAK4631</strong> (RAK4630 module; env <code>RAK_4631_repeater_pces_ota</code>, hardware id <code>RAK_4631</code>):
+  S140 6.1.1, app at 0x26000, as #2864's own target. Bootloader board <code>wiscore_rak4631_board</code> (33.9 KB;
+  UF2 drive <code>RAK4631</code>, Board-ID <code>WisBlock-RAK4631-Board</code>, Bluetooth DFU name <code>4631_DFU</code>); no board hooks
+  needed (no external watchdog, no amplifier enable). The image is about 470,900 bytes, so the room to
+  stage a <code>.mota</code> is about 88 KB. Host-checked with real builds through the bootloader's
+  <code>test/apply_sim</code>: v1.1.1 -&gt; v1.1.2 (version only, 2 blocks) and v1.1.2 -&gt; a build with <code>MESH_DEBUG</code>
+  and packet logging (55.6 KB, 54 blocks) both applied and matched the new image. On the device
+  (2026-12-09) the first install over the mesh was cut mid-write: the new image was in place up to
+  0x39000 (page 0x39000 erased), the old one moved up to 0x4B000, after 403 of 690 flash operations,
+  and the app no longer started (no USB port, LED dark). <code>CURRENT.UF2</code> read from its UF2 drive matched,
+  to the byte, the state the bootloader's own apply reaches in the host simulator after operation 403.
+  This led to the resume (section 11). With the <code>-resume1</code> bootloader: v1.1.2 -&gt; v1.1.3 over one relay,
+  power cut about 20 s into the install, finished at the next power-on (<code>ota image</code> body
+  37c87f044cf92084, <code>bl: ok, resumes</code>). <code>resume_sim</code> with real RAK4631 builds: v1.1.1 -&gt; v1.1.2 (925
+  operations, the log's included) and v1.1.2 -&gt; a debug build (937): every install completed, or, cut
+  before the app region was touched, left the old image and the approved <code>.mota</code> as they were. The tests
+  run on the SenseCAP Solar and MeshTower (power cut mid-transfer, resume of the transfer, refused
+  installs) cover the same firmware code and were not repeated.</li>
+<li><strong>Heltec T114</strong> has two builds, with display (env <code>Heltec_t114_repeater_pces_ota</code>, hardware id
+  <code>Heltec_t114</code>) and without (env <code>Heltec_t114_without_display_repeater_pces_ota</code>, hardware id
+  <code>Heltec_t114_no_display</code>): separate targets, so a delta for one is never taken by the other. S140
+  6.1.1, app at 0x26000. The OTA bootloader is board <code>heltec_t114</code>, the same file as the MeshTower's
+  (Heltec's own T114 board definition; on the T114, P0.21 is the GPS power enable, high while in the
+  bootloader, and P0.15 the display backlight, low in Bluetooth DFU mode). No board hooks. Images:
+  425,340 bytes with display, 389,308 without. Host-checked with real builds: v1.1.1 -&gt; v1.1.2 (2 blocks
+  each) through <code>test/apply_sim</code> and <code>test/resume_sim</code> (every single cut, whole and half done, and
+  double cuts), both passing. On the device (2026-12-10, with display, bootloader <code>-resume1</code>): v1.1.1 -&gt;
+  v1.1.2 over one relay, installed (<code>ota image</code> body c4714b3031e9823d, len 425,340); then v1.1.2 -&gt;
+  v1.1.3 with a power cut during the install, finished at the next power-on. The build without display
+  differs only in the display code and was not run separately.</li>
+<li><strong>RAK3401</strong> (with the RAK13302 1 W module; env <code>RAK_3401_repeater_pces_ota</code>, hardware id <code>RAK_3401</code>)
+  uses the RAK4631's OTA bootloader, board <code>wiscore_rak4631_board</code>: the same SoftDevice (S140 6.1.1,
+  app at 0x26000), USB ids and LED pins (P1.03, P1.04), and P0.08, the bootloader's DFU button, is
+  Serial2 RX on both. Image 439,988 bytes. Host-checked with real builds: v1.1.1 -&gt; v1.1.2 (2 blocks)
+  through <code>test/apply_sim</code> and <code>test/resume_sim</code>, both passing. Not yet run on a device.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.action.edit", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
