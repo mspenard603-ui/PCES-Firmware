@@ -47,19 +47,18 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 
 ## 2. Get the right `.mota`
 
-A delta is made for one exact hardware and software image. Ask the repeater which one it runs:
+A delta is made for one exact hardware and software image. Ask the repeater which one it runs. For example:
 
 ```
 ota image
 > Heltec_t114 1.18.0-pces_v1.1.2 target 517ea76a body c4714b3031e9823d len 425340
 ```
 
-The `body` hash is what matters for .mota delta file generation (the version is for people). Then:
+The `body` hash is what matters for .mota delta file generation (the version is for people). You have two options.
+Use the .mota file(s) provided within the board .zip file or generator your own file:
 
-- **From a release:** each board's zip has `deltas/`, a `.mota` from every earlier release image to the
-  new one, and `deltas/README.txt` lists them by body hash. The release's `images.json` lists the same
-  for programs: `boards[].deltas[]` with `from_body_hash`, `file`, `size`, `blocks`, `sha256`. A pair
-  listed without a `file` is too big to stage: USB only.
+- **From a release:** each board's zip has a `deltas/` folder, a `.mota` from every earlier release image to the
+  new one, and `deltas/README.txt` lists them by body hash. A pair listed without a `file` is too big to stage: USB only.
 - **Your own builds:** `tools/mota/make_delta.py OLD NEW -o x.mota` (each a `.hex`, a `.bin` or a release
   zip; on Windows, `make_delta.exe` from the release page, same arguments: it is built by the
   `make_delta for Windows` workflow, because `pip install detools` on Windows needs Microsoft's C++
