@@ -1,25 +1,17 @@
-# Updating repeater firmware over the mesh (how to use it)
+# LoRa-OTA: Updating repeater firmware over the mesh 
 
+## Overview 
 With a PCES `*_pces_ota` build, a repeater can take a firmware update over LoRa: a station logged in as
 its admin sends it a `.mota` file block by block, the repeater checks and keeps every block, and it
-installs only when the admin types `ota install`. The station sends **direct** along a route it chooses,
+installs only when the admin types `ota install`. The station sends these blocks **direct** along a route it chooses,
 never floods, and paces itself to an airtime budget you set.
 
 This page is the operator's side: what you need, how to send an update, how to read the repeater's
 answers, and what to do when something goes wrong. The protocol itself, for anyone writing a sender or
 receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 
-## What you need
 
-- A repeater running a `*_pces_ota` build of a supported board (below), installed once over USB.
-- **nRF52 boards:** the OTA bootloader, installed once over USB (the `update-*_bootloader-*.uf2` in the
-  board's release zip).
-- The repeater's admin password, and a route to it (direct, any number of relays).
-- A sender: **Commsol** (Repeaters > Firmware), **wadamesh**, or any program that follows the
-  protocol spec. Nothing else: no server, no Internet.
-- The `.mota` for your repeater's exact image (step 2).
-
-## Boards
+## Supported Hardware
 
 | board | env | how it installs | room for a `.mota` | run on a device |
 |---|---|---|---|---|
