@@ -1,7 +1,7 @@
 # LoRa-OTA: Updating repeater firmware over the mesh 
 
 ## Overview 
-With a PCES `*_pces_ota` build, a repeater can take a firmware update over LoRa: a station logged in as
+With PCES repeater firmware a repeater can take a firmware update over LoRa: a station logged in as
 its admin sends it a `.mota` file block by block, the repeater checks and keeps every block, and it
 installs only when the admin types `ota install`. The station sends these blocks **direct** along a route it chooses,
 never floods, and paces itself to an airtime budget you set.
