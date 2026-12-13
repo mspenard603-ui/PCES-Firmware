@@ -70,6 +70,10 @@ it is too big to stage.
 3. Select how many data windows in an hour (i.e., the airtime burden) you would like to use (60/hr is fastest)
 4. Click Start/Send
 
+| **Firmware on the home screen** | **The file checks out** | **Select repeater and route** | **Windows per hour, then Start** |
+|---|---|---|---|
+| ![Firmware tile](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-1-home.png) | ![File checked](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-2-file.png) | ![Repeater and route](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-3-repeater.png) | ![Budget and Start](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-4-start.png) |
+ 
 - What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
 26 minutes, a 20-block one about an hour.
 - Each DATA window is about 4.5 s on air at each transmitter on
@@ -96,6 +100,9 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 These represent the different states your repeater could be in: Idle, in the process of receiving blocks, fully staged and awaiting install, installed but
 awaiting confirmation to prevent rollover and confirmed.
 
+| **Sending blocks** | **Staged and checked** | **Install, after you confirm** | **Installed, confirmed** |
+|---|---|---|---|
+| ![Sending blocks](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-5-sending.png) | ![Ready to install](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-6-staged.png) | ![Install button](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-7-install.png) | ![Installed](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-8-installed.png) |
 
 ### Interpreting what `ota status` is reporting
 
@@ -139,19 +146,27 @@ awaiting confirmation to prevent rollover and confirmed.
 
 ## 5. Install
 
+**!First and foremost make sure you have good margin on your battery!**
+
 `ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes`
 
 When `ota status` says `complete`, send `ota install`. The repeater checks every block again, answers `OK - ...`, and restarts.
 
+Or, monitor and install using Wadamesh:
+
+| **Staged and checked** | **Install, after you confirm** | **Installed, confirmed** |
+|---|---|---|
+| ![Ready to install](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-6-staged.png) | ![Install button](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-7-install.png) | ![Installed](https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-8-installed.png) |
+
+
 - **nRF52:** the bootloader writes the new image (about 45 s for a 470 KB image) and boots it.
 - **ESP32:** it boots the new image **pending verify**. It is kept when, within the hour, either an
-  admin logs in over LoRa (Commsol does this by itself about 90 s after Install), or the repeater hears
+  admin logs in over LoRa (Wadamesh does this by itself about 90 s after Install), or the repeater hears
   its own advert relayed by a neighbour (it sends one 20 s after the boot, then every 15 minutes), or you
   type `ota confirm` at the node. Otherwise it goes back to the old image. A power cut in that hour also
-  rolls back. A rollback drops the staged `.mota`, so `ota install` alone can't repeat it: send the
-  update again.
+  rolls back: resend the .mota file again.
 - **Set the clock** afterwards on boards without a battery-backed clock (the nRF52 boards): they come
-  back at MeshCore's default date, and other nodes ignore their adverts until it is set. Commsol sends
+  back at MeshCore's default date, and other nodes ignore their adverts until it is set. Wadamesh sends
   `time <seconds>` by itself; otherwise send `clock sync`.
 - **Check:** `ver` shows the new version, `ota image` the new body hash (the next delta is made from it),
   `ota status` `boot normal`.
@@ -159,7 +174,7 @@ When `ota status` says `complete`, send `ota install`. The repeater checks every
 No answer to `ota install`? The repeater restarts right after it answers, so it has usually installed.
 Wait a minute or two and check with `ver`.
 
-## 6. When something goes wrong
+## 6. Troubleshooting
 
 | you see | what it means / what to do |
 |---|---|
@@ -168,7 +183,7 @@ Wait a minute or two and check with `ver`.
 | A power cut or reboot during the transfer | nothing to do: the sender carries on from the blocks already staged |
 | `drops` keeps climbing | a bad link: choose another route or a lower rate |
 | `Err - nothing complete staged` after `ota install` | an install already ran: check `ver` and `ota status` |
-| `last update rolled back` (ESP32) | the new image wasn't confirmed within the hour (or a power cut or reset came first); the old one runs and the `.mota` was dropped. Send the update again and make sure an admin can log in within the hour |
+| `last update rolled back` (ESP32) | the new image wasn't confirmed within the hour; the old one runs. Install again and make sure an admin logs in |
 | `last install failed` (nRF52) | the bootloader refused it before writing (wrong base or codec); the old image runs |
 | nRF52 stuck in the bootloader, no app (LED dark, UF2 drive or DFU only) | the write failed, or was cut on a bootloader without resume: reflash over USB (UF2 or serial DFU) or Bluetooth DFU |
 
