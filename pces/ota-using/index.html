@@ -1309,7 +1309,7 @@ receiver, is in <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code
 <thead>
 <tr>
 <th>board</th>
-<th>env</th>
+<th>platform</th>
 <th>how it installs</th>
 <th>room for a <code>.mota</code></th>
 <th>run on a device</th>
@@ -1318,56 +1318,56 @@ receiver, is in <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code
 <tbody>
 <tr>
 <td>Seeed SenseCAP Solar</td>
-<td><code>SenseCap_Solar_repeater_pces_ota</code></td>
+<td>nRF52</td>
 <td>OTA bootloader (<code>sensecap_solar_p1</code>), no rollback</td>
 <td>84 KB</td>
 <td>yes (2026-12-04/05)</td>
 </tr>
 <tr>
 <td>Heltec MeshTower S1 V2</td>
-<td><code>Heltec_tower_v2_repeater_pces_ota</code></td>
+<td>nRF52</td>
 <td>OTA bootloader (<code>heltec_t114</code>), no rollback</td>
 <td>88 KB</td>
 <td>yes (2026-12-05/06)</td>
 </tr>
 <tr>
 <td>RAK WisBlock RAK4631</td>
-<td><code>RAK_4631_repeater_pces_ota</code></td>
+<td>nRF52</td>
 <td>OTA bootloader (<code>wiscore_rak4631_board</code>), no rollback</td>
 <td>88 KB</td>
 <td>yes (2026-12-09)</td>
 </tr>
 <tr>
 <td>RAK WisBlock RAK3401 + RAK13302 1 W</td>
-<td><code>RAK_3401_repeater_pces_ota</code></td>
+<td>nRF52</td>
 <td>the RAK4631's OTA bootloader, no rollback</td>
 <td>88 KB</td>
 <td>not yet</td>
 </tr>
 <tr>
 <td>Heltec T114 (with / without display)</td>
-<td><code>Heltec_t114_repeater_pces_ota</code>, <code>Heltec_t114_without_display_repeater_pces_ota</code></td>
+<td>nRF52</td>
 <td>OTA bootloader (<code>heltec_t114</code>), no rollback</td>
 <td>88 KB</td>
 <td>yes, with display (2026-12-10)</td>
 </tr>
 <tr>
 <td>B&amp;Q Station G3</td>
-<td><code>Station_G3_ESP32_repeater_pces_ota</code></td>
+<td>ESP32</td>
 <td>A/B app slots, rollback</td>
 <td>about 56 KB</td>
 <td>yes (2026-12-08)</td>
 </tr>
 <tr>
 <td>Heltec WiFi LoRa 32 V3</td>
-<td><code>Heltec_v3_repeater_pces_ota</code></td>
+<td>ESP32</td>
 <td>A/B app slots, rollback</td>
 <td>about 2 MB</td>
 <td>yes (2026-12-09)</td>
 </tr>
 <tr>
 <td>Heltec V4</td>
-<td><code>heltec_v4_repeater_pces_ota</code></td>
+<td>ESP32</td>
 <td>A/B app slots, rollback</td>
 <td>about 5 MB</td>
 <td>not yet</td>
@@ -1666,24 +1666,68 @@ already in flash and comes back after a reboot until it is installed or aborted.
 </table>
 <h2 id="building-your-own-images">Building your own images</h2>
 <ul>
-<li><code>pio run -e &lt;env&gt;</code> for a board's <code>*_pces_ota</code> env. The <code>EndF</code> hook (<code>tools/mota/pio_endf.py</code>) appends
+<li><code>pio run -e &lt;env&gt;</code> for a board's <code>*_pces_ota</code> env:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>board</th>
+<th>env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seeed SenseCAP Solar</td>
+<td><code>SenseCap_Solar_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec MeshTower S1 V2</td>
+<td><code>Heltec_tower_v2_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>RAK WisBlock RAK4631</td>
+<td><code>RAK_4631_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>RAK WisBlock RAK3401 + RAK13302 1 W</td>
+<td><code>RAK_3401_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec T114 (with / without display)</td>
+<td><code>Heltec_t114_repeater_pces_ota</code>, <code>Heltec_t114_without_display_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>B&amp;Q Station G3</td>
+<td><code>Station_G3_ESP32_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec WiFi LoRa 32 V3</td>
+<td><code>Heltec_v3_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec V4</td>
+<td><code>heltec_v4_repeater_pces_ota</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>EndF</code> hook (<code>tools/mota/pio_endf.py</code>) appends
   the image's identity; on nRF52 it needs <code>intelhex</code> in PlatformIO's own Python (<code>&lt;platformio python&gt; -m
   pip install intelhex</code>, or <code>&lt;venv&gt;/bin/pip install intelhex</code> for a venv install); without it the build
-  stops at the <code>.hex</code>.</li>
-<li>Only images from the same env are accepted (the target id is derived from the env name). An OTA
+  stops at the <code>.hex</code>.
+- Only images from the same env are accepted (the target id is derived from the env name). An OTA
   env is the board's repeater env plus <code>-D PCES_OTA -D OTA_FLASH_STORE -D MOTA_HW_ID='"&lt;board&gt;"'</code>,
   <code>src/helpers/ota/</code> and the <code>EndF</code> post-build hook; the SenseCAP adds
-  <code>-D MOTA_NRF52_APP_BASE_ADDR=0x27000</code> (its SoftDevice is S140 7.3.0).</li>
-<li>nRF52 bootloaders: <code>make BOARD=&lt;board&gt;</code> in the bootloader repo (vk496/Adafruit_nRF52_Bootloader_OTAFIX,
+  <code>-D MOTA_NRF52_APP_BASE_ADDR=0x27000</code> (its SoftDevice is S140 7.3.0).
+- nRF52 bootloaders: <code>make BOARD=&lt;board&gt;</code> in the bootloader repo (vk496/Adafruit_nRF52_Bootloader_OTAFIX,
   branch <code>feature/ota-delta-apply</code>, with the patches in <code>tools/bootloader/</code>): <code>sensecap_solar_p1</code>,
   <code>heltec_t114</code> (the T114 and the MeshTower), <code>wiscore_rak4631_board</code> (the RAK4631 and the RAK3401).
-  Install it over USB (its <code>update-*.uf2</code> onto the UF2 drive). The release carries them built.</li>
-<li><strong>Build reproducibly.</strong> A delta is made from the exact image a node runs. Libraries compile
+  Install it over USB (its <code>update-*.uf2</code> onto the UF2 drive). The release carries them built.
+- <strong>Build reproducibly.</strong> A delta is made from the exact image a node runs. Libraries compile
   <code>__DATE__ __TIME__</code> into the image (RadioLib, Crypto's RNG: 11 bytes), so set <code>SOURCE_DATE_EPOCH</code> for
   every build: the same source and the same value then give the same image, byte for byte, and a delta
   can be made from a rebuild. Without it, keep each flashed <code>firmware.hex</code> (or the <code>.bin</code> in the DFU
-  <code>.zip</code>, which carries <code>EndF</code>) and make the next delta from it.</li>
-<li><strong>Releases.</strong> The <code>PCES Release</code> Action (<code>.github/workflows/pces-release.yml</code>, on a pushed tag or Run
+  <code>.zip</code>, which carries <code>EndF</code>) and make the next delta from it.
+- <strong>Releases.</strong> The <code>PCES Release</code> Action (<code>.github/workflows/pces-release.yml</code>, on a pushed tag or Run
   workflow) builds every board in <code>tools/release/boards.json</code> with the tag as version and
   <code>SOURCE_DATE_EPOCH</code> set to the time of the last commit that changed anything outside <code>docs/</code>, <code>tools/</code>,
   <code>.github/</code> and <code>*.md</code> (an annotated tag can pin it with a line <code>source-date-epoch: &lt;seconds&gt;</code>). For
@@ -1694,8 +1738,7 @@ already in flash and comes back after a reboot until it is installed or aborted.
 <code>tools/release/bootloaders/</code>. Boards are listed by kind in <code>boards.json</code>: <code>nrf52_ota</code> and <code>esp32_ota</code>
 have updates over the mesh, <code>nrf52</code> and <code>esp32</code> don't and get a <code>&lt;env&gt;_NO_OTA-&lt;tag&gt;.zip</code> with their USB,
 Bluetooth or Wi-Fi images. <code>tools/release/release.py</code> assembles it all. The release is left as a draft to check
-  and publish. Tests: <code>pytest tools/mota tools/release</code>.</li>
-</ul>
+  and publish. Tests: <code>pytest tools/mota tools/release</code>.</p>
 
 
 
