@@ -189,21 +189,20 @@ Wait a minute or two and check with `ver`.
 
 ## 7. Abort
 
-`ota abort` at the repeater (or ABORT from the sender) drops the staged update. A complete update is
-already in flash and comes back after a reboot until it is installed or aborted.
+Sending `ota abort` via CLI or ABORT from an upgrade app drops the staged update. A complete update is already in flash and comes back after a reboot until it is installed or aborted.
 
 ## CLI
 
-| command | |
+| Command | |
 |---|---|
-| `get pces.ota` / `set pces.ota on\|off` | updates over the mesh on or off. Default **off**; on: answers request `0x1E` from an admin, advert marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
+| `get pces.ota` / `set pces.ota on\|off` | updates over the mesh on or off. Default **off**|
 | `ota status` | the update, the boot state and the installer (step 4) |
 | `ota image` | the running image: `<hw_id> <version> target <target_id> body <body hash> len <body length>`; a delta is made for that body hash |
 | `ota install` | install the complete staged update and restart |
 | `ota abort` | drop the staged update |
 | `ota confirm` | ESP32: keep a new image that is pending verify |
 
-## Building your own images
+## Building your own complete firmware images
 
 - `pio run -e <env>` for a board's `*_pces_ota` env:
 
