@@ -24,11 +24,11 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 | Heltec WiFi LoRa 32 V3 | ESP32 | A/B app slots, rollback | about 2 MB |
 | Heltec V4 | ESP32 | A/B app slots, rollback | about 5 MB |
 
-- **nRF52 (no rollback):** the bootloader writes the new image over the old one. If that write fails,
+- **No rollback (nRF52):** the bootloader writes the new image over the old one. If that write fails,
   the node needs USB or Bluetooth DFU on site, so update only repeaters someone can reach, with an image
   that has run on a bench unit. With the resume bootloader (`ota status` says `bl: ok, resumes`), a
   power cut during the write is finished at the next power-on.
-- **ESP32 (rollback):** the new image goes into the other app slot. It must be confirmed within an hour
+- **Rollback (ESP32):** the new image goes into the other app slot. It must be confirmed within an hour
   (step 5), or the repeater goes back to the old image by itself.
 - **Room for a `.mota`:** the largest delta the board can stage. A version-only change is 1 or 2
   blocks; a larger code change can be tens of KB (on ESP32, LZMA compression keeps it small). A delta
@@ -36,25 +36,25 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 - The details of each board (flash layout, bootloader pins, what was tested) are in the spec's
   appendix A.
 
-## 1. Prepare the repeater
+## 1. Bench Prepare the Repeater
 
-1. Install the board's `*_pces_ota` build over USB (its release zip has `install.txt`). nRF52: install
-   the OTA bootloader first, also over USB.
+1. Install the board's bootloader and repeater software over USB (its release zip has `install.txt`).
 2. Turn updates on: `set pces.ota on` (default **off**: until then the repeater answers no update
-   requests). It is saved, and the repeater's adverts then carry the PCES marker bit `0x0010`.
+   requests). 
 3. Check: `ota status` should say `ota on, idle; boot normal;` and then `slots: A/B` (ESP32) or
    `bl: ok, resumes` (nRF52). Anything else after `bl:` means it can't install yet (step 4).
+4. Field deploy your repeater
 
 ## 2. Get the right `.mota`
 
-A delta is made for one exact image. Ask the repeater which one it runs:
+A delta is made for one exact hardware and software image. Ask the repeater which one it runs:
 
 ```
 ota image
 > Heltec_t114 1.18.0-pces_v1.1.2 target 517ea76a body c4714b3031e9823d len 425340
 ```
 
-The `body` hash is what matters (the version is for people). Then:
+The `body` hash is what matters for .mota delta file generation (the version is for people). Then:
 
 - **From a release:** each board's zip has `deltas/`, a `.mota` from every earlier release image to the
   new one, and `deltas/README.txt` lists them by body hash. The release's `images.json` lists the same
