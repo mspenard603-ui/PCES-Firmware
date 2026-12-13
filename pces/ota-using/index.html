@@ -1253,7 +1253,7 @@
 
 <h1 id="lora-ota-updating-repeater-firmware-over-the-mesh">LoRa-OTA: Updating repeater firmware over the mesh</h1>
 <h2 id="overview">Overview</h2>
-<p>With a PCES <code>*_pces_ota</code> build, a repeater can take a firmware update over LoRa: a station logged in as
+<p>With PCES repeater firmware a repeater can take a firmware update over LoRa: a station logged in as
 its admin sends it a <code>.mota</code> file block by block, the repeater checks and keeps every block, and it
 installs only when the admin types <code>ota install</code>. The station sends these blocks <strong>direct</strong> along a route it chooses,
 never floods, and paces itself to an airtime budget you set.</p>
