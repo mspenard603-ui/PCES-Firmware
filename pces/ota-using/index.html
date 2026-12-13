@@ -886,10 +886,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-get-the-right-mota" class="md-nav__link">
+  <a href="#2-get-the-right-mota-delta-file" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Get the right .mota
+        2. Get the right .mota Delta File
       
     </span>
   </a>
@@ -897,10 +897,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-send-it" class="md-nav__link">
+  <a href="#3-send-the-delta-file" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Send it
+        3. Send the Delta File
       
     </span>
   </a>
@@ -908,44 +908,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-watch-it-ota-status" class="md-nav__link">
+  <a href="#4-monitor-progress" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Watch it: ota status
+        4. Monitor Progress
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="4. Watch it: ota status">
+    <nav class="md-nav" aria-label="4. Monitor Progress">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-update" class="md-nav__link">
+  <a href="#interpreting-what-ota-status-is-reporting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The update
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#this-boot" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        This boot
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-installer" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The installer
+        Interpreting what ota status is reporting
       
     </span>
   </a>
@@ -1144,10 +1122,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-get-the-right-mota" class="md-nav__link">
+  <a href="#2-get-the-right-mota-delta-file" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Get the right .mota
+        2. Get the right .mota Delta File
       
     </span>
   </a>
@@ -1155,10 +1133,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-send-it" class="md-nav__link">
+  <a href="#3-send-the-delta-file" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Send it
+        3. Send the Delta File
       
     </span>
   </a>
@@ -1166,44 +1144,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-watch-it-ota-status" class="md-nav__link">
+  <a href="#4-monitor-progress" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Watch it: ota status
+        4. Monitor Progress
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="4. Watch it: ota status">
+    <nav class="md-nav" aria-label="4. Monitor Progress">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-update" class="md-nav__link">
+  <a href="#interpreting-what-ota-status-is-reporting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The update
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#this-boot" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        This boot
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-installer" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The installer
+        Interpreting what ota status is reporting
       
     </span>
   </a>
@@ -1387,45 +1343,58 @@ receiver, is in <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code
    <code>bl: ok, resumes</code> (nRF52). Anything else after <code>bl:</code> means it can't install yet (step 4).</li>
 <li>Field deploy your repeater</li>
 </ol>
-<h2 id="2-get-the-right-mota">2. Get the right <code>.mota</code></h2>
-<p>A delta is made for one exact hardware and software image. Ask the repeater which one it runs. For example:</p>
+<h2 id="2-get-the-right-mota-delta-file">2. Get the right <code>.mota</code> Delta File</h2>
+<p>A delta is made for one exact hardware and repeater firmware combination. Ask the repeater which one it runs. For example:</p>
 <pre><code>ota image
 &gt; Heltec_t114 1.18.0-pces_v1.1.2 target 517ea76a body c4714b3031e9823d len 425340
 </code></pre>
 <p>The <code>body</code> hash is what matters for .mota delta file generation (the version is for people). You have two options.
 Use the .mota file(s) provided within the board .zip file or generator your own file:</p>
 <ul>
-<li><strong>From a release:</strong> each board's zip has a <code>deltas/</code> folder, a <code>.mota</code> from every earlier release image to the
+<li><strong>Included Deltas:</strong> each board's zip has a <code>deltas/</code> folder, a <code>.mota</code> from every earlier release image to the
   new one, and <code>deltas/README.txt</code> lists them by body hash. A pair listed without a <code>file</code> is too big to stage: USB only.</li>
-<li><strong>Your own builds:</strong> <code>tools/mota/make_delta.py OLD NEW -o x.mota</code> (each a <code>.hex</code>, a <code>.bin</code> or a release
-  zip; on Windows, <code>make_delta.exe</code> from the release page, same arguments: it is built by the
-  <code>make_delta for Windows</code> workflow, because <code>pip install detools</code> on Windows needs Microsoft's C++
-  Build Tools). It checks the delta by applying it, and exits with status 2 when it is too big to
-  stage.</li>
+<li><strong>Generate a Delta:</strong> For Windows, <code>make_delta.exe OLD NEW -o your.mota</code> from the release-&gt;assets page subsection. Or,
+use<code>tools/mota/make_delta.py</code> with the same arguments. It checks the delta by applying it, and exits with status 2 when
+it is too big to stage.</li>
 </ul>
-<h2 id="3-send-it">3. Send it</h2>
-<p>In <strong>Commsol</strong>: Repeaters &gt; Firmware, choose the repeater and the file; Commsol logs in as admin, picks
-the route (its PCES best path both ways), and sends at the rate you set (windows per hour, default 6;
-1 to 60). With <strong>wadamesh</strong> you can send from a node next to the repeater (0 hop).</p>
+<h2 id="3-send-the-delta-file">3. Send the Delta File</h2>
+<ol>
+<li>Establish a direct path to the repeater to be upgraded; login as admin for a MeshCore path or use PCES Find Best Path</li>
+<li>Select the .mota file required for upgrading your repeater</li>
+<li>Select how many data windows in an hour (i.e., the airtime burden) you would like to use (60/hr is fastest)</li>
+<li>
+<p>Click Start/Send</p>
+</li>
+<li>
 <p>What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
-26 minutes, a 20-block one about an hour. Each DATA window is about 4.5 s on air at each transmitter on
-the path. A transfer survives the sender restarting and the repeater rebooting: it carries on from the
-blocks already staged.</p>
-<h2 id="4-watch-it-ota-status">4. Watch it: <code>ota status</code></h2>
-<p>One line in three parts: <strong>the update ; this boot ; the installer</strong>.</p>
+26 minutes, a 20-block one about an hour.</p>
+</li>
+<li>Each DATA window is about 4.5 s on air at each transmitter on
+the path.</li>
+<li>A transfer survives the sender restarting and the repeater rebooting: it carries on from the
+blocks already staged.</li>
+</ol>
+<h2 id="4-monitor-progress">4. Monitor Progress</h2>
+<p>Once started the OTA upgrade will progress with the following steps:
+1. Send a manifest of data needed. Then the hashes of those data blocks ("leaves")
+2. Check if there are already data blocks of this manifest on hand (a resume)
+3. Send and stage the data blocks</p>
+<p>Status on the repeater side can be checked using <code>ota status</code>. Some example outputs:</p>
 <pre><code>ota on, idle; boot normal; bl: ok, resumes
 ota on, receiving 12/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
 ota on, idle; boot pending verify, 47 min left; slots: A/B
 ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 </code></pre>
-<h3 id="the-update">The update</h3>
+<p>These represent the different states your repeater could be in: Idle, in the process of receiving blocks, fully staged and awaiting install, installed but
+awaiting confirmation to prevent rollover and confirmed.</p>
+<h3 id="interpreting-what-ota-status-is-reporting">Interpreting what <code>ota status</code> is reporting</h3>
 <p><code>ota on</code> / <code>ota off</code> is <code>set pces.ota</code>. Then <code>idle</code> when nothing is staged, else
 <code>&lt;state&gt; &lt;have&gt;/&lt;total&gt; blocks, leaves &lt;n&gt;, drops &lt;n&gt;, &lt;id&gt; &lt;version&gt; full|delta</code>:</p>
 <table>
 <thead>
 <tr>
-<th>state</th>
-<th>meaning</th>
+<th>State</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
@@ -1458,8 +1427,8 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 <table>
 <thead>
 <tr>
-<th>field</th>
-<th>meaning</th>
+<th>Receiving Fields</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
@@ -1489,12 +1458,11 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 </tr>
 </tbody>
 </table>
-<h3 id="this-boot">This boot</h3>
 <table>
 <thead>
 <tr>
-<th>text</th>
-<th>meaning</th>
+<th>Boot Fields</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
@@ -1520,12 +1488,11 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 </tr>
 </tbody>
 </table>
-<h3 id="the-installer">The installer</h3>
 <table>
 <thead>
 <tr>
-<th>text</th>
-<th>meaning</th>
+<th>Install Fields</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
