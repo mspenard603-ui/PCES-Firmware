@@ -1256,7 +1256,7 @@
 <p>With PCES repeater firmware a repeater can take a firmware update over LoRa: a station logged in as
 its admin sends it a <code>.mota</code> file block by block, the repeater checks and keeps every block, and it
 installs only when the admin types <code>ota install</code>. The station sends these blocks <strong>direct</strong> along a route it chooses,
-never floods, and paces itself to an airtime budget you set.</p>
+<strong>never floods</strong>, and <strong>paces itself</strong> to an airtime budget you set ("windows").</p>
 <p>This page is the operator's side: what you need, how to send an update, how to read the repeater's
 answers, and what to do when something goes wrong. The protocol itself, for anyone writing a sender or
 receiver, is in <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code></a>.</p>
