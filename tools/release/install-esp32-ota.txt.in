@@ -68,7 +68,8 @@ trial for an hour ("pending verify"):
   restart, then every 15 minutes while on trial), or once an admin logs in to it over LoRa
   (Commsol does that by itself after Install);
 - with neither within the hour, or after any reset before that, it goes back to the image it ran
-  before, and `ota status` says "last update rolled back".
+  before, and `ota status` says "last update rolled back". The rolled-back update's .mota is
+  dropped then, so `ota install` alone can't repeat it: send the update again.
 Check `ver` and `ota status`: "boot normal, confirmed by ..." says how it was kept.
 
 Over the air (Wi-Fi), at the node
