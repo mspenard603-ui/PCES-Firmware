@@ -980,10 +980,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#building-your-own-images" class="md-nav__link">
+  <a href="#building-your-own-complete-firmware-images" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Building your own images
+        Building your own complete firmware images
       
     </span>
   </a>
@@ -1216,10 +1216,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#building-your-own-images" class="md-nav__link">
+  <a href="#building-your-own-complete-firmware-images" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Building your own images
+        Building your own complete firmware images
       
     </span>
   </a>
@@ -1637,20 +1637,19 @@ Wait a minute or two and check with <code>ver</code>.</p>
 </tbody>
 </table>
 <h2 id="7-abort">7. Abort</h2>
-<p><code>ota abort</code> at the repeater (or ABORT from the sender) drops the staged update. A complete update is
-already in flash and comes back after a reboot until it is installed or aborted.</p>
+<p>Sending <code>ota abort</code> via CLI or ABORT from an upgrade app drops the staged update. A complete update is already in flash and comes back after a reboot until it is installed or aborted.</p>
 <h2 id="cli">CLI</h2>
 <table>
 <thead>
 <tr>
-<th>command</th>
+<th>Command</th>
 <th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>get pces.ota</code> / <code>set pces.ota on\|off</code></td>
-<td>updates over the mesh on or off. Default <strong>off</strong>; on: answers request <code>0x1E</code> from an admin, advert marker bit <code>0x0010</code>. Saved in <code>/pces_ls</code> (3rd byte)</td>
+<td>updates over the mesh on or off. Default <strong>off</strong></td>
 </tr>
 <tr>
 <td><code>ota status</code></td>
@@ -1674,7 +1673,7 @@ already in flash and comes back after a reboot until it is installed or aborted.
 </tr>
 </tbody>
 </table>
-<h2 id="building-your-own-images">Building your own images</h2>
+<h2 id="building-your-own-complete-firmware-images">Building your own complete firmware images</h2>
 <ul>
 <li><code>pio run -e &lt;env&gt;</code> for a board's <code>*_pces_ota</code> env:</li>
 </ul>
