@@ -1532,7 +1532,8 @@ awaiting confirmation to prevent rollover and confirmed.</p>
   admin logs in over LoRa (Commsol does this by itself about 90 s after Install), or the repeater hears
   its own advert relayed by a neighbour (it sends one 20 s after the boot, then every 15 minutes), or you
   type <code>ota confirm</code> at the node. Otherwise it goes back to the old image. A power cut in that hour also
-  rolls back: send <code>ota install</code> again.</li>
+  rolls back. A rollback drops the staged <code>.mota</code>, so <code>ota install</code> alone can't repeat it: send the
+  update again.</li>
 <li><strong>Set the clock</strong> afterwards on boards without a battery-backed clock (the nRF52 boards): they come
   back at MeshCore's default date, and other nodes ignore their adverts until it is set. Commsol sends
   <code>time &lt;seconds&gt;</code> by itself; otherwise send <code>clock sync</code>.</li>
@@ -1572,7 +1573,7 @@ Wait a minute or two and check with <code>ver</code>.</p>
 </tr>
 <tr>
 <td><code>last update rolled back</code> (ESP32)</td>
-<td>the new image wasn't confirmed within the hour; the old one runs. Install again and make sure an admin logs in</td>
+<td>the new image wasn't confirmed within the hour (or a power cut or reset came first); the old one runs and the <code>.mota</code> was dropped. Send the update again and make sure an admin can log in within the hour</td>
 </tr>
 <tr>
 <td><code>last install failed</code> (nRF52)</td>
