@@ -89,6 +89,7 @@ Status on the repeater side can be checked using `ota status`. Some example outp
 ```
 ota on, idle; boot normal; bl: ok, resumes
 ota on, receiving 12/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
+ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
 ota on, idle; boot pending verify, 47 min left; slots: A/B
 ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 ```
@@ -138,8 +139,9 @@ awaiting confirmation to prevent rollover and confirmed.
 
 ## 5. Install
 
-When `ota status` says `complete`, send `ota install` (Commsol: Install, after you type the version back).
-The repeater checks every block again, answers `OK - ...`, and restarts.
+`ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes`
+
+When `ota status` says `complete`, send `ota install`. The repeater checks every block again, answers `OK - ...`, and restarts.
 
 - **nRF52:** the bootloader writes the new image (about 45 s for a 470 KB image) and boots it.
 - **ESP32:** it boots the new image **pending verify**. It is kept when, within the hour, either an
