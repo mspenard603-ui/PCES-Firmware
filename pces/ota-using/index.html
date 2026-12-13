@@ -1382,6 +1382,7 @@ blocks already staged.</li>
 <p>Status on the repeater side can be checked using <code>ota status</code>. Some example outputs:</p>
 <pre><code>ota on, idle; boot normal; bl: ok, resumes
 ota on, receiving 12/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
+ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
 ota on, idle; boot pending verify, 47 min left; slots: A/B
 ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 </code></pre>
@@ -1523,8 +1524,8 @@ awaiting confirmation to prevent rollover and confirmed.</p>
 </tbody>
 </table>
 <h2 id="5-install">5. Install</h2>
-<p>When <code>ota status</code> says <code>complete</code>, send <code>ota install</code> (Commsol: Install, after you type the version back).
-The repeater checks every block again, answers <code>OK - ...</code>, and restarts.</p>
+<p><code>ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes</code></p>
+<p>When <code>ota status</code> says <code>complete</code>, send <code>ota install</code>. The repeater checks every block again, answers <code>OK - ...</code>, and restarts.</p>
 <ul>
 <li><strong>nRF52:</strong> the bootloader writes the new image (about 45 s for a 470 KB image) and boots it.</li>
 <li><strong>ESP32:</strong> it boots the new image <strong>pending verify</strong>. It is kept when, within the hour, either an
