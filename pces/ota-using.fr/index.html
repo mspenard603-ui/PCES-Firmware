@@ -1,0 +1,1950 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the open source MeshCore firmware">
+      
+      
+      
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/ota-using.fr/">
+      
+      
+        <link rel="prev" href="../ota-using.es/">
+      
+      
+        <link rel="next" href="../ota-using.ja/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Ota using.fr - MeshCore Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../_stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#lora-ota-mettre-a-jour-le-firmware-dun-repeteur-par-le-mesh" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MeshCore Docs" class="md-header__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MeshCore Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Ota using.fr
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MeshCore Docs" class="md-nav__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    MeshCore Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli_commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../companion_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kiss_modem_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MeshCore KISS Modem Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nrf52_power_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    nRF52 Power Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../number_allocations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Number Allocations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../packet_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../payloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Payload Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../qr_codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QR Codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../radio_presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radio Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stats_binary_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stats Binary Frame Structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terminal_chat_cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Chat CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path Computation Element Service (PCES)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../airtime-using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managing a busy channel with pces.reserve, step by step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Link Statistics (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Channel Load (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using.de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ota using.de
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using.es/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ota using.es
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ota using.fr
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ota using.fr
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#presentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Présentation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#materiel-pris-en-charge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Matériel pris en charge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-preparer-le-repeteur-sur-le-banc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Préparer le répéteur sur le banc
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-obtenir-le-bon-fichier-delta-mota" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Obtenir le bon fichier delta .mota
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-envoyer-le-fichier-delta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Envoyer le fichier delta
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-suivre-la-progression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Suivre la progression
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Suivre la progression">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#interpreter-ce-que-rapporte-ota-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interpréter ce que rapporte ota status
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-installer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Installer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-depannage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Dépannage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-annuler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Annuler
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CLI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compiler-vos-propres-images-de-firmware-completes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compiler vos propres images de firmware complètes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using.ja/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ota using.ja
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LoRa-OTA: Updating repeater firmware over the mesh
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using.zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ota using.zh
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh: protocol specification (draft v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_reserve/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airtime reserve for region-scoped floods (pces.reserve)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#presentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Présentation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#materiel-pris-en-charge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Matériel pris en charge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-preparer-le-repeteur-sur-le-banc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Préparer le répéteur sur le banc
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-obtenir-le-bon-fichier-delta-mota" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Obtenir le bon fichier delta .mota
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-envoyer-le-fichier-delta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Envoyer le fichier delta
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-suivre-la-progression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Suivre la progression
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Suivre la progression">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#interpreter-ce-que-rapporte-ota-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interpréter ce que rapporte ota status
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-installer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Installer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-depannage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Dépannage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-annuler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Annuler
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CLI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compiler-vos-propres-images-de-firmware-completes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compiler vos propres images de firmware complètes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/ota-using.fr.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<p>🌐 <a href="../ota-using/">English</a> · <strong>Français (traduction automatique)</strong></p>
+<!-- Machine translation of ota-using.md at 70d6f1af, made by tools/release/translate_docs.py. Edit the English page, not this one. -->
+
+<h1 id="lora-ota-mettre-a-jour-le-firmware-dun-repeteur-par-le-mesh">LoRa-OTA : mettre à jour le firmware d'un répéteur par le mesh</h1>
+<h2 id="presentation">Présentation</h2>
+<p>Avec le firmware de répéteur PCES, un répéteur peut recevoir une mise à jour de firmware par LoRa : une station connectée en tant
+qu'administrateur lui envoie un fichier <code>.mota</code> bloc par bloc, le répéteur vérifie et conserve chaque bloc, et il
+ne l'installe que lorsque l'administrateur tape <code>ota install</code>. La station envoie ces blocs <strong>en direct</strong> le long d'une route qu'elle choisit,
+<strong>jamais en flood</strong>, et <strong>règle elle-même son rythme</strong> sur un budget de temps d'antenne que vous fixez (des « fenêtres »).</p>
+<p>Cette page présente le côté opérateur : ce qu'il vous faut, comment envoyer une mise à jour, comment lire les
+réponses du répéteur et que faire quand quelque chose tourne mal. Le protocole lui-même, pour qui écrit un émetteur ou un
+récepteur, se trouve dans <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code></a>.</p>
+<h2 id="materiel-pris-en-charge">Matériel pris en charge</h2>
+<table>
+<thead>
+<tr>
+<th>Carte</th>
+<th>Plateforme</th>
+<th>Mode d'installation</th>
+<th>Place pour un <code>.mota</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seeed SenseCAP Solar</td>
+<td>nRF52</td>
+<td>bootloader OTA (<code>sensecap_solar_p1</code>), sans rollback</td>
+<td>84 Ko</td>
+</tr>
+<tr>
+<td>Heltec MeshTower S1 V2</td>
+<td>nRF52</td>
+<td>bootloader OTA (<code>heltec_t114</code>), sans rollback</td>
+<td>88 Ko</td>
+</tr>
+<tr>
+<td>RAK WisBlock RAK4631</td>
+<td>nRF52</td>
+<td>bootloader OTA (<code>wiscore_rak4631_board</code>), sans rollback</td>
+<td>88 Ko</td>
+</tr>
+<tr>
+<td>RAK WisBlock RAK3401 + RAK13302 1 W</td>
+<td>nRF52</td>
+<td>le bootloader OTA du RAK4631, sans rollback</td>
+<td>88 Ko</td>
+</tr>
+<tr>
+<td>Heltec T114 (avec / sans écran)</td>
+<td>nRF52</td>
+<td>bootloader OTA (<code>heltec_t114</code>), sans rollback</td>
+<td>88 Ko</td>
+</tr>
+<tr>
+<td>B&amp;Q Station G3</td>
+<td>ESP32</td>
+<td>emplacements d'application A/B, rollback</td>
+<td>environ 56 Ko</td>
+</tr>
+<tr>
+<td>Heltec WiFi LoRa 32 V3</td>
+<td>ESP32</td>
+<td>emplacements d'application A/B, rollback</td>
+<td>environ 2 Mo</td>
+</tr>
+<tr>
+<td>Heltec V4</td>
+<td>ESP32</td>
+<td>emplacements d'application A/B, rollback</td>
+<td>environ 5 Mo</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Sans rollback (nRF52) :</strong> le bootloader écrit la nouvelle image par-dessus l'ancienne. Si cette écriture échoue,
+  le nœud nécessite un DFU par USB ou Bluetooth sur place ; ne mettez donc à jour que des répéteurs accessibles à quelqu'un, avec une image
+  qui a déjà tourné sur une unité de banc. Avec le bootloader à reprise (<code>ota status</code> indique <code>bl: ok, resumes</code>), une
+  coupure de courant pendant l'écriture est rattrapée à la mise sous tension suivante.</li>
+<li><strong>Rollback (ESP32) :</strong> la nouvelle image va dans l'autre emplacement d'application. Elle doit être confirmée dans l'heure
+  (étape 5), sinon le répéteur revient de lui-même à l'ancienne image.</li>
+<li><strong>Place pour un <code>.mota</code> :</strong> le plus gros delta que la carte peut mettre en attente. Un simple changement de version tient en 1 ou 2
+  blocs ; une modification de code plus importante peut atteindre des dizaines de Ko (sur ESP32, la compression LZMA le garde petit). Un delta
+  trop gros pour être mis en attente ne peut passer que par USB.</li>
+<li>Les détails de chaque carte (organisation de la flash, broches du bootloader, ce qui a été testé) figurent dans l'annexe A
+  de la spécification.</li>
+</ul>
+<h2 id="1-preparer-le-repeteur-sur-le-banc">1. Préparer le répéteur sur le banc</h2>
+<ol>
+<li>Installez le bootloader de la carte et le logiciel de répéteur par USB (le zip de sa version contient <code>install.txt</code>).</li>
+<li>Activez les mises à jour : <code>set pces.ota on</code> (par défaut <strong>désactivé</strong> : jusque-là, le répéteur ne répond à aucune requête
+   de mise à jour). </li>
+<li>Vérifiez : <code>ota status</code> doit indiquer <code>ota on, idle; boot normal;</code> puis <code>slots: A/B</code> (ESP32) ou
+   <code>bl: ok, resumes</code> (nRF52). Toute autre chose après <code>bl:</code> signifie qu'il ne peut pas encore installer (étape 4).</li>
+<li>Déployez votre répéteur sur le terrain</li>
+</ol>
+<h2 id="2-obtenir-le-bon-fichier-delta-mota">2. Obtenir le bon fichier delta <code>.mota</code></h2>
+<p>Un delta est fait pour une combinaison exacte de matériel et de firmware de répéteur. Demandez au répéteur laquelle il exécute. Par exemple :</p>
+<pre><code>ota image
+&gt; Heltec_t114 1.18.0-pces_v1.1.2 target 517ea76a body c4714b3031e9823d len 425340
+</code></pre>
+<p>C'est le hash <code>body</code> qui compte pour la génération du fichier delta .mota (la version est destinée aux humains). Vous avez deux possibilités.
+Utilisez le ou les fichiers .mota fournis dans le fichier .zip de la carte, ou générez votre propre fichier :</p>
+<ul>
+<li><strong>Deltas inclus :</strong> le zip de chaque carte contient un dossier <code>deltas/</code>, un <code>.mota</code> depuis chaque image de version antérieure vers la
+  nouvelle, et <code>deltas/README.txt</code> les liste par hash de body. Une paire listée sans <code>file</code> est trop grosse pour être mise en attente : USB uniquement.</li>
+<li><strong>Générer un delta :</strong> sous Windows, <code>make_delta.exe OLD NEW -o your.mota</code>, depuis la sous-section release-&gt;assets de la page. Ou bien,
+utilisez<code>tools/mota/make_delta.py</code> avec les mêmes arguments. Il vérifie le delta en l'appliquant, et se termine avec le code de sortie 2 lorsqu'il
+est trop gros pour être mis en attente.</li>
+</ul>
+<h2 id="3-envoyer-le-fichier-delta">3. Envoyer le fichier delta</h2>
+<ol>
+<li>Établissez une route directe vers le répéteur à mettre à jour ; connectez-vous en administrateur pour une route MeshCore ou utilisez PCES Find Best Path</li>
+<li>Sélectionnez le fichier .mota nécessaire à la mise à jour de votre répéteur</li>
+<li>Sélectionnez le nombre de fenêtres de données par heure (c'est-à-dire la charge en temps d'antenne) que vous souhaitez utiliser (60/h est le plus rapide)</li>
+<li>Cliquez sur Start/Send</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th><strong>Firmware sur l'écran d'accueil</strong></th>
+<th><strong>Le fichier est validé</strong></th>
+<th><strong>Choisir le répéteur et la route</strong></th>
+<th><strong>Fenêtres par heure, puis Start</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Tuile Firmware" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-1-home.png" /></td>
+<td><img alt="Fichier vérifié" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-2-file.png" /></td>
+<td><img alt="Répéteur et route" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-3-repeater.png" /></td>
+<td><img alt="Budget et Start" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-4-start.png" /></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>À quoi s'attendre via un relais à SF7 / 62,5 kHz : un delta de 13 blocs à 60 fenêtres par heure a pris environ
+26 minutes, un delta de 20 blocs environ une heure.</li>
+<li>Chaque fenêtre DATA représente environ 4,5 s d'émission à chaque émetteur de
+la route.</li>
+<li>Un transfert survit au redémarrage de l'émetteur et au redémarrage du répéteur : il reprend à partir des
+blocs déjà mis en attente.</li>
+</ul>
+<h2 id="4-suivre-la-progression">4. Suivre la progression</h2>
+<p>Une fois lancée, la mise à jour OTA progresse selon les étapes suivantes :
+1. Envoi d'un manifeste des données nécessaires. Puis des hashs de ces blocs de données (les « feuilles »)
+2. Vérification de la présence éventuelle de blocs de données de ce manifeste (une reprise)
+3. Envoi et mise en attente des blocs de données</p>
+<p>L'état côté répéteur peut être consulté avec <code>ota status</code>. Quelques exemples de sortie :</p>
+<pre><code>ota on, idle; boot normal; bl: ok, resumes
+ota on, receiving 12/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
+ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes
+ota on, idle; boot pending verify, 47 min left; slots: A/B
+ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
+</code></pre>
+<p>Ils représentent les différents états dans lesquels votre répéteur peut se trouver : inactif, en cours de réception de blocs, entièrement mis en attente et en attente d'installation, installé mais
+en attente de confirmation pour éviter le retour arrière, et confirmé.</p>
+<table>
+<thead>
+<tr>
+<th><strong>Envoi des blocs</strong></th>
+<th><strong>Mis en attente et vérifié</strong></th>
+<th><strong>Installation, après votre confirmation</strong></th>
+<th><strong>Installé, confirmé</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Envoi des blocs" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-5-sending.png" /></td>
+<td><img alt="Prêt à installer" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-6-staged.png" /></td>
+<td><img alt="Bouton d'installation" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-7-install.png" /></td>
+<td><img alt="Installé" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-8-installed.png" /></td>
+</tr>
+</tbody>
+</table>
+<h3 id="interpreter-ce-que-rapporte-ota-status">Interpréter ce que rapporte <code>ota status</code></h3>
+<p><code>ota on</code> / <code>ota off</code> correspond à <code>set pces.ota</code>. Vient ensuite <code>idle</code> quand rien n'est en attente, sinon
+<code>&lt;state&gt; &lt;have&gt;/&lt;total&gt; blocks, leaves &lt;n&gt;, drops &lt;n&gt;, &lt;id&gt; &lt;version&gt; full|delta</code> :</p>
+<table>
+<thead>
+<tr>
+<th>État</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>idle</code></td>
+<td>rien en attente</td>
+</tr>
+<tr>
+<td><code>manifest</code></td>
+<td>un émetteur a commencé ; la description de la mise à jour (taille, cible, hashs) est en cours d'arrivée</td>
+</tr>
+<tr>
+<td><code>leaves</code></td>
+<td>les hashs de vérification arrivent (4 octets par bloc). Après un redémarrage en cours de transfert, l'état revient ici : les hashs étaient en RAM, les blocs reçus sont conservés</td>
+</tr>
+<tr>
+<td><code>receiving</code></td>
+<td>les blocs arrivent</td>
+</tr>
+<tr>
+<td><code>complete</code></td>
+<td>tous les blocs sont arrivés et vérifiés : prêt pour <code>ota install</code></td>
+</tr>
+<tr>
+<td><code>failed</code></td>
+<td>la mise à jour a été refusée ou abandonnée ; l'émetteur doit recommencer (<code>ota abort</code>, puis renvoyer)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Champs de réception</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>12/32 blocks</code></td>
+<td>blocs (1 Ko chacun) reçus, sur le total</td>
+</tr>
+<tr>
+<td><code>leaves 32</code></td>
+<td>hashs de vérification reçus ; un bloc ne peut être vérifié qu'une fois son hash arrivé</td>
+</tr>
+<tr>
+<td><code>drops 0</code></td>
+<td>blocs rejetés parce qu'ils ne correspondaient pas à leur hash (endommagés en route ; ils sont renvoyés). Un compteur qui ne cesse de monter signale une mauvaise liaison</td>
+</tr>
+<tr>
+<td><code>3CA8FC77</code></td>
+<td>les 4 premiers octets de l'id de la mise à jour, pour distinguer les transferts</td>
+</tr>
+<tr>
+<td><code>1.18.0-pces_v1.1.2</code></td>
+<td>la version que la mise à jour installe (<code>?</code> tant qu'elle n'est pas connue)</td>
+</tr>
+<tr>
+<td><code>delta</code> / <code>full</code></td>
+<td>une modification par rapport à l'image actuellement exécutée, ou une image complète</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Champs de démarrage</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>normal</code></td>
+<td>fonctionnement habituel</td>
+</tr>
+<tr>
+<td><code>normal, confirmed by &lt;how&gt;</code></td>
+<td>ESP32, premier démarrage après une installation : la nouvelle image est conservée. <code>&lt;how&gt;</code> : <code>admin login</code>, <code>own advert relayed</code> (un autre répéteur a répété son advert, donc il émet et reçoit) ou <code>ota confirm</code></td>
+</tr>
+<tr>
+<td><code>pending verify, N min left</code></td>
+<td>ESP32 : la nouvelle image est à l'essai ; sans confirmation à temps, il revient à l'image précédente</td>
+</tr>
+<tr>
+<td><code>last update rolled back</code></td>
+<td>ESP32 : la dernière nouvelle image n'a pas été confirmée ; la précédente tourne de nouveau</td>
+</tr>
+<tr>
+<td><code>last install failed</code></td>
+<td>nRF52 : le bootloader a refusé la mise à jour avant d'écrire ; l'ancienne image tourne toujours</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Champs d'installation</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>slots: A/B</code></td>
+<td>ESP32 : aucun bootloader spécial nécessaire ; le rollback fonctionne</td>
+</tr>
+<tr>
+<td><code>bl: ok, resumes</code></td>
+<td>nRF52 : le bootloader OTA avec reprise : une coupure de courant pendant l'installation est rattrapée à la mise sous tension suivante</td>
+</tr>
+<tr>
+<td><code>bl: ok</code></td>
+<td>nRF52 : un bootloader OTA sans reprise (ou un firmware trop ancien pour l'indiquer) : fonctionne, mais une coupure de courant pendant l'installation nécessite l'USB</td>
+</tr>
+<tr>
+<td><code>bl: no OTA bootloader</code></td>
+<td>nRF52 : le bootloader d'origine ; les mises à jour sont refusées avant l'envoi du moindre bloc. Installez le bootloader OTA par USB</td>
+</tr>
+<tr>
+<td><code>bl: too old</code></td>
+<td>nRF52 : un bootloader OTA qui ne sait pas appliquer ce type de mise à jour</td>
+</tr>
+<tr>
+<td><code>bl: built for another app start</code></td>
+<td>nRF52 : ce firmware a été compilé pour une autre organisation SoftDevice que celle de la carte</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-installer">5. Installer</h2>
+<p><strong>!Avant tout, assurez-vous d'avoir une bonne marge sur votre batterie !</strong></p>
+<p><code>ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes</code></p>
+<p>Quand <code>ota status</code> indique <code>complete</code>, envoyez <code>ota install</code>. Le répéteur vérifie de nouveau chaque bloc, répond <code>OK - ...</code> et redémarre.</p>
+<p>Ou bien, suivez et installez avec Wadamesh :</p>
+<table>
+<thead>
+<tr>
+<th><strong>Mis en attente et vérifié</strong></th>
+<th><strong>Installation, après votre confirmation</strong></th>
+<th><strong>Installé, confirmé</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Prêt à installer" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-6-staged.png" /></td>
+<td><img alt="Bouton d'installation" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-7-install.png" /></td>
+<td><img alt="Installé" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-8-installed.png" /></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>nRF52 :</strong> le bootloader écrit la nouvelle image (environ 45 s pour une image de 470 Ko) et la démarre.</li>
+<li><strong>ESP32 :</strong> il démarre la nouvelle image en <strong>pending verify</strong>. Elle est conservée si, dans l'heure, soit un
+  administrateur se connecte par LoRa (Wadamesh le fait de lui-même environ 90 s après Install), soit le répéteur entend
+  son propre advert relayé par un voisin (il en envoie un 20 s après le démarrage, puis toutes les 15 minutes), soit vous
+  tapez <code>ota confirm</code> sur le nœud. Sinon, il revient à l'ancienne image. Une coupure de courant pendant cette heure provoque aussi
+  un retour arrière : renvoyez de nouveau le fichier .mota.</li>
+<li><strong>Réglez l'horloge</strong> ensuite sur les cartes sans horloge sauvegardée par pile (les cartes nRF52) : elles
+  redémarrent à la date par défaut de MeshCore, et les autres nœuds ignorent leurs adverts tant qu'elle n'est pas réglée. Wadamesh envoie
+  <code>time &lt;seconds&gt;</code> de lui-même ; sinon, envoyez <code>clock sync</code>.</li>
+<li><strong>Vérifiez :</strong> <code>ver</code> affiche la nouvelle version, <code>ota image</code> le nouveau hash de body (le prochain delta est fait à partir de celui-ci),
+  <code>ota status</code> <code>boot normal</code>.</li>
+</ul>
+<p>Pas de réponse à <code>ota install</code> ? Le répéteur redémarre juste après avoir répondu, il a donc généralement installé.
+Attendez une minute ou deux et vérifiez avec <code>ver</code>.</p>
+<h2 id="6-depannage">6. Dépannage</h2>
+<table>
+<thead>
+<tr>
+<th>ce que vous voyez</th>
+<th>ce que cela signifie / que faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L'émetteur indique que le manifeste a été refusé (bad manifest)</td>
+<td>le <code>.mota</code> est destiné à une autre carte ou à une autre image (comparez <code>ota image</code> à la base du fichier), ou la carte ne sait pas appliquer son codec (nRF52 sans le bootloader OTA)</td>
+</tr>
+<tr>
+<td><code>busy</code></td>
+<td>une autre mise à jour est en attente ; annulez-la d'abord avec <code>ota abort</code></td>
+</tr>
+<tr>
+<td>Une coupure de courant ou un redémarrage pendant le transfert</td>
+<td>rien à faire : l'émetteur reprend à partir des blocs déjà mis en attente</td>
+</tr>
+<tr>
+<td><code>drops</code> ne cesse de monter</td>
+<td>une mauvaise liaison : choisissez une autre route ou un débit plus faible</td>
+</tr>
+<tr>
+<td><code>Err - nothing complete staged</code> après <code>ota install</code></td>
+<td>une installation a déjà eu lieu : vérifiez <code>ver</code> et <code>ota status</code></td>
+</tr>
+<tr>
+<td><code>last update rolled back</code> (ESP32)</td>
+<td>la nouvelle image n'a pas été confirmée dans l'heure ; l'ancienne tourne. Réinstallez et assurez-vous qu'un administrateur se connecte</td>
+</tr>
+<tr>
+<td><code>last install failed</code> (nRF52)</td>
+<td>le bootloader l'a refusée avant d'écrire (mauvaise base ou mauvais codec) ; l'ancienne image tourne</td>
+</tr>
+<tr>
+<td>nRF52 bloqué dans le bootloader, sans application (LED éteinte, lecteur UF2 ou DFU uniquement)</td>
+<td>l'écriture a échoué, ou a été interrompue sur un bootloader sans reprise : reflashez par USB (UF2 ou DFU série) ou par DFU Bluetooth</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-annuler">7. Annuler</h2>
+<p>Envoyer <code>ota abort</code> via la CLI ou ABORT depuis une application de mise à jour abandonne la mise à jour en attente. Une mise à jour complète est déjà en flash et revient après un redémarrage jusqu'à ce qu'elle soit installée ou annulée.</p>
+<h2 id="cli">CLI</h2>
+<table>
+<thead>
+<tr>
+<th>Commande</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get pces.ota</code> / <code>set pces.ota on\|off</code></td>
+<td>mises à jour par le mesh activées ou désactivées. Par défaut <strong>désactivé</strong></td>
+</tr>
+<tr>
+<td><code>ota status</code></td>
+<td>la mise à jour, l'état de démarrage et l'installeur (étape 4)</td>
+</tr>
+<tr>
+<td><code>ota image</code></td>
+<td>l'image en cours d'exécution : <code>&lt;hw_id&gt; &lt;version&gt; target &lt;target_id&gt; body &lt;body hash&gt; len &lt;body length&gt;</code> ; un delta est fait pour ce hash de body</td>
+</tr>
+<tr>
+<td><code>ota install</code></td>
+<td>installer la mise à jour complète en attente et redémarrer</td>
+</tr>
+<tr>
+<td><code>ota abort</code></td>
+<td>abandonner la mise à jour en attente</td>
+</tr>
+<tr>
+<td><code>ota confirm</code></td>
+<td>ESP32 : conserver une nouvelle image en pending verify</td>
+</tr>
+</tbody>
+</table>
+<h2 id="compiler-vos-propres-images-de-firmware-completes">Compiler vos propres images de firmware complètes</h2>
+<ul>
+<li><code>pio run -e &lt;env&gt;</code> pour l'env <code>*_pces_ota</code> d'une carte :</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>carte</th>
+<th>env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seeed SenseCAP Solar</td>
+<td><code>SenseCap_Solar_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec MeshTower S1 V2</td>
+<td><code>Heltec_tower_v2_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>RAK WisBlock RAK4631</td>
+<td><code>RAK_4631_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>RAK WisBlock RAK3401 + RAK13302 1 W</td>
+<td><code>RAK_3401_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec T114 (avec / sans écran)</td>
+<td><code>Heltec_t114_repeater_pces_ota</code>, <code>Heltec_t114_without_display_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>B&amp;Q Station G3</td>
+<td><code>Station_G3_ESP32_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec WiFi LoRa 32 V3</td>
+<td><code>Heltec_v3_repeater_pces_ota</code></td>
+</tr>
+<tr>
+<td>Heltec V4</td>
+<td><code>heltec_v4_repeater_pces_ota</code></td>
+</tr>
+</tbody>
+</table>
+<p>Le hook <code>EndF</code> (<code>tools/mota/pio_endf.py</code>) ajoute
+  l'identité de l'image ; sur nRF52, il nécessite <code>intelhex</code> dans le Python propre à PlatformIO (<code>&lt;platformio python&gt; -m
+  pip install intelhex</code>, ou <code>&lt;venv&gt;/bin/pip install intelhex</code> pour une installation en venv) ; sans lui, la compilation
+  s'arrête au <code>.hex</code>.
+- Seules les images issues du même env sont acceptées (l'id de cible est dérivé du nom de l'env). Un env
+  OTA est l'env de répéteur de la carte, plus <code>-D PCES_OTA -D OTA_FLASH_STORE -D MOTA_HW_ID='"&lt;board&gt;"'</code>,
+  <code>src/helpers/ota/</code> et le hook post-compilation <code>EndF</code> ; le SenseCAP ajoute
+  <code>-D MOTA_NRF52_APP_BASE_ADDR=0x27000</code> (son SoftDevice est le S140 7.3.0).
+- Bootloaders nRF52 : <code>make BOARD=&lt;board&gt;</code> dans le dépôt du bootloader (vk496/Adafruit_nRF52_Bootloader_OTAFIX,
+  branche <code>feature/ota-delta-apply</code>, avec les patchs de <code>tools/bootloader/</code>) : <code>sensecap_solar_p1</code>,
+  <code>heltec_t114</code> (le T114 et le MeshTower), <code>wiscore_rak4631_board</code> (le RAK4631 et le RAK3401).
+  Installez-le par USB (son <code>update-*.uf2</code> sur le lecteur UF2). La version les fournit déjà compilés.
+- <strong>Compilez de façon reproductible.</strong> Un delta est fait à partir de l'image exacte qu'exécute un nœud. Des bibliothèques compilent
+  <code>__DATE__ __TIME__</code> dans l'image (RadioLib, le RNG de Crypto : 11 octets) ; définissez donc <code>SOURCE_DATE_EPOCH</code> pour
+  chaque compilation : la même source et la même valeur donnent alors la même image, octet pour octet, et un delta
+  peut être fait à partir d'une recompilation. Sans cela, conservez chaque <code>firmware.hex</code> flashé (ou le <code>.bin</code> du <code>.zip</code>
+  DFU, qui porte <code>EndF</code>) et faites le delta suivant à partir de celui-ci.
+- <strong>Versions.</strong> L'Action <code>PCES Release</code> (<code>.github/workflows/pces-release.yml</code>, sur un tag poussé ou via Run
+  workflow) compile chaque carte de <code>tools/release/boards.json</code> avec le tag comme version et
+  <code>SOURCE_DATE_EPOCH</code> réglé sur l'heure du dernier commit ayant modifié quoi que ce soit hors de <code>docs/</code>, <code>tools/</code>,
+  <code>.github/</code> et <code>*.md</code> (un tag annoté peut le fixer avec une ligne <code>source-date-epoch: &lt;seconds&gt;</code>). Pour
+  chaque carte prenant en charge les mises à jour par le mesh, elle produit un zip avec les images, le bootloader OTA nRF52,
+  <code>install.txt</code>, <code>about.txt</code>, <code>SHA256SUMS</code> et <code>deltas/</code> (un <code>.mota</code> depuis chaque image de version antérieure,
+  chacun vérifié en l'appliquant ; un delta trop gros pour être mis en attente est listé comme USB uniquement), plus <code>images.json</code> pour la
+  version. Le bootloader nRF52 est repris du zip antérieur le plus récent, sinon pris dans
+<code>tools/release/bootloaders/</code>. Les cartes sont listées par type dans <code>boards.json</code> : <code>nrf52_ota</code> et <code>esp32_ota</code>
+prennent en charge les mises à jour par le mesh, <code>nrf52</code> et <code>esp32</code> non, et reçoivent un <code>&lt;env&gt;_NO_OTA-&lt;tag&gt;.zip</code> avec leurs images USB,
+Bluetooth ou Wi-Fi. <code>tools/release/release.py</code> assemble le tout. La version est laissée en brouillon, à vérifier
+  et à publier. Tests : <code>pytest tools/mota tools/release</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.action.edit", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
