@@ -1,12 +1,14 @@
 name: Translate Docs
 
 # Machine translations of the operator guides (docs/pces/ota-using.md by default) into the release
-# page's languages: Spanish, French, German, Japanese and Mandarin (Simplified Chinese). Each is
-# written next to its English page as <page>.<code>.md, and the English page gets a line at the top
-# linking to them. Edit only the English, then run this (Actions > Translate Docs > Run workflow) to
-# refresh the translations: one Claude API call per page and language (repository secret
-# ANTHROPIC_API_KEY, as for the release notes). The result is committed to the branch it ran on.
-# A language whose translation fails its check keeps its earlier file (a warning in the log).
+# page's languages: Spanish, French, German, Japanese and Mandarin (Simplified Chinese), laid out as
+# on the release page: a line under the title linking to each, and at the end of the page a
+# "Translations" heading with each language as a section that opens on a click (anchors
+# #translation-<code>, and #<code>-<English heading anchor> for its headings). Edit only the English
+# (everything above the "<!-- translations -->" line), then run this (Actions > Translate Docs > Run
+# workflow) to rebuild the translations: one Claude API call per page and language (repository
+# secret ANTHROPIC_API_KEY, as for the release notes). The result is committed to the branch it ran
+# on. A language whose translation fails its check keeps its earlier section (a warning in the log).
 
 on:
   workflow_dispatch:

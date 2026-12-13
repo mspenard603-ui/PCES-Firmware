@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
-"""Translate operator guides in docs/ into the release page's languages.
+"""Translate operator guides in docs/ into the release page's languages, at the end of the page.
 
-The English page is the only one anyone edits. For each page given (docs/pces/ota-using.md by
-default) and each language in translate_notes.LANGUAGES, this writes <page>.<code>.md next to it, so
-its relative links and images work unchanged, and keeps a line at the top of the English page that
-links to them. Each translation opens with a line linking back to the English and a comment naming
-the English commit it was made from.
+The English is the only text anyone edits. For each page given (docs/pces/ota-using.md by default),
+this translates the English into each language of translate_notes.LANGUAGES and lays the page out as
+the release page is laid out (release.py):
 
-The translator and its checks are the release notes' (translate_notes.py), plus one for docs:
-every fenced code block (command output, examples) must come through exactly as in the English. A
-language that fails the check, or an API error for one language, keeps its earlier file, with a
-warning. When not one language comes through, the exit status is 1. Without ANTHROPIC_API_KEY
-nothing is translated (exit status 1: run by hand, a silent no-op would look like success).
+- a line under the title linking to each translation (#translation-<code>);
+- the English;
+- a "Translations" heading, then each language as a section that opens on a click, with an anchor on
+  the section (translation-es) and on each of its headings: the English heading's anchor with the
+  language code in front (es-5-install), so a link names the same section in every language.
+
+The translations section starts at a comment line (TRANSLATIONS_MARK); everything above it is the
+English. Run again after the English changes: the translations section is rebuilt.
+
+The translator and its checks are the release notes' (translate_notes.py), plus two for docs: every
+fenced code block (command output, examples) must come through exactly as in the English, and code
+spans may wrap onto the next line. A language that fails its check, or an API error for one language,
+keeps its earlier section, with a warning. When not one language comes through, the exit status is 1.
+Without ANTHROPIC_API_KEY nothing is translated (exit status 1: run by hand, a silent no-op would
+look like success).
 
 Usage: translate_docs.py [page.md ...] [--commit SHA]
 Run by the "Translate Docs" Action (.github/workflows/translate-docs.yml), which commits the result.
@@ -29,6 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import release  # noqa: E402
 from translate_notes import LANGUAGES, Language, check_translation, translate  # noqa: E402
 
 REPO = HERE.parent.parent
@@ -36,8 +45,12 @@ DEFAULT_PAGES = [REPO / "docs" / "pces" / "ota-using.md"]
 
 # The English page's language line starts with this, so a later run finds and replaces it.
 LANGUAGE_LINE_MARK = "🌐"
-# A translation's first line is the way back to the English; the comment after it names the source.
-SOURCE_COMMENT = "<!-- Machine translation of {page} at {commit}, made by tools/release/translate_docs.py. Edit the English page, not this one. -->"
+# The first line of the translations section; everything above it is the English.
+TRANSLATIONS_MARK = "<!-- translations -->"
+TRANSLATIONS_COMMENT = ("<!-- Machine translations of the English above, last run at {commit} by "
+                        "tools/release/translate_docs.py. Edit the English, not these. -->")
+# An earlier section of a language starts at its anchor line.
+SECTION_ANCHOR = re.compile(r'^<a id="translation-([a-z]+)"></a>$', re.MULTILINE)
 
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 # A code span may run onto the next line (but not across a blank line).
@@ -64,10 +77,6 @@ Translate the headings, link texts, image alt texts, table header cells and ever
 add, drop or explain anything.
 
 Style: {style}"""
-
-
-def translation_path(page: Path, language: Language) -> Path:
-    return page.with_name(f"{page.stem}.{language.code}{page.suffix}")
 
 
 def code_spans(text: str) -> Counter:
@@ -100,34 +109,24 @@ def check_doc_translation(source: str, translated: str) -> list[str]:
     return problems
 
 
-def language_line(page: Path) -> str:
-    """The line at the top of the English page that links to every translation."""
+def language_line(languages: list) -> str:
+    """The line under the title that links to every translation on the page."""
     links = []
-    for language in LANGUAGES:
-        links.append(f"[{language.name}]({translation_path(page, language).name})")
-    return f"{LANGUAGE_LINE_MARK} " + " · ".join(links) + " (machine translations)"
+    for language in languages:
+        links.append(f"[{language.name}](#{release.translation_id(language)})")
+    return f"{LANGUAGE_LINE_MARK} " + " · ".join(links) + " (machine translations, at the end of this page)"
 
 
-def with_language_line(english: str, page: Path) -> str:
-    """The English page with its language line right under the first heading (replaced if there)."""
-    lines = english.split("\n")
-    lines = [line for line in lines if not line.startswith(LANGUAGE_LINE_MARK + " ")]
-    heading = 0
-    while heading < len(lines) and not lines[heading].startswith("# "):
-        heading += 1
-    if heading == len(lines):
-        heading = -1
-    # The heading, a blank line, the language line, and the rest without the blank lines that
-    # followed the heading (one is put back after the language line).
-    rest = lines[heading + 1:]
-    while rest and rest[0].strip() == "":
-        rest.pop(0)
-    head = lines[:heading + 1]
-    return "\n".join(head + ([""] if head else []) + [language_line(page), ""] + rest)
+def split_page(page_text: str) -> tuple[str, str]:
+    """(the English, the translations section) of a page; the section is empty when there is none."""
+    index = page_text.find(TRANSLATIONS_MARK)
+    if index < 0:
+        return page_text, ""
+    return page_text[:index], page_text[index:]
 
 
-def without_language_line(english: str) -> str:
-    """What is translated: the English page less its language line."""
+def english_source(english: str) -> str:
+    """What is translated: the English less its language line (and the blank line after it)."""
     kept = []
     skip_blank = False
     for line in english.split("\n"):
@@ -139,14 +138,66 @@ def without_language_line(english: str) -> str:
             continue
         skip_blank = False
         kept.append(line)
-    return "\n".join(kept)
+    return "\n".join(kept).strip() + "\n"
 
 
-def assemble(page: Path, language: Language, body: str, commit: str) -> str:
-    """A translation's file: the line back to the English, the source comment, the translation."""
-    back = f"🌐 [English]({page.name}) · **{language.label}**"
-    comment = SOURCE_COMMENT.format(page=page.name, commit=commit)
-    return f"{back}\n{comment}\n\n{body.strip()}\n"
+def with_language_line(source: str, languages: list) -> str:
+    """The English with the language line right under the first heading."""
+    lines = source.strip().split("\n")
+    title = 0
+    while title < len(lines) and not lines[title].startswith("# "):
+        title += 1
+    if title == len(lines):
+        return language_line(languages) + "\n\n" + "\n".join(lines) + "\n"
+    rest = lines[title + 1:]
+    while rest and rest[0].strip() == "":
+        rest.pop(0)
+    return "\n".join(lines[:title + 1] + ["", language_line(languages), ""] + rest) + "\n"
+
+
+def earlier_bodies(section: str) -> dict:
+    """Each language's translation in an earlier translations section, by code, without the
+    <details> wrapping and the heading anchors (so it can be laid out again)."""
+    bodies = {}
+    starts = list(SECTION_ANCHOR.finditer(section))
+    for number, start in enumerate(starts):
+        end = len(section)
+        if number + 1 < len(starts):
+            end = starts[number + 1].start()
+        part = section[start.end():end]
+        opened = part.find("</summary>")
+        closed = part.rfind("</details>")
+        if opened < 0 or closed < 0:
+            continue
+        body = part[opened + len("</summary>"):closed]
+        body = re.sub(r'^<a id="[^"]*"></a>\n\n', "", body, flags=re.MULTILINE)
+        bodies[start.group(1)] = body.strip() + "\n"
+    return bodies
+
+
+def translations_section(source: str, bodies: dict, commit: str) -> str:
+    """The translations at the end of the page, laid out as release.py lays out the release page's."""
+    taken = set()
+    english_ids = release.heading_ids(source, taken)
+    heading = f"## {release.TRANSLATIONS_HEADING}"
+    parts = [TRANSLATIONS_MARK, TRANSLATIONS_COMMENT.format(commit=commit), "", "---", "",
+             release.anchor_headings(heading, release.heading_ids(heading, taken)), ""]
+    for language in LANGUAGES:
+        if language.code not in bodies:
+            continue
+        body = bodies[language.code].strip()
+        body = release.anchor_headings(body, release.translated_ids(body, english_ids, language, taken))
+        parts.append(f'<a id="{release.translation_id(language)}"></a>\n\n'
+                     f"<details>\n<summary><b>{language.label}</b></summary>\n\n{body}\n\n</details>\n")
+    return "\n".join(parts)
+
+
+def layout(source: str, bodies: dict, commit: str) -> str:
+    """The whole page: language line, English, translations."""
+    languages = [language for language in LANGUAGES if language.code in bodies]
+    if not languages:
+        return source
+    return with_language_line(source, languages) + "\n" + translations_section(source, bodies, commit)
 
 
 def head_commit() -> str:
@@ -174,22 +225,23 @@ def main(argv: list[str] | None = None) -> int:
     client = anthropic.Anthropic()
     translated = 0
     for page in pages:
-        english = page.read_text()
-        source = without_language_line(english)
+        english, section = split_page(page.read_text())
+        source = english_source(english)
+        bodies = earlier_bodies(section)
         for language in LANGUAGES:
             try:
                 body = translate(client, source, language, DOC_PROMPT)
             except (anthropic.APIError, RuntimeError) as e:
-                print(f"::warning::{page.name} {language.english_name}: no translation ({e}); earlier file kept")
+                print(f"::warning::{page.name} {language.english_name}: no translation ({e}); earlier one kept")
                 continue
             problems = check_doc_translation(source, body)
             if problems:
-                print(f"::warning::{page.name} {language.english_name}: translation left out: " + "; ".join(problems))
+                print(f"::warning::{page.name} {language.english_name}: earlier translation kept: " + "; ".join(problems))
                 continue
-            translation_path(page, language).write_text(assemble(page, language, body, commit))
+            bodies[language.code] = body
             print(f"{page.name} {language.english_name}: translated ({len(body)} characters)")
             translated += 1
-        page.write_text(with_language_line(english, page))
+        page.write_text(layout(source, bodies, commit))
     if translated == 0:
         print("::error::no page was translated (see the warnings above)")
         return 1
