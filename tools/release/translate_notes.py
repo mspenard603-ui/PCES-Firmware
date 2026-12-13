@@ -98,9 +98,10 @@ def check_translation(source: str, translated: str) -> list[str]:
     return problems
 
 
-def translate(client, source: str, language: Language) -> str:
-    """One language, from the Claude API. Raises RuntimeError when no usable answer comes back."""
-    system = SYSTEM_PROMPT.format(language=language.english_name, style=language.style)
+def translate(client, source: str, language: Language, prompt: str = SYSTEM_PROMPT) -> str:
+    """One language, from the Claude API. Raises RuntimeError when no usable answer comes back.
+    prompt: the system prompt, with {language} and {style} to fill in (the release notes' by default)."""
+    system = prompt.format(language=language.english_name, style=language.style)
     with client.beta.messages.stream(
         model=MODEL,
         max_tokens=MAX_TOKENS,

@@ -1,0 +1,59 @@
+name: Translate Docs
+
+# Machine translations of the operator guides (docs/pces/ota-using.md by default) into the release
+# page's languages: Spanish, French, German, Japanese and Mandarin (Simplified Chinese). Each is
+# written next to its English page as <page>.<code>.md, and the English page gets a line at the top
+# linking to them. Edit only the English, then run this (Actions > Translate Docs > Run workflow) to
+# refresh the translations: one Claude API call per page and language (repository secret
+# ANTHROPIC_API_KEY, as for the release notes). The result is committed to the branch it ran on.
+# A language whose translation fails its check keeps its earlier file (a warning in the log).
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: 'English pages to translate, space-separated'
+        required: true
+        default: 'docs/pces/ota-using.md'
+
+permissions:
+  contents: write
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Check the Translation Key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::This workflow sees no ANTHROPIC_API_KEY. Add it under Settings > Secrets and variables > Actions > Repository secrets."
+            exit 1
+          fi
+
+      - name: Translate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PAGES: ${{ inputs.pages }}
+        run: |
+          pip install anthropic
+          python3 tools/release/translate_docs.py $PAGES
+
+      - name: Commit the Translations
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "Docs: machine translations of $PAGES"
+          git push
+        env:
+          PAGES: ${{ inputs.pages }}
