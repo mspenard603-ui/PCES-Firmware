@@ -13,7 +13,7 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 
 ## Supported Hardware
 
-| board | platform | how it installs | room for a `.mota` |
+| Board | Platform | How it installs | Room for a `.mota` |
 |---|---|---|---|
 | Seeed SenseCAP Solar | nRF52 | OTA bootloader (`sensecap_solar_p1`), no rollback | 84 KB |
 | Heltec MeshTower S1 V2 | nRF52 | OTA bootloader (`heltec_t114`), no rollback | 88 KB |
