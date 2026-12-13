@@ -27,7 +27,7 @@
     
     
       
-        <title>Updating repeater firmware over the mesh (how to use it) - MeshCore Docs</title>
+        <title>LoRa-OTA: Updating repeater firmware over the mesh - MeshCore Docs</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#updating-repeater-firmware-over-the-mesh-how-to-use-it" class="md-skip">
+        <a href="#lora-ota-updating-repeater-firmware-over-the-mesh" class="md-skip">
           Skip to content
         </a>
       
@@ -105,7 +105,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Updating repeater firmware over the mesh (how to use it)
+              LoRa-OTA: Updating repeater firmware over the mesh
             
           </span>
         </div>
@@ -809,7 +809,7 @@
   <span class="md-ellipsis">
     
   
-    Updating repeater firmware over the mesh (how to use it)
+    LoRa-OTA: Updating repeater firmware over the mesh
   
 
     
@@ -827,7 +827,7 @@
   <span class="md-ellipsis">
     
   
-    Updating repeater firmware over the mesh (how to use it)
+    LoRa-OTA: Updating repeater firmware over the mesh
   
 
     
@@ -853,10 +853,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-you-need" class="md-nav__link">
+  <a href="#overview" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What you need
+        Overview
       
     </span>
   </a>
@@ -864,10 +864,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#boards" class="md-nav__link">
+  <a href="#supported-hardware" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Boards
+        Supported Hardware
       
     </span>
   </a>
@@ -1111,10 +1111,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-you-need" class="md-nav__link">
+  <a href="#overview" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What you need
+        Overview
       
     </span>
   </a>
@@ -1122,10 +1122,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#boards" class="md-nav__link">
+  <a href="#supported-hardware" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Boards
+        Supported Hardware
       
     </span>
   </a>
@@ -1295,25 +1295,16 @@
   
 
 
-<h1 id="updating-repeater-firmware-over-the-mesh-how-to-use-it">Updating repeater firmware over the mesh (how to use it)</h1>
+<h1 id="lora-ota-updating-repeater-firmware-over-the-mesh">LoRa-OTA: Updating repeater firmware over the mesh</h1>
+<h2 id="overview">Overview</h2>
 <p>With a PCES <code>*_pces_ota</code> build, a repeater can take a firmware update over LoRa: a station logged in as
 its admin sends it a <code>.mota</code> file block by block, the repeater checks and keeps every block, and it
-installs only when the admin types <code>ota install</code>. The station sends <strong>direct</strong> along a route it chooses,
+installs only when the admin types <code>ota install</code>. The station sends these blocks <strong>direct</strong> along a route it chooses,
 never floods, and paces itself to an airtime budget you set.</p>
 <p>This page is the operator's side: what you need, how to send an update, how to read the repeater's
 answers, and what to do when something goes wrong. The protocol itself, for anyone writing a sender or
 receiver, is in <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code></a>.</p>
-<h2 id="what-you-need">What you need</h2>
-<ul>
-<li>A repeater running a <code>*_pces_ota</code> build of a supported board (below), installed once over USB.</li>
-<li><strong>nRF52 boards:</strong> the OTA bootloader, installed once over USB (the <code>update-*_bootloader-*.uf2</code> in the
-  board's release zip).</li>
-<li>The repeater's admin password, and a route to it (direct, any number of relays).</li>
-<li>A sender: <strong>Commsol</strong> (Repeaters &gt; Firmware), <strong>wadamesh</strong>, or any program that follows the
-  protocol spec. Nothing else: no server, no Internet.</li>
-<li>The <code>.mota</code> for your repeater's exact image (step 2).</li>
-</ul>
-<h2 id="boards">Boards</h2>
+<h2 id="supported-hardware">Supported Hardware</h2>
 <table>
 <thead>
 <tr>
