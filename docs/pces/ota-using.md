@@ -4,7 +4,7 @@
 With PCES repeater firmware a repeater can take a firmware update over LoRa: a station logged in as
 its admin sends it a `.mota` file block by block, the repeater checks and keeps every block, and it
 installs only when the admin types `ota install`. The station sends these blocks **direct** along a route it chooses,
-never floods, and paces itself to an airtime budget you set.
+**never floods**, and **paces itself** to an airtime budget you set ("windows").
 
 This page is the operator's side: what you need, how to send an update, how to read the repeater's
 answers, and what to do when something goes wrong. The protocol itself, for anyone writing a sender or
