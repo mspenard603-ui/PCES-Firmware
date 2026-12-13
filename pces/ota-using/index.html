@@ -947,10 +947,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#6-when-something-goes-wrong" class="md-nav__link">
+  <a href="#6-troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6. When something goes wrong
+        6. Troubleshooting
       
     </span>
   </a>
@@ -1183,10 +1183,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#6-when-something-goes-wrong" class="md-nav__link">
+  <a href="#6-troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6. When something goes wrong
+        6. Troubleshooting
       
     </span>
   </a>
@@ -1362,18 +1362,34 @@ it is too big to stage.</li>
 <li>Establish a direct path to the repeater to be upgraded; login as admin for a MeshCore path or use PCES Find Best Path</li>
 <li>Select the .mota file required for upgrading your repeater</li>
 <li>Select how many data windows in an hour (i.e., the airtime burden) you would like to use (60/hr is fastest)</li>
-<li>
-<p>Click Start/Send</p>
-</li>
-<li>
-<p>What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
-26 minutes, a 20-block one about an hour.</p>
-</li>
+<li>Click Start/Send</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th><strong>Firmware on the home screen</strong></th>
+<th><strong>The file checks out</strong></th>
+<th><strong>Select repeater and route</strong></th>
+<th><strong>Windows per hour, then Start</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Firmware tile" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-1-home.png" /></td>
+<td><img alt="File checked" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-2-file.png" /></td>
+<td><img alt="Repeater and route" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-3-repeater.png" /></td>
+<td><img alt="Budget and Start" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-4-start.png" /></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
+26 minutes, a 20-block one about an hour.</li>
 <li>Each DATA window is about 4.5 s on air at each transmitter on
 the path.</li>
 <li>A transfer survives the sender restarting and the repeater rebooting: it carries on from the
 blocks already staged.</li>
-</ol>
+</ul>
 <h2 id="4-monitor-progress">4. Monitor Progress</h2>
 <p>Once started the OTA upgrade will progress with the following steps:
 1. Send a manifest of data needed. Then the hashes of those data blocks ("leaves")
@@ -1388,6 +1404,24 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 </code></pre>
 <p>These represent the different states your repeater could be in: Idle, in the process of receiving blocks, fully staged and awaiting install, installed but
 awaiting confirmation to prevent rollover and confirmed.</p>
+<table>
+<thead>
+<tr>
+<th><strong>Sending blocks</strong></th>
+<th><strong>Staged and checked</strong></th>
+<th><strong>Install, after you confirm</strong></th>
+<th><strong>Installed, confirmed</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Sending blocks" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-5-sending.png" /></td>
+<td><img alt="Ready to install" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-6-staged.png" /></td>
+<td><img alt="Install button" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-7-install.png" /></td>
+<td><img alt="Installed" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-8-installed.png" /></td>
+</tr>
+</tbody>
+</table>
 <h3 id="interpreting-what-ota-status-is-reporting">Interpreting what <code>ota status</code> is reporting</h3>
 <p><code>ota on</code> / <code>ota off</code> is <code>set pces.ota</code>. Then <code>idle</code> when nothing is staged, else
 <code>&lt;state&gt; &lt;have&gt;/&lt;total&gt; blocks, leaves &lt;n&gt;, drops &lt;n&gt;, &lt;id&gt; &lt;version&gt; full|delta</code>:</p>
@@ -1524,25 +1558,42 @@ awaiting confirmation to prevent rollover and confirmed.</p>
 </tbody>
 </table>
 <h2 id="5-install">5. Install</h2>
+<p><strong>!First and foremost make sure you have good margin on your battery!</strong></p>
 <p><code>ota on, complete 32/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 delta; boot normal; bl: ok, resumes</code></p>
 <p>When <code>ota status</code> says <code>complete</code>, send <code>ota install</code>. The repeater checks every block again, answers <code>OK - ...</code>, and restarts.</p>
+<p>Or, monitor and install using Wadamesh:</p>
+<table>
+<thead>
+<tr>
+<th><strong>Staged and checked</strong></th>
+<th><strong>Install, after you confirm</strong></th>
+<th><strong>Installed, confirmed</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Ready to install" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-6-staged.png" /></td>
+<td><img alt="Install button" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-7-install.png" /></td>
+<td><img alt="Installed" src="https://raw.githubusercontent.com/mspenard603-ui/wadamesh-PCES/d4c792c9778d85a1d31b42f96b69f772b7c461fb/docs/pces/ota-8-installed.png" /></td>
+</tr>
+</tbody>
+</table>
 <ul>
 <li><strong>nRF52:</strong> the bootloader writes the new image (about 45 s for a 470 KB image) and boots it.</li>
 <li><strong>ESP32:</strong> it boots the new image <strong>pending verify</strong>. It is kept when, within the hour, either an
-  admin logs in over LoRa (Commsol does this by itself about 90 s after Install), or the repeater hears
+  admin logs in over LoRa (Wadamesh does this by itself about 90 s after Install), or the repeater hears
   its own advert relayed by a neighbour (it sends one 20 s after the boot, then every 15 minutes), or you
   type <code>ota confirm</code> at the node. Otherwise it goes back to the old image. A power cut in that hour also
-  rolls back. A rollback drops the staged <code>.mota</code>, so <code>ota install</code> alone can't repeat it: send the
-  update again.</li>
+  rolls back: resend the .mota file again.</li>
 <li><strong>Set the clock</strong> afterwards on boards without a battery-backed clock (the nRF52 boards): they come
-  back at MeshCore's default date, and other nodes ignore their adverts until it is set. Commsol sends
+  back at MeshCore's default date, and other nodes ignore their adverts until it is set. Wadamesh sends
   <code>time &lt;seconds&gt;</code> by itself; otherwise send <code>clock sync</code>.</li>
 <li><strong>Check:</strong> <code>ver</code> shows the new version, <code>ota image</code> the new body hash (the next delta is made from it),
   <code>ota status</code> <code>boot normal</code>.</li>
 </ul>
 <p>No answer to <code>ota install</code>? The repeater restarts right after it answers, so it has usually installed.
 Wait a minute or two and check with <code>ver</code>.</p>
-<h2 id="6-when-something-goes-wrong">6. When something goes wrong</h2>
+<h2 id="6-troubleshooting">6. Troubleshooting</h2>
 <table>
 <thead>
 <tr>
@@ -1573,7 +1624,7 @@ Wait a minute or two and check with <code>ver</code>.</p>
 </tr>
 <tr>
 <td><code>last update rolled back</code> (ESP32)</td>
-<td>the new image wasn't confirmed within the hour (or a power cut or reset came first); the old one runs and the <code>.mota</code> was dropped. Send the update again and make sure an admin can log in within the hour</td>
+<td>the new image wasn't confirmed within the hour; the old one runs. Install again and make sure an admin logs in</td>
 </tr>
 <tr>
 <td><code>last install failed</code> (nRF52)</td>
