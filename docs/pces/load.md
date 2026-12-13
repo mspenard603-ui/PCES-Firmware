@@ -46,6 +46,7 @@ Measurements take place in `src/helpers/LoadStats.{h,cpp}`, fed from `MyMesh::sa
   packets aren't counted as busy. Packets the radio actually decodes are still counted, in the RX
   share. Busy is a lower bound on channel occupancy. (RSSI rises by 10·log10(1 + 10<sup>SNR/10</sup>) dB.)
 - Interference (another system, a noisy neighbor) shows as busy without RX.
+- Occupied ≈ tx + max(busy, rx) × (1 − tx)
 
 ## Battery Consumption
 
