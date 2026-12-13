@@ -13,16 +13,16 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 
 ## Supported Hardware
 
-| board | env | how it installs | room for a `.mota` | run on a device |
+| board | platform | how it installs | room for a `.mota` | run on a device |
 |---|---|---|---|---|
-| Seeed SenseCAP Solar | `SenseCap_Solar_repeater_pces_ota` | OTA bootloader (`sensecap_solar_p1`), no rollback | 84 KB | yes (2026-12-04/05) |
-| Heltec MeshTower S1 V2 | `Heltec_tower_v2_repeater_pces_ota` | OTA bootloader (`heltec_t114`), no rollback | 88 KB | yes (2026-12-05/06) |
-| RAK WisBlock RAK4631 | `RAK_4631_repeater_pces_ota` | OTA bootloader (`wiscore_rak4631_board`), no rollback | 88 KB | yes (2026-12-09) |
-| RAK WisBlock RAK3401 + RAK13302 1 W | `RAK_3401_repeater_pces_ota` | the RAK4631's OTA bootloader, no rollback | 88 KB | not yet |
-| Heltec T114 (with / without display) | `Heltec_t114_repeater_pces_ota`, `Heltec_t114_without_display_repeater_pces_ota` | OTA bootloader (`heltec_t114`), no rollback | 88 KB | yes, with display (2026-12-10) |
-| B&Q Station G3 | `Station_G3_ESP32_repeater_pces_ota` | A/B app slots, rollback | about 56 KB | yes (2026-12-08) |
-| Heltec WiFi LoRa 32 V3 | `Heltec_v3_repeater_pces_ota` | A/B app slots, rollback | about 2 MB | yes (2026-12-09) |
-| Heltec V4 | `heltec_v4_repeater_pces_ota` | A/B app slots, rollback | about 5 MB | not yet |
+| Seeed SenseCAP Solar | nRF52 | OTA bootloader (`sensecap_solar_p1`), no rollback | 84 KB | yes (2026-12-04/05) |
+| Heltec MeshTower S1 V2 | nRF52 | OTA bootloader (`heltec_t114`), no rollback | 88 KB | yes (2026-12-05/06) |
+| RAK WisBlock RAK4631 | nRF52 | OTA bootloader (`wiscore_rak4631_board`), no rollback | 88 KB | yes (2026-12-09) |
+| RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | the RAK4631's OTA bootloader, no rollback | 88 KB | not yet |
+| Heltec T114 (with / without display) | nRF52 | OTA bootloader (`heltec_t114`), no rollback | 88 KB | yes, with display (2026-12-10) |
+| B&Q Station G3 | ESP32 | A/B app slots, rollback | about 56 KB | yes (2026-12-08) |
+| Heltec WiFi LoRa 32 V3 | ESP32 | A/B app slots, rollback | about 2 MB | yes (2026-12-09) |
+| Heltec V4 | ESP32 | A/B app slots, rollback | about 5 MB | not yet |
 
 - **nRF52 (no rollback):** the bootloader writes the new image over the old one. If that write fails,
   the node needs USB or Bluetooth DFU on site, so update only repeaters someone can reach, with an image
@@ -183,7 +183,20 @@ already in flash and comes back after a reboot until it is installed or aborted.
 
 ## Building your own images
 
-- `pio run -e <env>` for a board's `*_pces_ota` env. The `EndF` hook (`tools/mota/pio_endf.py`) appends
+- `pio run -e <env>` for a board's `*_pces_ota` env:
+
+  | board | env |
+  |---|---|
+  | Seeed SenseCAP Solar | `SenseCap_Solar_repeater_pces_ota` |
+  | Heltec MeshTower S1 V2 | `Heltec_tower_v2_repeater_pces_ota` |
+  | RAK WisBlock RAK4631 | `RAK_4631_repeater_pces_ota` |
+  | RAK WisBlock RAK3401 + RAK13302 1 W | `RAK_3401_repeater_pces_ota` |
+  | Heltec T114 (with / without display) | `Heltec_t114_repeater_pces_ota`, `Heltec_t114_without_display_repeater_pces_ota` |
+  | B&Q Station G3 | `Station_G3_ESP32_repeater_pces_ota` |
+  | Heltec WiFi LoRa 32 V3 | `Heltec_v3_repeater_pces_ota` |
+  | Heltec V4 | `heltec_v4_repeater_pces_ota` |
+
+  The `EndF` hook (`tools/mota/pio_endf.py`) appends
   the image's identity; on nRF52 it needs `intelhex` in PlatformIO's own Python (`<platformio python> -m
   pip install intelhex`, or `<venv>/bin/pip install intelhex` for a venv install); without it the build
   stops at the `.hex`.
