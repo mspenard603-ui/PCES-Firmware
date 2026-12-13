@@ -1267,6 +1267,7 @@ collisions, packets too weak to decode, or other users of the frequency.</p>
   packets aren't counted as busy. Packets the radio actually decodes are still counted, in the RX
   share. Busy is a lower bound on channel occupancy. (RSSI rises by 10·log10(1 + 10<sup>SNR/10</sup>) dB.)</li>
 <li>Interference (another system, a noisy neighbor) shows as busy without RX.</li>
+<li>Occupied ≈ tx + max(busy, rx) × (1 − tx)</li>
 </ul>
 <h2 id="battery-consumption">Battery Consumption</h2>
 <p>No wake-ups, timers or transmissions are added; sampling runs inside the existing main loop.</p>
