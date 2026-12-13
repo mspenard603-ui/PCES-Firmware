@@ -45,9 +45,9 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
    `bl: ok, resumes` (nRF52). Anything else after `bl:` means it can't install yet (step 4).
 4. Field deploy your repeater
 
-## 2. Get the right `.mota`
+## 2. Get the right `.mota` Delta File
 
-A delta is made for one exact hardware and software image. Ask the repeater which one it runs. For example:
+A delta is made for one exact hardware and repeater firmware combination. Ask the repeater which one it runs. For example:
 
 ```
 ota image
@@ -57,28 +57,34 @@ ota image
 The `body` hash is what matters for .mota delta file generation (the version is for people). You have two options.
 Use the .mota file(s) provided within the board .zip file or generator your own file:
 
-- **From a release:** each board's zip has a `deltas/` folder, a `.mota` from every earlier release image to the
+- **Included Deltas:** each board's zip has a `deltas/` folder, a `.mota` from every earlier release image to the
   new one, and `deltas/README.txt` lists them by body hash. A pair listed without a `file` is too big to stage: USB only.
-- **Your own builds:** `tools/mota/make_delta.py OLD NEW -o x.mota` (each a `.hex`, a `.bin` or a release
-  zip; on Windows, `make_delta.exe` from the release page, same arguments: it is built by the
-  `make_delta for Windows` workflow, because `pip install detools` on Windows needs Microsoft's C++
-  Build Tools). It checks the delta by applying it, and exits with status 2 when it is too big to
-  stage.
+- **Generate a Delta:** For Windows, `make_delta.exe OLD NEW -o your.mota` from the release->assets page subsection. Or,
+use`tools/mota/make_delta.py ` with the same arguments. It checks the delta by applying it, and exits with status 2 when
+it is too big to stage.
 
-## 3. Send it
+## 3. Send the Delta File
 
-In **Commsol**: Repeaters > Firmware, choose the repeater and the file; Commsol logs in as admin, picks
-the route (its PCES best path both ways), and sends at the rate you set (windows per hour, default 6;
-1 to 60). With **wadamesh** you can send from a node next to the repeater (0 hop).
+1. Establish a direct path to the repeater to be upgraded; login as admin for a MeshCore path or use PCES Find Best Path
+2. Select the .mota file required for upgrading your repeater
+3. Select how many data windows in an hour (i.e., the airtime burden) you would like to use (60/hr is fastest)
+4. Click Start/Send
 
-What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
-26 minutes, a 20-block one about an hour. Each DATA window is about 4.5 s on air at each transmitter on
-the path. A transfer survives the sender restarting and the repeater rebooting: it carries on from the
+- What to expect over one relay at SF7 / 62.5 kHz: a 13-block delta at 60 windows an hour took about
+26 minutes, a 20-block one about an hour.
+- Each DATA window is about 4.5 s on air at each transmitter on
+the path.
+- A transfer survives the sender restarting and the repeater rebooting: it carries on from the
 blocks already staged.
 
-## 4. Watch it: `ota status`
+## 4. Monitor Progress
 
-One line in three parts: **the update ; this boot ; the installer**.
+Once started the OTA upgrade will progress with the following steps:
+1. Send a manifest of data needed. Then the hashes of those data blocks ("leaves")
+2. Check if there are already data blocks of this manifest on hand (a resume)
+3. Send and stage the data blocks
+
+Status on the repeater side can be checked using `ota status`. Some example outputs:
 
 ```
 ota on, idle; boot normal; bl: ok, resumes
@@ -86,13 +92,16 @@ ota on, receiving 12/32 blocks, leaves 32, drops 0, 3CA8FC77 1.18.0-pces_v1.1.2 
 ota on, idle; boot pending verify, 47 min left; slots: A/B
 ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 ```
+These represent the different states your repeater could be in: Idle, in the process of receiving blocks, fully staged and awaiting install, installed but
+awaiting confirmation to prevent rollover and confirmed.
 
-### The update
+
+### Interpreting what `ota status` is reporting
 
 `ota on` / `ota off` is `set pces.ota`. Then `idle` when nothing is staged, else
 `<state> <have>/<total> blocks, leaves <n>, drops <n>, <id> <version> full|delta`:
 
-| state | meaning |
+| State | Meaning |
 |---|---|
 | `idle` | nothing staged |
 | `manifest` | a sender has started; the update's description (size, target, hashes) is arriving |
@@ -101,7 +110,7 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 | `complete` | every block is in and checked: ready for `ota install` |
 | `failed` | the update was refused or dropped; the sender has to start again (`ota abort`, then send again) |
 
-| field | meaning |
+| Receiving Fields | Meaning |
 |---|---|
 | `12/32 blocks` | blocks (1 KB each) received, of the total |
 | `leaves 32` | check hashes received; a block can only be checked once its hash is in |
@@ -110,9 +119,7 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 | `1.18.0-pces_v1.1.2` | the version the update installs (`?` until known) |
 | `delta` / `full` | a change from the image it runs now, or a whole image |
 
-### This boot
-
-| text | meaning |
+| Boot Fields | Meaning |
 |---|---|
 | `normal` | running as usual |
 | `normal, confirmed by <how>` | ESP32, first boot after an install: the new image is kept. `<how>`: `admin login`, `own advert relayed` (another repeater repeated its advert, so it transmits and receives) or `ota confirm` |
@@ -120,9 +127,7 @@ ota on, idle; boot normal, confirmed by own advert relayed; slots: A/B
 | `last update rolled back` | ESP32: the last new image wasn't confirmed; the previous one runs again |
 | `last install failed` | nRF52: the bootloader refused the update before writing; the old image still runs |
 
-### The installer
-
-| text | meaning |
+| Install Fields | Meaning |
 |---|---|
 | `slots: A/B` | ESP32: no special bootloader needed; rollback works |
 | `bl: ok, resumes` | nRF52: the OTA bootloader with resume: a power cut during the install finishes at the next power-on |
