@@ -363,7 +363,7 @@ def test_heltec_v3_has_the_8mb_slots_and_room_for_a_large_delta():
     assert make_delta.esp32_fits(HELTEC_V3, image, 200_000, 1_000)
 
 
-def test_heltec_v3_delta_applies_without_an_untested_note(tmp_path, capsys):
+def test_heltec_v3_delta_applies(tmp_path):
     old_body = body_bytes(41, ESP32_IMAGE_SIZE)
     old = image_bytes(old_body, HELTEC_V3, "v1.18.0-pces_v1.1.0")
     new = image_bytes(small_change(old_body, 42), HELTEC_V3, "v1.18.0-pces_v1.1.1")
@@ -374,7 +374,6 @@ def test_heltec_v3_delta_applies_without_an_untested_note(tmp_path, capsys):
     parsed = motalib.parse_container((tmp_path / "v3.mota").read_bytes())
     assert parsed.manifest.target_id == HELTEC_V3.target_id
     assert make_delta.apply_sequential_patch(old, parsed.payload) == new
-    assert "not yet tested" not in capsys.readouterr().err
 
 
 HELTEC_V4 = next(b for b in make_delta.BOARDS if b.env == "heltec_v4_repeater_pces_ota")
@@ -386,7 +385,7 @@ def test_heltec_v4_has_the_16mb_slots():
     assert make_delta.esp32_room(HELTEC_V4, 1_216_608) > 5_000_000
 
 
-def test_heltec_v4_delta_applies_with_an_untested_note(tmp_path, capsys):
+def test_heltec_v4_delta_applies(tmp_path):
     old_body = body_bytes(43, ESP32_IMAGE_SIZE)
     old = image_bytes(old_body, HELTEC_V4, "v1.18.0-pces_v1.1.0")
     new = image_bytes(small_change(old_body, 44), HELTEC_V4, "v1.18.0-pces_v1.1.1")
@@ -397,7 +396,6 @@ def test_heltec_v4_delta_applies_with_an_untested_note(tmp_path, capsys):
     parsed = motalib.parse_container((tmp_path / "v4.mota").read_bytes())
     assert parsed.manifest.target_id == HELTEC_V4.target_id
     assert make_delta.apply_sequential_patch(old, parsed.payload) == new
-    assert "not yet tested" in capsys.readouterr().err
 
 
 RAK4631 = next(b for b in make_delta.BOARDS if b.env == "RAK_4631_repeater_pces_ota")
@@ -406,7 +404,7 @@ T114_NO_DISPLAY = next(b for b in make_delta.BOARDS if b.env == "Heltec_t114_wit
 RAK3401 = next(b for b in make_delta.BOARDS if b.env == "RAK_3401_repeater_pces_ota")
 
 
-def test_rak3401_delta_applies_at_its_app_start_with_an_untested_note(tmp_path, capsys):
+def test_rak3401_delta_applies_at_its_app_start(tmp_path):
     # The RAK3401 is on S140 6.1.1 like the RAK4631, but its own target: a RAK4631 delta never fits it.
     assert RAK3401.app_base == 0x26000
     assert RAK3401.target_id != RAK4631.target_id
@@ -419,10 +417,9 @@ def test_rak3401_delta_applies_at_its_app_start_with_an_untested_note(tmp_path, 
     code = make_delta.main([str(old_hex), str(new_hex), "-o", str(out)])
     assert code == make_delta.EXIT_OK
     assert motalib.parse_container(out.read_bytes()).manifest.target_id == RAK3401.target_id
-    assert "not yet tested" in capsys.readouterr().err
 
 
-def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):
+def test_rak4631_delta_applies_at_its_app_start(tmp_path):
     # The RAK4631 is on SoftDevice S140 6.1.1, so its app starts at 0x26000 like the MeshTower's.
     assert RAK4631.app_base == 0x26000
     old_body = body_bytes(51)
@@ -434,10 +431,9 @@ def test_rak4631_delta_applies_at_its_app_start(tmp_path, capsys):
     assert code == make_delta.EXIT_OK
     parsed = motalib.parse_container((tmp_path / "rak.mota").read_bytes())
     assert parsed.manifest.target_id == RAK4631.target_id
-    assert "not yet tested" not in capsys.readouterr().err
 
 
-def test_t114_deltas_apply_at_its_app_start(tmp_path, capsys):
+def test_t114_deltas_apply_at_its_app_start(tmp_path):
     # Both T114 builds are on SoftDevice S140 6.1.1 (app at 0x26000) and are separate targets:
     # a delta made for one is never taken as the other's.
     assert T114.target_id != T114_NO_DISPLAY.target_id
@@ -453,4 +449,3 @@ def test_t114_deltas_apply_at_its_app_start(tmp_path, capsys):
         assert code == make_delta.EXIT_OK
         parsed = motalib.parse_container(out.read_bytes())
         assert parsed.manifest.target_id == board.target_id
-        assert "not yet tested" not in capsys.readouterr().err

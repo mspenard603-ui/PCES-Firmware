@@ -63,7 +63,7 @@ Use the .mota file(s) provided within the board .zip file or generator your own 
   zip; on Windows, `make_delta.exe` from the release page, same arguments: it is built by the
   `make_delta for Windows` workflow, because `pip install detools` on Windows needs Microsoft's C++
   Build Tools). It checks the delta by applying it, and exits with status 2 when it is too big to
-  stage. It warns for boards not yet tested on a device.
+  stage.
 
 ## 3. Send it
 

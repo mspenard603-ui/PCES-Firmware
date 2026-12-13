@@ -71,15 +71,13 @@ class Board:
     title: str
     kind: str = KIND_NRF52
     slot_size: int = 0
-    tested: bool = True
 
     @property
     def target_id(self) -> int:
         return motalib.target_id_for_env(self.env)
 
 
-# Boards with an OTA build. tested: an update over the air and a power cut during one have run on a
-# device; make_delta warns for the others (a bench unit first).
+# Boards with an OTA build.
 ESP32_APP_BASE = 0x10000      # app0 in the stock partition table (the image itself is position-free)
 ESP32_DEFAULT_SLOT = 0x140000   # default.csv (Station G3)
 ESP32_8MB_SLOT = 0x330000       # default_8MB.csv (Heltec V3)
@@ -91,13 +89,13 @@ BOARDS = [
     Board("RAK_4631_repeater_pces_ota", 0x26000, "RAK WisBlock RAK4631"),
     Board("Heltec_t114_repeater_pces_ota", 0x26000, "Heltec T114 with display"),
     Board("Heltec_t114_without_display_repeater_pces_ota", 0x26000, "Heltec T114 without display"),
-    Board("RAK_3401_repeater_pces_ota", 0x26000, "RAK WisBlock RAK3401 1 W", tested=False),
+    Board("RAK_3401_repeater_pces_ota", 0x26000, "RAK WisBlock RAK3401 1 W"),
     Board("Station_G3_ESP32_repeater_pces_ota", ESP32_APP_BASE, "B&Q Station G3", kind=KIND_ESP32,
           slot_size=ESP32_DEFAULT_SLOT),
     Board("Heltec_v3_repeater_pces_ota", ESP32_APP_BASE, "Heltec WiFi LoRa 32 V3", kind=KIND_ESP32,
           slot_size=ESP32_8MB_SLOT),
     Board("heltec_v4_repeater_pces_ota", ESP32_APP_BASE, "Heltec V4", kind=KIND_ESP32,
-          slot_size=ESP32_16MB_SLOT, tested=False),
+          slot_size=ESP32_16MB_SLOT),
 ]
 
 
@@ -379,9 +377,6 @@ def main(argv: list[str] | None = None) -> int:
         new = load_image(args.new)
         print(f"from {describe(old)}")
         print(f"to   {describe(new)}")
-        if not new.board.tested:
-            print(f"note: {new.board.title} updates over the mesh are not yet tested on a device: "
-                  "try this delta on a bench unit first", file=sys.stderr)
         if new.board.kind == KIND_ESP32 and not args.crle:
             if motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA not in image_codecs(old.data):
                 print("note: the old image has no LZMA decoder (an earlier build): the delta uses crle, "
