@@ -148,7 +148,8 @@ When `ota status` says `complete`, send `ota install`. The repeater checks every
   admin logs in over LoRa (Commsol does this by itself about 90 s after Install), or the repeater hears
   its own advert relayed by a neighbour (it sends one 20 s after the boot, then every 15 minutes), or you
   type `ota confirm` at the node. Otherwise it goes back to the old image. A power cut in that hour also
-  rolls back: send `ota install` again.
+  rolls back. A rollback drops the staged `.mota`, so `ota install` alone can't repeat it: send the
+  update again.
 - **Set the clock** afterwards on boards without a battery-backed clock (the nRF52 boards): they come
   back at MeshCore's default date, and other nodes ignore their adverts until it is set. Commsol sends
   `time <seconds>` by itself; otherwise send `clock sync`.
@@ -167,7 +168,7 @@ Wait a minute or two and check with `ver`.
 | A power cut or reboot during the transfer | nothing to do: the sender carries on from the blocks already staged |
 | `drops` keeps climbing | a bad link: choose another route or a lower rate |
 | `Err - nothing complete staged` after `ota install` | an install already ran: check `ver` and `ota status` |
-| `last update rolled back` (ESP32) | the new image wasn't confirmed within the hour; the old one runs. Install again and make sure an admin logs in |
+| `last update rolled back` (ESP32) | the new image wasn't confirmed within the hour (or a power cut or reset came first); the old one runs and the `.mota` was dropped. Send the update again and make sure an admin can log in within the hour |
 | `last install failed` (nRF52) | the bootloader refused it before writing (wrong base or codec); the old image runs |
 | nRF52 stuck in the bootloader, no app (LED dark, UF2 drive or DFU only) | the write failed, or was cut on a bootloader without resume: reflash over USB (UF2 or serial DFU) or Bluetooth DFU |
 

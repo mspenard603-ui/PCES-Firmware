@@ -306,7 +306,9 @@ so a new image boots **pending verify** and:
 - runs with the loop watchdog on (`enableLoopWDT`, 5 s) until confirmed, so a hung loop resets, and
   any reset before confirmation boots the previous image.
 
-A power cut in that hour rolls back a good image (the safe direction): `ota install` again.
+A power cut in that hour rolls back a good image (the safe direction). The rolled-back update's `.mota`
+is dropped at that boot (section 7), so the update is sent again; `ota install` alone answers "nothing
+complete staged".
 `ota status` and INFO say "pending verify, N min left" or "last update rolled back"; once confirmed,
 `ota status` says how until the next reboot ("normal, confirmed by own advert relayed", "by admin
 login" or "by ota confirm"). This applies to every new image, also one installed with `start ota`
