@@ -1388,16 +1388,15 @@ receiver, is in <a href="../ota_protocol_spec/"><code>ota_protocol_spec.md</code
 <li>Field deploy your repeater</li>
 </ol>
 <h2 id="2-get-the-right-mota">2. Get the right <code>.mota</code></h2>
-<p>A delta is made for one exact hardware and software image. Ask the repeater which one it runs:</p>
+<p>A delta is made for one exact hardware and software image. Ask the repeater which one it runs. For example:</p>
 <pre><code>ota image
 &gt; Heltec_t114 1.18.0-pces_v1.1.2 target 517ea76a body c4714b3031e9823d len 425340
 </code></pre>
-<p>The <code>body</code> hash is what matters for .mota delta file generation (the version is for people). Then:</p>
+<p>The <code>body</code> hash is what matters for .mota delta file generation (the version is for people). You have two options.
+Use the .mota file(s) provided within the board .zip file or generator your own file:</p>
 <ul>
-<li><strong>From a release:</strong> each board's zip has <code>deltas/</code>, a <code>.mota</code> from every earlier release image to the
-  new one, and <code>deltas/README.txt</code> lists them by body hash. The release's <code>images.json</code> lists the same
-  for programs: <code>boards[].deltas[]</code> with <code>from_body_hash</code>, <code>file</code>, <code>size</code>, <code>blocks</code>, <code>sha256</code>. A pair
-  listed without a <code>file</code> is too big to stage: USB only.</li>
+<li><strong>From a release:</strong> each board's zip has a <code>deltas/</code> folder, a <code>.mota</code> from every earlier release image to the
+  new one, and <code>deltas/README.txt</code> lists them by body hash. A pair listed without a <code>file</code> is too big to stage: USB only.</li>
 <li><strong>Your own builds:</strong> <code>tools/mota/make_delta.py OLD NEW -o x.mota</code> (each a <code>.hex</code>, a <code>.bin</code> or a release
   zip; on Windows, <code>make_delta.exe</code> from the release page, same arguments: it is built by the
   <code>make_delta for Windows</code> workflow, because <code>pip install detools</code> on Windows needs Microsoft's C++
