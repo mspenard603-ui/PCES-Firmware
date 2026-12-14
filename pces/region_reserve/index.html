@@ -952,10 +952,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fair-share" class="md-nav__link">
+  <a href="#soft-limit-fair-share-per-source" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fair share
+        Soft limit (fair share per source)
       
     </span>
   </a>
@@ -1088,10 +1088,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fair-share" class="md-nav__link">
+  <a href="#soft-limit-fair-share-per-source" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fair share
+        Soft limit (fair share per source)
       
     </span>
   </a>
@@ -1205,7 +1205,7 @@ counters it keeps anyway:</p>
 </tr>
 </tbody>
 </table>
-<p>For each figure, <strong>the line</strong> is where only the reserve is left free: <code>allowance × (100 − percent) / 100</code>.
+<p>For each figure, <strong>the hard limit</strong> is where only the reserve is left free: <code>allowance × (100 − percent) / 100</code>.
 An unscoped flood goes through three stages as the figures rise (<code>used</code> includes this packet):</p>
 <table>
 <thead>
@@ -1218,22 +1218,22 @@ An unscoped flood goes through three stages as the figures rise (<code>used</cod
 <tbody>
 <tr>
 <td>free</td>
-<td><code>used</code> ≤ half the line</td>
+<td><code>used</code> ≤ half the hard limit</td>
 <td>all repeated</td>
 </tr>
 <tr>
 <td>heavy sources first</td>
-<td>half the line &lt; <code>used</code> ≤ the line</td>
-<td>dropped if their <strong>source is over its fair share</strong> (below); others repeated</td>
+<td>half the hard limit &lt; <code>used</code> ≤ the hard limit</td>
+<td>dropped if their <strong>source is over its soft limit</strong> (below); others repeated</td>
 </tr>
 <tr>
 <td>full</td>
-<td><code>used</code> &gt; the line</td>
+<td><code>used</code> &gt; the hard limit</td>
 <td>all dropped</td>
 </tr>
 </tbody>
 </table>
-<p>So <code>set pces.reserve 80</code> (line at 20 %) repeats every unscoped flood while own TX stays under 10 % of
+<p>So <code>set pces.reserve 80</code> (hard limit at 20 %) repeats every unscoped flood while own TX stays under 10 % of
 its allowance and the channel under 10 % busy; between 10 and 20 % it holds back only the heaviest
 unscoped senders; beyond 20 % it drops every unscoped flood. <code>100</code> drops every unscoped flood.</p>
 <p>The full stage is exactly the 1.1.1 behaviour; the heavy-sources-first stage is new, and only ever
@@ -1321,17 +1321,17 @@ packet is encrypted):</p>
 <p>A flood heard straight from its sender has no relay yet, and is shown without <code>&gt;</code>.</p>
 <p>A one-byte hash is shared by one node in 256; a stationary node nearly always enters the mesh through
 the same relay, so two senders only share a source if they have the same hash <em>and</em> the same first
-relay. If they do, they share one fair share. Channel messages carry no sender in the clear, so
+relay. If they do, they share one soft limit. Channel messages carry no sender in the clear, so
 everyone on one channel behind one first relay is one source. A repeater can't verify a one-byte hash,
 so this deals with broken and chatty nodes, not a deliberate attacker. (Adverts are signed, so their
 key prefix is the sender's.)</p>
-<h3 id="fair-share">Fair share</h3>
+<h3 id="soft-limit-fair-share-per-source">Soft limit (fair share per source)</h3>
 <p>For up to 32 sources the repeater keeps, over the same window, the airtime of the unscoped floods each
 asked it to forward (<strong>demand</strong>, dropped ones included) and what it <strong>forwarded</strong>. A source is over its
-fair share when forwarding this flood would take it past:</p>
-<pre><code>limit = max(2 × average demand of the OTHER active sources, 1500 ms)        (alone: no limit)
+<strong>soft limit</strong> (its fair share) when forwarding this flood would take it past:</p>
+<pre><code>soft limit = max(2 × average demand of the OTHER active sources, 1500 ms)   (alone: no limit)
 </code></pre>
-<p>The limit is measured against the others, so a source's own flooding never raises its own limit.</p>
+<p>The soft limit is measured against the others, so a source's own flooding never raises its own soft limit.</p>
 <p><strong>Example</strong>, every flood 250 ms, in the heavy-sources-first stage:</p>
 <table>
 <thead>
@@ -1339,7 +1339,7 @@ fair share when forwarding this flood would take it past:</p>
 <th>source</th>
 <th>floods in the last minute</th>
 <th>the other four average</th>
-<th>× 2 = limit</th>
+<th>× 2 = soft limit</th>
 <th>result</th>
 </tr>
 </thead>
@@ -1384,7 +1384,7 @@ fair share when forwarding this flood would take it past:</p>
 <p>The 1500 ms floor (about 6 short floods a minute) keeps a busy source from being cut to almost nothing
 when the others are nearly silent. When the table is full, a new source replaces the one with the least
 demand in the window, never the busiest; sources past 32 aren't in the averages, which only makes the
-limits more lenient.</p>
+soft limits more lenient.</p>
 <h2 id="commands">Commands</h2>
 <table>
 <thead>
@@ -1425,15 +1425,15 @@ limits more lenient.</p>
 <li><code>pass_scoped</code> / <code>pass_unscoped</code>: floods passed by this check (a passed flood can still be held back
   later, for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)</li>
 <li><code>drop_heavy</code>: unscoped floods dropped in the heavy-sources-first stage</li>
-<li><code>drop_tx</code> / <code>drop_ch</code>: unscoped floods dropped past the line, by which figure</li>
+<li><code>drop_tx</code> / <code>drop_ch</code>: unscoped floods dropped past the hard limit, by which figure</li>
 <li><code>airtime_saved</code>: the estimated airtime of all the dropped floods</li>
 </ul>
 <p><code>load</code> gives the two figures over the last minute, against their allowances. They are separate from the
-stats because one remote CLI reply holds at most 159 characters. Far below the line, the reserve doesn't
+stats because one remote CLI reply holds at most 159 characters. Far below the hard limit, the reserve doesn't
 engage whatever its value.</p>
-<p><code>top</code> lists the three busiest unscoped sources in the window as <strong>demand / forwarded / limit</strong> in ms (<code>-</code>
+<p><code>top</code> lists the three busiest unscoped sources in the window as <strong>demand / forwarded / soft limit</strong> in ms (<code>-</code>
 when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
-who is busy before choosing a value; the limit only applies in the heavy-sources-first stage.</p>
+who is busy before choosing a value; the soft limit only applies in the heavy-sources-first stage.</p>
 <h2 id="where-the-idea-comes-from">Where the idea comes from</h2>
 <p>ACETyr's MeshCore forward filter (<code>fwd.scoped.reserve</code>, <a href="https://github.com/ACETyr/MeshCore">github.com/ACETyr/MeshCore</a>,
 <code>docs/forward-filter.md</code>). Kept from it: one percentage, default 0, unscoped floods only, scoped and
@@ -1457,7 +1457,7 @@ stats command that shows the gate's inputs. The code is written new.</p>
 <ul>
 <li>Behaviour on air under real load: the lines above are arithmetic, not measurements.</li>
 <li>Whether one percentage for both figures is the right control, or each needs its own.</li>
-<li>Whether half the line, twice the others' average and a 1.5 s floor are the right constants
+<li>Whether half the hard limit, twice the others' average and a 1.5 s floor are the right constants
   (<code>RESERVE_FAIR_FROM_PCT</code> in <code>AirtimeReserve.h</code>; <code>FAIR_HEADROOM</code>, <code>FAIR_FLOOR_MS</code> in <code>SourceFairness.h</code>).</li>
 </ul>
 

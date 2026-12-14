@@ -1326,7 +1326,7 @@ getting through.</p>
 <p><strong>The setting</strong> is the share of airtime to <em>keep free</em> for scoped floods, in percent:</p>
 <pre><code>set pces.reserve 80
 </code></pre>
-<p>means "keep 80 % free". The load at which only that 80 % is left free, 20 %, is <strong>the line</strong>. Past the
+<p>means "keep 80 % free". The load at which only that 80 % is left free, 20 %, is <strong>the hard limit</strong>. Past the
 hard limit, every unscoped flood is dropped. Scoped floods are never dropped.</p>
 <table>
 <thead>
@@ -1528,8 +1528,8 @@ is sending far more than everyone else; a quiet node Q sends now and then.</p>
 </tr>
 <tr>
 <td>26 %</td>
-<td><strong>dropped</strong>: past the line</td>
-<td><strong>dropped</strong>: past the line</td>
+<td><strong>dropped</strong>: past the hard limit</td>
+<td><strong>dropped</strong>: past the hard limit</td>
 <td>repeated</td>
 </tr>
 </tbody>
@@ -1565,7 +1565,7 @@ they asked for.</p>
 <li><strong>Nobody near you sets a region:</strong> everything is unscoped, so past the hard limit this would drop every
   flood. Leave it off, or use a low value such as <code>50</code> (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources soft limit stage acts.</li>
-<li><strong>You want only the hard line, as in PCES v1.1.1:</strong> <code>set pces.reserve.fair off</code>.</li>
+<li><strong>You want only the hard limit, as in PCES v1.1.1:</strong> <code>set pces.reserve.fair off</code>.</li>
 <li><strong>Not sure:</strong> watch <code>get pces.reserve.load</code> and <code>get pces.reserve.top</code> over a busy evening first.</li>
 </ul>
 <p>To undo:</p>
