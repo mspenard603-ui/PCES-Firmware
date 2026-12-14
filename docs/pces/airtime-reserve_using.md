@@ -1,4 +1,4 @@
-# Airtime Reserve for Regions
+# Using Airtime Reserve for Regions
 
 🌐 [Español](#translation-es) · [Français](#translation-fr) · [Deutsch](#translation-de) · [日本語](#translation-ja) · [简体中文](#translation-zh) (machine translations, at the end of this page)
 
