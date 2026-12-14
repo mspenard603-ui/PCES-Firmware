@@ -88,7 +88,7 @@ hard limit, every unscoped flood is dropped. Scoped floods are never dropped.
 | 90 | 10 % |
 | 100 | 0 %: no unscoped flood is ever repeated |
 
-## 5. Fairness: the busiest senders go first
+## 5. Fairness: the busiest senders get dropped first
 
 Dropping every unscoped flood at once is blunt: often the channel is busy because of one node sending
 far too many floods (a node advertising every few minutes, an app stuck retrying, a bot). So before
