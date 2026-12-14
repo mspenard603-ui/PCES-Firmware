@@ -1,4 +1,4 @@
-# PCES Link Statistics (version 1)
+# PCES Link Statistics
 
 Using the packets it receives, a repeater running this firmware measures how well it hears each
 neighboring repeater and stores these stats in a table. It can then answerer small anonymous
