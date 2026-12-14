@@ -100,3 +100,30 @@ There are two parts to the versioning, one to track the MeshCore base. And anoth
 
 ## Acknowledgements
 This projects LoRa-OTA support is based on the work of vk496 found in MeshCore PR #2864
+
+## New CLI Commands
+
+Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin). Every stock command works as before.
+
+| Command | What it does |
+|---|---|
+| `get pces.linkstats` / `set pces.linkstats on\|off` | Link statistics on or off (default on) |
+| `linkstats [N]` | The link table, best measured first, from entry N |
+| `linkstats clear` | Empty the link table |
+| `get pces.load` / `set pces.load on\|off` | Channel load on or off (default on) |
+| `load` | TX / RX / busy shares and the TX queue for the last 1 min, 15 min, 1 h, 24 h and the busiest hour |
+| `load clear` | Empty the load history |
+| `get pces.reserve` / `set pces.reserve <0-100>` | Airtime reserved for region-scoped floods (default 0, off) |
+| `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | Drop the heaviest unscoped flooders first (default on) |
+| `get pces.reserve.stats` | Floods passed and dropped, and the airtime saved, since the restart |
+| `get pces.reserve.load` | The reserve's inputs over the last minute: own TX and channel load |
+| `get pces.reserve.top` | The three busiest sources of unscoped floods in the last minute |
+| `get txled` / `set txled on\|off` | The TX LED on or off (SenseCAP Solar; default on) |
+| `get pces.ota` / `set pces.ota on\|off` | Firmware updates over the mesh on or off (default off) |
+| `ota status` | The staged update, the boot state and the installer |
+| `ota image` | The running image and its body hash (a delta is made for it) |
+| `ota install` | Install the complete staged update and restart |
+| `ota abort` | Drop the staged update |
+| `ota confirm` | ESP32: keep a new image that is pending verify |
+
+The `ota` commands are in the LoRa-OTA builds only. Details of each: [PCES.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/PCES.md#cli-admin-on-the-repeater).

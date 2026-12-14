@@ -198,6 +198,7 @@ For a V4 already running a MeshCore repeater:
 | `ota status` | `*_pces_ota` builds: what is staged (state, blocks, version), the boot state, and on nRF52 `bl: ok` or why it can't install |
 | `ota image` | `*_pces_ota` builds: the running image, `<board> <version> target <id> body <hash> len <bytes>`; a delta is made for that body hash |
 | `ota install` / `ota abort` | install the complete staged firmware and reboot / drop it. More in [`docs/pces/ota-using.md`](docs/pces/ota-using.md) |
+| `ota confirm` | ESP32 `*_pces_ota` builds: keep a new image that is pending verify (an admin login over LoRa or its own advert relayed does the same) |
 
 Over USB serial, `linkstats` prints every entry with RSSI and sample count, and `load` adds the
 held-by-airtime-budget share and the packet counts (rx, tx, flood, dup, err) per window.
