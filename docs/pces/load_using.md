@@ -46,9 +46,9 @@ The first line is the legend. Each line after it is one **time window**, then fo
 
 Tx and Rx percentages are percentages of the time window. Busy is the percentage of both decoded 
 and non-decoded airtime when receiving. Therefore, non-decoded (due to collsions, weak signal or
-interference; noise) is busy-rx. At low tx the difference is small: listening time is about (1 − tx)
+interference; noise) is busy − rx. At low tx the difference is small: listening time is about (1 − tx)
 of the window. To put busy on the same scale as tx and rx, multiply it by (1 − tx). For example, for the
-1m line that's 16.7 % × 0.969 ≈ 16.2 % of the window, and the whole channel occupancy is tx (3.1) + that ≈ 19.3 %.
+1m line that's 16.7 % × 0.969 ≈ 16.2 % of the window, and the whole channel occupancy is tx (3.1) + that ≈ 19.3 % (see Section 3 below).
 
 To recap the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
 packets 9.8 % of the time, heard the channel occupied 16.7 % of the time, and its queue was nearly
@@ -72,6 +72,7 @@ always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to n
   19 minutes it would be the same 19 minutes as `1h(19)`. `peak` appears once two complete hours are kept.
 - In the first minute after a restart there is nothing yet: the reply ends with
   `(first minute not complete)`.
+- Stats start at boot time. Therefore, `peak-2h` would mean ~2-3hours ago depending on what minute the repeater started.
 
 ## 3. What the Numbers Tell You Together
 
@@ -80,7 +81,7 @@ always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to n
 - **rx is mostly inside busy.** A packet being decoded raises the signal level, so that time is also
   counted as busy. (Only weak packets, at an SNR under about +5 dB, are decoded without counting as busy.)
 - **tx is never inside busy.** Busy is only sampled while the radio is listening, so the repeater's own
-  transmissions are never counted as busy, and busy is a share of *listening* time, not of all time.
+  transmissions are never counted as busy, and **busy is a share of *listening* time, not of all time**.
 
 The time the channel was occupied, as this repeater experiences it, is about:
 
@@ -91,7 +92,11 @@ occupied ≈ tx + max(busy, rx) × (1 − tx)
 For the `1m` line: 3.1 + 16.7 × (1 − 0.031) ≈ **19.3 %**. Not 3.1 + 9.8 + 16.7 = 29.6 %, which would
 count the decoded packets twice.
 
-It is a lower bound: signals under the 6 dB threshold, which LoRa can still decode, aren't counted as busy.
+It is a lower bound: A channel counts as busy when a signal lifts the RSSI by 6dB above the noise floor.
+Therefore, signals under the 6 dB threshold, which LoRa can still decode, aren't counted as busy.
+At SF7 the SX1262 can decode down to an SNR of about −7.5 dB. To count as busy, a signal has to lift the
+RSSI 6 dB over the noise floor, which needs an SNR of about +4.75 dB. The difference is a band of about
+12 dB in which packets decode but aren't counted as busy.
 
 **busy − rx is traffic it couldn't decode.** In the example, 16.7 − 9.8 ≈ 7 % of the listening time had
 something on the channel that this repeater didn't decode: collisions, packets too weak or damaged to
