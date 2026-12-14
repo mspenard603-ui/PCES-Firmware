@@ -74,8 +74,7 @@ always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to n
   `(first minute not complete)`.
 - Stats start at boot time. Therefore, `peak-2h` would mean ~2-3hours ago depending on what minute the repeater started.
 
-## 3. What the Numbers Tell You Together
-
+## 3. Making Sense of the Numbers
 **tx, rx and busy don't add up.** They overlap:
 
 - **rx is mostly inside busy.** A packet being decoded raises the signal level, so that time is also
@@ -126,7 +125,7 @@ load: noise floor -112 dBm, busy above +6 dB, 19 min / 0 h kept, queue 0, pool 3
 | `noise floor` | the radio's measured noise floor; busy means more than `+6 dB` above it |
 | `N min / N h kept` | how much history is kept so far |
 | `queue`, `pool (free)` | packets waiting to be sent now; packet buffers in all, and free now |
-| `held` | % of the window a packet was ready but the airtime budget (`af`) held it back |
+| `held` | % of the window a packet was ready but the duty cycle limit held it back |
 | `rx`, `tx` | packets decoded and sent in the window |
 | `flood`, `dup` | flood packets received, and how many of them were copies already seen |
 | `err` | packets received that failed their check (damaged on the way) |
