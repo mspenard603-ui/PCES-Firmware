@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Translate operator guides in docs/ into the release page's languages, at the end of the page.
 
-The English is the only text anyone edits. For each page given (by default ota-using.md, airtime-reserve_using.md and PCES_about.md in docs/pces),
+The English is the only text anyone edits. For each page given (by default ota-using.md, airtime-reserve_using.md, PCES_about.md and load_using.md in docs/pces),
 this translates the English into each language of translate_notes.LANGUAGES and lays the page out as
 the release page is laid out (release.py):
 
@@ -45,6 +45,7 @@ DEFAULT_PAGES = [
     REPO / "docs" / "pces" / "ota-using.md",
     REPO / "docs" / "pces" / "airtime-reserve_using.md",
     REPO / "docs" / "pces" / "PCES_about.md",
+    REPO / "docs" / "pces" / "load_using.md",
 ]
 
 # The English page's language line starts with this, so a later run finds and replaces it.
@@ -215,7 +216,7 @@ def head_commit() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Translate operator guides in docs/.")
-    parser.add_argument("pages", nargs="*", type=Path, help="English pages (default: ota-using.md, airtime-reserve_using.md and PCES_about.md in docs/pces)")
+    parser.add_argument("pages", nargs="*", type=Path, help="English pages (default: ota-using.md, airtime-reserve_using.md, PCES_about.md and load_using.md in docs/pces)")
     parser.add_argument("--commit", default=None, help="the English commit to name (default: HEAD)")
     args = parser.parse_args(argv)
 
