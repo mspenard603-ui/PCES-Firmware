@@ -5,6 +5,7 @@ Here you will find MeshCore repeater firmware with additions for **PCES**, the P
 - **Link statistics**: how well this repeater hears each neighboring repeater.
 - **Channel load**: how busy the radio channel is around it, and how much it transmits.
 - **Firmware updates over the mesh**: allows a client to send new firmware over LoRa, and the repeater installs it on the admin's command. Without using flood packets.
+- **Airtime Reserve for Regions**: set aside an allocation of airtime for scoped traffic using a threshold.
 
 **Why.** A MeshCore message to a node without a stored route is flooded: every repeater in range sends it on, and the route it comes back with is whichever path the flood found first, not the strongest one. PCES (named after the IETF's Path Computation Element, RFC 4655) is a service that any app can ask *"what is the best path from node A to node B?"*. It answers from measured link quality, and the app stores the answer as the contact's route, so messages go direct along the strongest path instead of a flood. Full details: [PCES_about.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/PCES_about.md)
 
@@ -13,7 +14,9 @@ This provides three important aspects to a mesh as a public good:
 2. Reduces flood packets
 3. Improves transmission and Ack success rates for clients
 
-A PCES server can only measure the links it can reach from its own station. A repeater running this firmware measures its own links wherever it is situated and hands them over when asked. Therefore, the measured part of the mesh, and with it the best paths, reaches far beyond the server. Moreover, with LoRa-OTA a repeater on a hill, a tower or a roof can be updated from anywhere on the mesh, with no site visit and no Internet.
+A PCES server can only measure the links it can reach from its own station. A repeater running this firmware measures its own links wherever it is situated and hands them over when asked. Therefore, the measured part of the mesh, and with it the best paths, reaches far beyond the server. This isn't necessary for PCES to build a Best Path database. However, it does feed congestion data into its equations and speeds its ability to build link scores.
+
+<p align="center"><a href="https://github.com/mspenard603-ui/PCES-Firmware/raw/main/docs/pces/images/pces-map.webp"><img src="https://github.com/mspenard603-ui/PCES-Firmware/raw/main/docs/pces/images/pces-map.webp" width="60%" alt="The PCES map in Commsol: traced links between repeaters, each with its average SNR each way, the number of samples and the link score"></a></p>
 
 ## How It Works
 
