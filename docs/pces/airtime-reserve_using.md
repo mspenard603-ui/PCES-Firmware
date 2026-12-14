@@ -252,7 +252,7 @@ The setting takes effect at once and is kept across restarts. The counters (`pas
   Reports of what works are welcome.
 
 <!-- translations -->
-<!-- Machine translations of the English above, last run at 89c7455c by tools/release/translate_docs.py. Edit the English, not these. -->
+<!-- Machine translations of the English above, last run at 7f81fd3e by tools/release/translate_docs.py. Edit the English, not these. -->
 
 ---
 
@@ -276,6 +276,15 @@ Esta es una guía de usuario de `pces.reserve`, el ajuste de PCES que reserva ti
 y decide qué floods deja de repetir un repetidor cuando su canal se congestiona, para preservar esta
 asignación. El ajuste está desactivado por defecto. Activarlo no transmite nada por el aire: solo cambia qué floods 
 deja pasar este repetidor.
+
+¿Por qué hace falta esto? Filtrar floods por un hash de remitente o de canal no es eficaz en MeshCore. La mayoría
+de los paquetes cifrados identifican a su remitente y destinatario solo por el primer byte de la clave pública. Un
+mensaje de canal identifica su canal solo por 1 byte del hash de la clave del canal. Y pocos paquetes llevan una clave
+pública completa. Por eso la ambigüedad de los hashes es normal, y un filtro así tiende a descartar a inocentes.
+
+Por eso la función `fairness` de la reserva usa "fuentes" en lugar de identidades. Agrupa los floods por hash de
+remitente más primer repetidor, o por clave cuando la hay, y actúa solo según la carga: un grupo cargado cede primero
+ante la congestión, y nunca se bloquea un hash por completo.
 
 La especificación completa está aquí: [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
@@ -552,6 +561,16 @@ et qui décide quels flood un répéteur cesse de répéter quand son canal devi
 allocation. Le réglage est désactivé par défaut. L'activer n'émet rien sur l'air : il change seulement les flood 
 que ce répéteur transmet.
 
+Pourquoi est-ce nécessaire ? Filtrer les floods par hash d'expéditeur ou de canal est inefficace dans MeshCore. La
+plupart des paquets chiffrés ne désignent leur expéditeur et leur destinataire que par le premier octet de la clé
+publique. Un message de canal ne désigne son canal que par 1 octet du hash de la clé du canal. Et peu de paquets
+portent une clé publique complète. L'ambiguïté des hashes est donc normale, et un tel filtrage risque d'écarter des
+innocents.
+
+C'est pourquoi la fonction `fairness` de la réserve utilise des « sources » plutôt que des identités. Elle regroupe les
+floods par hash d'expéditeur plus premier relais, ou par clé lorsqu'il y en a une, et n'agit que selon la charge : un
+groupe chargé cède le premier en cas de congestion, et aucun hash n'est jamais bloqué d'office.
+
 La spécification complète se trouve ici : [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md) ;
 
 <a id="fr-1-what-a-repeater-does-with-a-flood"></a>
@@ -826,6 +845,16 @@ Dies ist eine Anleitung für `pces.reserve`, die PCES-Einstellung, die Sendezeit
 und entscheidet, welche Floods ein Repeater nicht mehr wiederholt, wenn sein Kanal ausgelastet ist, um diese
 Zuteilung zu erhalten. Die Einstellung ist standardmäßig aus. Wenn du sie einschaltest, wird nichts gesendet: Sie ändert nur, welche Floods
 dieser Repeater weitergibt.
+
+Warum ist das nötig? Floods nach einem Absender- oder Kanal-Hash zu filtern, ist in MeshCore wirkungslos. Die meisten
+verschlüsselten Pakete nennen Absender und Empfänger nur über das erste Byte des öffentlichen Schlüssels. Eine
+Kanalnachricht nennt ihren Kanal nur über 1 Byte des Hashs des Kanalschlüssels. Und nur wenige Pakete tragen einen
+vollständigen öffentlichen Schlüssel. Mehrdeutige Hashes sind deshalb normal, und ein solcher Filter trifft leicht
+Unbeteiligte.
+
+Deshalb arbeitet die Funktion `fairness` der Reserve mit „Quellen“ statt mit Identitäten. Sie gruppiert Floods nach
+Absender-Hash plus erstem Relay oder, wo vorhanden, nach Schlüssel und handelt nur nach Last: Eine stark belastende
+Gruppe weicht bei Überlastung zuerst, und kein Hash wird jemals pauschal gesperrt.
 
 Die vollständige Spezifikation findest du hier: [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
@@ -1102,6 +1131,15 @@ Die Einstellung wirkt sofort und bleibt über Neustarts erhalten. Die Zähler (`
 この設定はデフォルトでオフです。オンにしても電波には何も送信されません。このリピーターがどの flood を中継するかが
 変わるだけです。
 
+なぜこれが必要なのでしょうか。MeshCore では、送信者ハッシュやチャネルハッシュで flood をフィルタリングしても効果がありません。
+暗号化されたパケットの多くは、送信者と宛先を公開鍵の先頭 1 バイトでしか示しません。チャネルメッセージは、チャネルを
+チャネル鍵のハッシュの 1 バイトでしか示しません。また、完全な公開鍵を含むパケットはわずかです。そのためハッシュの重複は
+よくあることで、こうしたフィルタリングは無関係なノードまで落としがちです。
+
+そのため、リザーブの `fairness` 機能は、識別子ではなく「送信元」を使います。flood を送信者ハッシュと最初のリレーの
+組み合わせで、鍵がある場合は鍵でまとめ、負荷だけに基づいて動作します。混雑時には負荷の大きいグループから先に譲り、
+ハッシュを丸ごとブロックすることはありません。
+
 完全な仕様はこちらにあります：[airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
 <a id="ja-1-what-a-repeater-does-with-a-flood"></a>
@@ -1376,6 +1414,13 @@ set pces.reserve 0
 这是 `pces.reserve` 的使用指南。该设置是 PCES 的一项设置，用于为带作用域的流量（区域）预留空口时间，
 并决定当信道繁忙时，中继器为保住这部分预留而停止转发哪些 flood。该设置默认关闭。开启它不会在空中发送任何内容：
 它只改变这台中继器转发哪些 flood。
+
+为什么需要它？在 MeshCore 中，按发送者哈希或频道哈希过滤 flood 并不有效。大多数加密数据包只用公钥的第一个字节来
+标识发送者和接收者。频道消息只用频道密钥哈希的 1 个字节来标识其频道。而且很少有数据包携带完整公钥。因此哈希重复是常态，
+这种过滤很容易误伤无辜节点。
+
+这就是预留的 `fairness` 功能使用“来源”而非身份的原因。它按发送者哈希加第一个中继（如有公钥则按公钥）对 flood 分组，
+并且只按负载行事：拥塞时负载大的分组先让路，从不直接封禁任何哈希。
 
 完整规范见：[airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md)；
 
