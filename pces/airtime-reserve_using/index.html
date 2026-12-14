@@ -1312,7 +1312,8 @@ is out of the total airtime (note 60000ms = 1min, and 30000 is 50% of that).</p>
 long before the channel is full. Around 20 to 30 % busy, a noticeable share of packets is already being
 lost. Under 10 %, there is nothing to manage: leave the setting off.</p>
 <p>(The <code>1min_load_ch</code> figure counts only packets this repeater could decode. Collisions and packets too
-weak to decode don't count, so the real channel is a little busier than it says.)</p>
+weak to decode don't count, so the real channel is a little busier than it says.) A `load' command will provide
+stats (rx/busy) that break down decoded vs non-decoded airtime.</p>
 <h2 id="3-regions-giving-floods-a-scope">3. Regions: giving floods a scope</h2>
 <p>MeshCore floods can carry a <strong>region code</strong>, such as <code>#us-nh</code>, set by the end user's app and companion device.
 A flood with one is <em>scoped</em>; a flood without one is <em>unscoped</em>. Nodes that haven't set a region, and older
