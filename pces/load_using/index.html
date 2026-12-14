@@ -1315,10 +1315,10 @@ always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to n
 <p>For the <code>1m</code> line: 3.1 + 16.7 × (1 − 0.031) ≈ <strong>19.3 %</strong>. Not 3.1 + 9.8 + 16.7 = 29.6 %, which would
 count the decoded packets twice.</p>
 <p>It is a lower bound: A channel counts as busy when a signal lifts the RSSI by 6dB above the noise floor.
-Therefore, signals under the 6 dB threshold, which LoRa can still decode, aren't counted as busy.
-At SF7 the SX1262 can decode down to an SNR of about −7.5 dB. To count as busy, a signal has to lift the
-RSSI 6 dB over the noise floor, which needs an SNR of about +4.75 dB. The difference is a band of about
-12 dB in which packets decode but aren't counted as busy.</p>
+Therefore, signals under the 6 dB threshold, which LoRa can still decode, aren't counted as busy. At SF7
+the SX1262 can decode down to an SNR of about −7.5 dB. To count as busy, a signal has to lift the RSSI
+6 dB over the noise floor, which needs an SNR of about +4.75 dB. The difference is a band of about 12 dB
+in which packets decode but aren't counted as busy.</p>
 <p><strong>busy − rx is traffic it couldn't decode.</strong> In the example, 16.7 − 9.8 ≈ 7 % of the listening time had
 something on the channel that this repeater didn't decode: collisions, packets too weak or damaged to
 decode, LoRa traffic on other settings, or interference from another system. Interference shows as busy
