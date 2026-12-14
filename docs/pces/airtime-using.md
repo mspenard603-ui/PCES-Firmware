@@ -176,7 +176,7 @@ is sending far more than everyone else; a quiet node Q sends now and then.
 With the load from step 2 (26 %), the repeater is past the line: it is repeating scoped floods only. As
 the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back too.
 
-## 7. Watch it
+## 7. Monitoring
 
 **Who is busy.** Sources are counted even with the reserve at 0, so you can look before you set it:
 
