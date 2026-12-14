@@ -1305,7 +1305,7 @@ dropping a flood here doesn't stop it everywhere; it stops this repeater spendin
 <li><code>1min_load_ch=15600/60000ms</code>: its own TX plus the packets it received and decoded came to 15.6 s of the last
   60 s. So the channel, as this repeater hears it, was busy <strong>26 %</strong> of the time.</li>
 </ul>
-<p>The <code>load_tx</code> usage of 14% is within the 50% duty cycle this repeater runs. Whereas, the <code>load_ch</code> usage of 26%
+<p>The <code>1min_load_tx</code> usage of 14% is within the 50% duty cycle this repeater runs. Whereas, the <code>1min_load_ch</code> usage of 26%
 is out of the total airtime (note 60000ms = 1min, and 30000 is 50% of that).</p>
 <p>The <strong>load</strong> is the larger of the two: here <strong>26 %</strong>. The rest of this guide works from it.</p>
 <p>How busy is busy? LoRa nodes don't wait for each other in an orderly way, so packets start to collide
