@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/load_protocol_spec/">
       
       
-        <link rel="prev" href="../link-stats/">
+        <link rel="prev" href="../link-stats_using/">
       
       
         <link rel="next" href="../load_using/">
@@ -765,14 +765,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../link-stats/" class="md-nav__link">
+      <a href="../link-stats_protocol_spec/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    PCES Link Statistics
+    PCES Link Statistics: Protocol Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Link Statistics: Using the linkstats Command
   
 
     
@@ -1382,7 +1410,7 @@ window = [covered min u16][tx ‰ u16][rx ‰ u16][busy ‰ u16][held ‰ u16]
 </ul>
 <h2 id="advert-marker">Advert Marker</h2>
 <p>With link stats on, the repeater's adverts carry FEATURE_1 bytes. Stock firmware parses and skips
-it. The PCES marker family is <code>0xC5xx</code> (see also <code>link-stats.md</code>). FEATURE_1 bit <code>0x0008</code> signals
+it. The PCES marker family is <code>0xC5xx</code> (see also <code>link-stats_protocol_spec.md</code>). FEATURE_1 bit <code>0x0008</code> signals
 this repeater answers load requests. With link stats as well the advert would be: <code>0xC50C</code>.</p>
 <h2 id="cli-admin-commands">CLI Admin Commands</h2>
 <table>
