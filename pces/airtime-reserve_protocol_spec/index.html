@@ -1220,8 +1220,12 @@
 
 
 <h1 id="airtime-reserve-for-region-scoped-floods-pcesreserve">Airtime reserve for region-scoped floods (<code>pces.reserve</code>)</h1>
-<p>Status: in the repeater firmware from PCES v1.1.1; the heavy-sources-first stage from the next
-release. Built and host-tested; not yet run on air.</p>
+<p>Airtime Reserve for scoped traffic (regions) decides which floods a repeater stops repeating when its
+channel gets busy in order to preserve this allocation. It has a secondary feature called <code>fairness</code> 
+that drops heavy flooders first rather than treating every flood source equally. The fairness feature
+uses "sources" rather than identities. It groups floods by sender hash plus first relay, or by key 
+where there is one, and acts by load only: a busy group gives way first under congestion, and no hash
+is ever blocked outright.</p>
 <p>New to this? <a href="../airtime-reserve_using/">airtime-reserve_using.md</a> walks through it step by step.</p>
 <h2 id="what-it-does">What it does</h2>
 <p>MeshCore floods can carry a region code (a <em>scoped</em> flood, sent on a region such as <code>#nh</code>) or none
