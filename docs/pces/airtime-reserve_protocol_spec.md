@@ -145,7 +145,7 @@ engage whatever its value.
 when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
 who is busy before choosing a value; the soft limit only applies in the heavy-sources-first stage.
 
-## Where the idea comes from
+## Acknowledgements
 
 ACETyr's MeshCore forward filter (`fwd.scoped.reserve`, [github.com/ACETyr/MeshCore](https://github.com/ACETyr/MeshCore),
 `docs/forward-filter.md`). Kept from it: one percentage, default 0, unscoped floods only, scoped and
