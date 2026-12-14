@@ -125,7 +125,7 @@ Each source's limit is **twice what the other sources average** over the last mi
 Step by step, with every flood taking 250 ms. In the last minute the repeater was asked to repeat
 unscoped floods from five sources:
 
-| source | floods in the last minute |
+| Source | Floods in the last minute |
 |---|---|
 | A (a node stuck re-advertising) | 40 |
 | B | 6 |
@@ -139,7 +139,7 @@ Take A. The *other* four sent 6, 4, 2 and 8: an average of 5. Twice that is **10
 Take E. The others sent 40, 6, 4 and 2: an average of 13. Twice that is 26. E sent 8, well under: all
 repeated. B, C and D are under theirs too.
 
-| source | the other four | their average | × 2 = limit | result |
+| Source | The other four | Their average | × 2 = limit | Result |
 |---|---|---|---|---|
 | A | 6, 4, 2, 8 | 5 | **10** | 10 of 40 repeated |
 | B | 40, 4, 2, 8 | 13.5 | 27 | all 6 repeated |
@@ -167,7 +167,7 @@ one. And the minute slides: A's floods pass again as its older ones age out of t
 You set `pces.reserve 80`. The line is at 20 %, the heavy-sources-first stage starts at 10 %. Source A
 is sending far more than everyone else; a quiet node Q sends now and then.
 
-| load | an unscoped flood from Q | an unscoped flood from A | any scoped flood |
+| Load | An unscoped flood from Q | An unscoped flood from A | Any scoped flood |
 |---|---|---|---|
 | 8 % | repeated | repeated (under 10 %: free) | repeated |
 | 14 % | repeated | **dropped**: A is over its fair share | repeated |
