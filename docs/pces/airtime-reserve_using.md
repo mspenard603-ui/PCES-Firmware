@@ -11,7 +11,7 @@ this repeater passes on.
 Why is this needed? Filtering floods by a sender hash or channel hash is ineffective in MeshCore. Most encrypted
 packets name their sender and recipient only by the first byte of the public key. A channel message names its
 channel only by 1 byte of the channel key's hash. And few packets carry a full public key. Therefore, hash 
-ambiguity is normal and filtering like to drop the innocent. 
+ambiguity is normal and filtering likely to drop the innocent. 
 
 This is why the reserve's `fairness` feature uses "sources" rather than identities. It groups floods by sender
 hash plus first relay, or by key where there is one, and acts by load only: a busy group gives way first under
