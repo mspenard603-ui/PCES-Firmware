@@ -1,12 +1,12 @@
-# Managing a busy channel with `pces.reserve`, step by step
+# Airtime Reserve for Regions
 
-This guide walks through `pces.reserve`, the PCES setting that decides which floods a repeater stops
-repeating when its channel gets busy. It starts from what a repeater does with a flood, and builds up
-one idea at a time, with numbers. The full specification is [region_reserve.md](region_reserve.md);
-you don't need it to follow this.
+## Overview
+This is a user guide for `pces.reserve`, the PCES setting that reserves airtime for scoped traffic (regions)
+and decides which floods a repeater stops repeating when its channel gets busy in order to preserve this
+allocation. The setting is off by default. Turning it on sends nothing on air: it only changes which floods 
+this repeater passes on.
 
-The setting is off by default. Turning it on sends nothing on air: it only changes which floods this
-repeater passes on.
+The full specification is found here: [region_reserve.md](region_reserve.md);
 
 ## 1. What a repeater does with a flood
 
@@ -21,9 +21,9 @@ transmit at a time without the packets colliding, so airtime is the channel's li
 MeshCore always allows a repeater to *not* repeat a flood. Other repeaters may still pass it on, so
 dropping a flood here doesn't stop it everywhere; it stops this repeater spending airtime on it.
 
-## 2. How busy is the channel? Read the load
+## 2. Evaluate: How busy is the channel? Read the load
 
-Before changing anything, look. Send this to your repeater (over USB, or remotely as admin):
+Before changing anything, evaluate what your local airtime looks like. This can be done with this CLI command:
 
 ```
 get pces.reserve.load
@@ -38,7 +38,7 @@ A typical answer:
 Both figures cover the **last minute**:
 
 - `1min_load_tx=4200/30000ms`: this repeater transmitted for 4.2 s in the last minute. Its allowance is 30 s
-  (with MeshCore's default airtime factor `af 1`, a repeater may transmit up to half the time). So its
+  (with MeshCore's default duty cycle of 50% a repeater may transmit up to half the time). So its
   own TX is at **14 %** of its allowance.
 - `1min_load_ch=15600/60000ms`: its own TX plus the packets it received and decoded came to 15.6 s of the last
   60 s. So the channel, as this repeater hears it, was busy **26 %** of the time.
@@ -52,15 +52,19 @@ lost. Under 10 %, there is nothing to manage: leave the setting off.
 (The `1min_load_ch` figure counts only packets this repeater could decode. Collisions and packets too
 weak to decode don't count, so the real channel is a little busier than it says.)
 
-## 3. Region codes: scoped and unscoped floods
+## 3. Regions: giving floods a scope
 
-MeshCore floods can carry a **region code**, such as `#nh`, set by the sender's app. A flood with one is
-*scoped*; a flood without one is *unscoped*. Nodes that haven't set a region, and older firmware, send
-unscoped floods.
+MeshCore floods can carry a **region code**, such as `#us-nh`, set by the end user's app and companion device.
+A flood with one is *scoped*; a flood without one is *unscoped*. Nodes that haven't set a region, and older
+firmware, send unscoped floods. And, while a repeater can be configured for a region code, default MeshCore
+repeater firmware forwards all floods even so. This makes regions opt-in by end users. And flood traffic seldom
+goes down even if implemented across many repeaters.
 
-A repeater can tell the two apart. `pces.reserve` only ever drops unscoped floods.
+This is the limitation Airtime Reserve steps in to fill. A repeater can always tell the two apart. And, while this
+firmware obeys the standing MeshCore order of flooding unscoped traffic. It will now do so only up to point 
+you specify.
 
-## 4. The setting and its line
+## 4. Airtime Reserve: the setting and its line
 
 **The idea:** when the channel gets busy, stop repeating unscoped floods, so scoped traffic keeps
 getting through.
@@ -82,11 +86,11 @@ line, every unscoped flood is dropped. Scoped floods are never dropped.
 | 90 | 10 % |
 | 100 | 0 %: no unscoped flood is ever repeated |
 
-## 5. Before the line: the busiest senders go first
+## 5. Fairness: the busiest senders go first
 
 Dropping every unscoped flood at once is blunt: often the channel is busy because of one node sending
 far too many floods (a node advertising every few minutes, an app stuck retrying, a bot). So before
-the line, the reserve first holds back just those.
+the line, the reserve first drops just those heavy flooders.
 
 From **half the line** (10 % load at `pces.reserve 80`), an unscoped flood is dropped if its **source**
 has already been repeated more than its **fair share** in the last minute. Everyone else's unscoped
@@ -101,16 +105,16 @@ set pces.reserve.fair off
 
 So, as the load rises, three stages:
 
-| load (at `pces.reserve 80`) | stage | unscoped floods |
+| Load (at `pces.reserve 80`) | Throttling | Unscoped floods |
 |---|---|---|
-| under 10 % | free | all repeated |
+| under 10 % | none | all repeated |
 | 10 to 20 % | heavy sources first | the busiest senders held back; the rest repeated |
 | over 20 % | full | all dropped |
 
 ### What a "source" is
 
 The repeater can't read most packets (they're encrypted), so it groups floods by what each packet shows:
-the sender's key for adverts, otherwise a short sender or channel hash plus the first repeater the flood
+the sender's key for adverts, otherwise a short 1-byte sender or channel hash plus the first repeater the flood
 passed through. Each group is a **source**. You'll see them in `get pces.reserve.top` as, for example,
 `Key:1F2E3D4C` (an advert key) or `Sndr:7C>F7` (sender 7C, first relayed by F7).
 
