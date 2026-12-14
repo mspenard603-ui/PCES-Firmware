@@ -1,7 +1,11 @@
 # Airtime reserve for region-scoped floods (`pces.reserve`)
 
-Status: in the repeater firmware from PCES v1.1.1; the heavy-sources-first stage from the next
-release. Built and host-tested; not yet run on air.
+Airtime Reserve for scoped traffic (regions) decides which floods a repeater stops repeating when its
+channel gets busy in order to preserve this allocation. It has a secondary feature called `fairness` 
+that drops heavy flooders first rather than treating every flood source equally. The fairness feature
+uses "sources" rather than identities. It groups floods by sender hash plus first relay, or by key 
+where there is one, and acts by load only: a busy group gives way first under congestion, and no hash
+is ever blocked outright.
 
 New to this? [airtime-reserve_using.md](airtime-reserve_using.md) walks through it step by step.
 
