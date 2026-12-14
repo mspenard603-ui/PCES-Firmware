@@ -204,14 +204,14 @@ they asked for.
   transmitting, `ch` the channel)
 - `airtime_saved`: the airtime all of that saved this repeater
 
-## 8. Recipes
+## 8. Scenarios and Guidance
 
 - **Quiet channel (load mostly under 10 %):** leave it at 0.
 - **Region codes in use, outside or unconfigured traffic crowding in:** `set pces.reserve 75` (heavy
   sources from 12.5 %, every unscoped flood past 25 %).
-- **Nobody near you sets a region:** everything is unscoped, so past the line this would drop every
+- **Nobody near you sets a region:** everything is unscoped, so past the hard limit this would drop every
   flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
-  so mainly the heavy-sources stage acts.
+  so mainly the heavy-sources soft limit stage acts.
 - **You want only the hard line, as in PCES v1.1.1:** `set pces.reserve.fair off`.
 - **Not sure:** watch `get pces.reserve.load` and `get pces.reserve.top` over a busy evening first.
 
