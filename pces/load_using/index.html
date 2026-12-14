@@ -903,15 +903,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-read-the-output" class="md-nav__link">
+  <a href="#2-example-output" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Read the Output
+        2. Example Output
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="2. Read the Output">
+    <nav class="md-nav" aria-label="2. Example Output">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1095,15 +1095,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-read-the-output" class="md-nav__link">
+  <a href="#2-example-output" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Read the Output
+        2. Example Output
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="2. Read the Output">
+    <nav class="md-nav" aria-label="2. Example Output">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1194,12 +1194,11 @@
 <h1 id="understanding-channel-load-on-a-repeater">Understanding Channel Load on a Repeater</h1>
 <h2 id="overview">Overview</h2>
 <p>A repeater running PCES firmware keeps a history of how busy it and its radio channel are: how much it
-transmits, how much it decodes, how often the channel is occupied, and how full its transmit queue is.
+transmits, how much it decodes, how often the channel is occupied, and how full its transmit queue is. 
+Moreover, it keeps these statistics as averages over various time windows, e.g., 1 min, 15 min, 1 hr, 24 hrs.
 The admin CLI command <code>load</code> shows that history. It sends nothing on air: it only reads counters the
 repeater keeps anyway.</p>
-<p>This page is the operator's side: turning it on, reading the output line by line, and what the numbers
-tell you. The data format a PCES server reads over the mesh is in
-<a href="../load_protocol_spec/"><code>load_protocol_spec.md</code></a>.</p>
+<p>The full specification is found here: <a href="../load_protocol_spec/"><code>load_protocol_spec.md</code></a>.</p>
 <h2 id="1-check-it-is-on">1. Check It Is On</h2>
 <p>Channel load is <strong>on by default</strong>.</p>
 <pre><code>get pces.load
@@ -1207,8 +1206,8 @@ tell you. The data format a PCES server reads over the mesh is in
 </code></pre>
 <p>To turn it off (no sampling, no answers to PCES servers, its advert marker bit cleared from the next
 advert): <code>set pces.load off</code>. Turning it off also empties the history.</p>
-<h2 id="2-read-the-output">2. Read the Output</h2>
-<p>Log in as admin (remotely or over USB) and send <code>load</code>. An example from a repeater that had been running
+<h2 id="2-example-output">2. Example Output</h2>
+<p>Log in as admin (remotely or over USB) and send the <code>load</code> CLI command. An example from a repeater that had been running
 for 19 minutes:</p>
 <pre><code>load % tx/rx/busy q
 1m 3.1/9.8/16.7 0.1/1
@@ -1252,9 +1251,14 @@ for 19 minutes:</p>
 </tr>
 </tbody>
 </table>
-<p>So the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
+<p>Tx and Rx percentages are percentages of the time window. Busy is the percentage of both decoded 
+and non-decoded airtime when receiving. Therefore, non-decoded (due to collsions, weak signal or
+interference; noise) is busy-rx. At low tx the difference is small: listening time is about (1 − tx)
+of the window. To put busy on the same scale as tx and rx, multiply it by (1 − tx). For example, for the
+1m line that's 16.7 % × 0.969 ≈ 16.2 % of the window, and the whole channel occupancy is tx (3.1) + that ≈ 19.3 %.</p>
+<p>To recap the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
 packets 9.8 % of the time, heard the channel occupied 16.7 % of the time, and its queue was nearly
-always empty (average 0.1, at most 1 waiting).</p>
+always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to noise.</p>
 <h3 id="the-windows">The windows</h3>
 <table>
 <thead>
