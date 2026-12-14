@@ -1,4 +1,4 @@
-# Channel Load: Using the `load` Command
+# Understanding Channel Load on a Repeater
 
 ## Overview
 
