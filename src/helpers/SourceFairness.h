@@ -2,8 +2,8 @@
 
 // Per-source fairness for the airtime reserve (pces.reserve, docs/pces/region_reserve.md). It keeps,
 // per source of unscoped floods, what the source asked this repeater to forward over the last minute
-// and what was forwarded. A source is over its fair share when it has been forwarded more than twice
-// what the other sources average (and at least FAIR_FLOOR_MS); the reserve drops such a source's
+// and what was forwarded. A source is over its soft limit (its fair share) when it has been forwarded
+// more than twice what the other sources average (and at least FAIR_FLOOR_MS); the reserve drops such a source's
 // floods before anyone else's as the load rises, so one chatty node (an advert every few minutes, a
 // retry loop, a bot) gives way first.
 //
@@ -77,7 +77,7 @@ public:
   // Moves the window up to now. Call it often (every loop).
   void update(uint32_t now_ms);
 
-  // Whether forwarding one more flood of est_ms airtime would take this source over its fair share.
+  // Whether forwarding one more flood of est_ms airtime would take this source over its soft limit.
   // Changes nothing.
   bool overLimit(const FairSource& source, uint32_t est_ms) const;
 

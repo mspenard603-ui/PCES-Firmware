@@ -71,8 +71,8 @@ uint32_t AirtimeReserve::txAllowance(float airtime_factor) {
   return (uint32_t)(RESERVE_WINDOW_MS / (1.0f + airtime_factor));
 }
 
-// Where one figure stands after this packet: under half the way to the line, past half the way, or
-// past the line. The line is the airtime used at which only the reserve is left free.
+// Where one figure stands after this packet: under half the hard limit, past half of it, or past the
+// hard limit. The hard limit is the airtime used at which only the reserve is left free.
 enum ReserveZone : uint8_t {
   ZONE_FREE = 0,
   ZONE_HEAVY_FIRST = 1,

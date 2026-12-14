@@ -236,11 +236,11 @@ int main() {
     CHECK(f.busiest(4) == -1);
   }
 
-  // The reserve's three stages at pces.reserve 80: the line is 20 % of the channel (12 s a minute),
+  // The reserve's three stages at pces.reserve 80: the hard limit is 20 % of the channel (12 s a minute),
   // heavy sources give way from half of it (6 s).
   {
     const uint8_t RESERVE = 80;
-    // Under half the line (4 s busy): even a source far over its limit passes.
+    // Under half the hard limit (4 s busy): even a source far over its limit passes.
     {
       AirtimeReserve r;
       SourceFairness f;
@@ -255,7 +255,7 @@ int main() {
       }
       CHECK(r.n_drop_heavy == 0);
     }
-    // Past half the line (9 s busy): the heavy source is held back, a light one passes.
+    // Past half the hard limit (9 s busy): the heavy source is held back, a light one passes.
     {
       AirtimeReserve r;
       SourceFairness f;
@@ -279,7 +279,7 @@ int main() {
       CHECK(offerReserve(r, f, RESERVE, sender(0x06, 0x44)) == RESERVE_PASS);
       CHECK(r.saved_ms == 14 * PACKET_MS);
     }
-    // Past the line (13 s busy): every unscoped flood is dropped, light or heavy.
+    // Past the hard limit (13 s busy): every unscoped flood is dropped, light or heavy.
     {
       AirtimeReserve r;
       SourceFairness f;

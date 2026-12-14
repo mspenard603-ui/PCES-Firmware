@@ -77,7 +77,7 @@ getting through.
 set pces.reserve 80
 ```
 
-means "keep 80 % free". The load at which only that 80 % is left free, 20 %, is **the line**. Past the
+means "keep 80 % free". The load at which only that 80 % is left free, 20 %, is **the hard limit**. Past the
 hard limit, every unscoped flood is dropped. Scoped floods are never dropped.
 
 | `pces.reserve` | the hard limit |
@@ -173,7 +173,7 @@ is sending far more than everyone else; a quiet node Q sends now and then.
 |---|---|---|---|
 | 8 % | repeated | repeated (under 10 %: free) | repeated |
 | 14 % | repeated | **dropped**: A is over its fair share | repeated |
-| 26 % | **dropped**: past the line | **dropped**: past the line | repeated |
+| 26 % | **dropped**: past the hard limit | **dropped**: past the hard limit | repeated |
 
 With the load from step 2 (26 %), the repeater is past the hard limit: it is repeating scoped floods only. As
 the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back too.
@@ -214,7 +214,7 @@ they asked for.
 - **Nobody near you sets a region:** everything is unscoped, so past the hard limit this would drop every
   flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources soft limit stage acts.
-- **You want only the hard line, as in PCES v1.1.1:** `set pces.reserve.fair off`.
+- **You want only the hard limit, as in PCES v1.1.1:** `set pces.reserve.fair off`.
 - **Not sure:** watch `get pces.reserve.load` and `get pces.reserve.top` over a busy evening first.
 
 To undo:

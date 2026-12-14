@@ -32,16 +32,16 @@ counters it keeps anyway:
 | `1min_load_tx` | its own transmit airtime | its duty cycle's share of the window: 60 s / (1 + `af`) — 30 s at the default `af 1`, 6 s at `af 9` (10 %) |
 | `1min_load_ch` | its own transmit airtime plus the airtime of the packets it decoded | the whole window, 60 s |
 
-For each figure, **the line** is where only the reserve is left free: `allowance × (100 − percent) / 100`.
+For each figure, **the hard limit** is where only the reserve is left free: `allowance × (100 − percent) / 100`.
 An unscoped flood goes through three stages as the figures rise (`used` includes this packet):
 
 | stage | when, for either figure | unscoped floods |
 |---|---|---|
-| free | `used` ≤ half the line | all repeated |
-| heavy sources first | half the line < `used` ≤ the line | dropped if their **source is over its fair share** (below); others repeated |
-| full | `used` > the line | all dropped |
+| free | `used` ≤ half the hard limit | all repeated |
+| heavy sources first | half the hard limit < `used` ≤ the hard limit | dropped if their **source is over its soft limit** (below); others repeated |
+| full | `used` > the hard limit | all dropped |
 
-So `set pces.reserve 80` (line at 20 %) repeats every unscoped flood while own TX stays under 10 % of
+So `set pces.reserve 80` (hard limit at 20 %) repeats every unscoped flood while own TX stays under 10 % of
 its allowance and the channel under 10 % busy; between 10 and 20 % it holds back only the heaviest
 unscoped senders; beyond 20 % it drops every unscoped flood. `100` drops every unscoped flood.
 
@@ -86,26 +86,26 @@ A flood heard straight from its sender has no relay yet, and is shown without `>
 
 A one-byte hash is shared by one node in 256; a stationary node nearly always enters the mesh through
 the same relay, so two senders only share a source if they have the same hash *and* the same first
-relay. If they do, they share one fair share. Channel messages carry no sender in the clear, so
+relay. If they do, they share one soft limit. Channel messages carry no sender in the clear, so
 everyone on one channel behind one first relay is one source. A repeater can't verify a one-byte hash,
 so this deals with broken and chatty nodes, not a deliberate attacker. (Adverts are signed, so their
 key prefix is the sender's.)
 
-### Fair share
+### Soft limit (fair share per source)
 
 For up to 32 sources the repeater keeps, over the same window, the airtime of the unscoped floods each
 asked it to forward (**demand**, dropped ones included) and what it **forwarded**. A source is over its
-fair share when forwarding this flood would take it past:
+**soft limit** (its fair share) when forwarding this flood would take it past:
 
 ```
-limit = max(2 × average demand of the OTHER active sources, 1500 ms)        (alone: no limit)
+soft limit = max(2 × average demand of the OTHER active sources, 1500 ms)   (alone: no limit)
 ```
 
-The limit is measured against the others, so a source's own flooding never raises its own limit.
+The soft limit is measured against the others, so a source's own flooding never raises its own soft limit.
 
 **Example**, every flood 250 ms, in the heavy-sources-first stage:
 
-| source | floods in the last minute | the other four average | × 2 = limit | result |
+| source | floods in the last minute | the other four average | × 2 = soft limit | result |
 |---|---|---|---|---|
 | A | 40 | (6 + 4 + 2 + 8) / 4 = 5 | **10** | 10 of 40 repeated |
 | B | 6 | (40 + 4 + 2 + 8) / 4 = 13.5 | 27 | all repeated |
@@ -116,7 +116,7 @@ The limit is measured against the others, so a source's own flooding never raise
 The 1500 ms floor (about 6 short floods a minute) keeps a busy source from being cut to almost nothing
 when the others are nearly silent. When the table is full, a new source replaces the one with the least
 demand in the window, never the busiest; sources past 32 aren't in the averages, which only makes the
-limits more lenient.
+soft limits more lenient.
 
 ## Commands
 
@@ -134,16 +134,16 @@ The stats count since the last restart (RAM only: writing per packet to flash wo
 - `pass_scoped` / `pass_unscoped`: floods passed by this check (a passed flood can still be held back
   later, for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)
 - `drop_heavy`: unscoped floods dropped in the heavy-sources-first stage
-- `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure
+- `drop_tx` / `drop_ch`: unscoped floods dropped past the hard limit, by which figure
 - `airtime_saved`: the estimated airtime of all the dropped floods
 
 `load` gives the two figures over the last minute, against their allowances. They are separate from the
-stats because one remote CLI reply holds at most 159 characters. Far below the line, the reserve doesn't
+stats because one remote CLI reply holds at most 159 characters. Far below the hard limit, the reserve doesn't
 engage whatever its value.
 
-`top` lists the three busiest unscoped sources in the window as **demand / forwarded / limit** in ms (`-`
+`top` lists the three busiest unscoped sources in the window as **demand / forwarded / soft limit** in ms (`-`
 when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
-who is busy before choosing a value; the limit only applies in the heavy-sources-first stage.
+who is busy before choosing a value; the soft limit only applies in the heavy-sources-first stage.
 
 ## Where the idea comes from
 
@@ -170,5 +170,5 @@ Different here:
 
 - Behaviour on air under real load: the lines above are arithmetic, not measurements.
 - Whether one percentage for both figures is the right control, or each needs its own.
-- Whether half the line, twice the others' average and a 1.5 s floor are the right constants
+- Whether half the hard limit, twice the others' average and a 1.5 s floor are the right constants
   (`RESERVE_FAIR_FROM_PCT` in `AirtimeReserve.h`; `FAIR_HEADROOM`, `FAIR_FLOOR_MS` in `SourceFairness.h`).
