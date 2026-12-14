@@ -63,12 +63,17 @@ still decode at your spreading factor:
 
 | SF | Decodes down to |
 |---|---|
+| 5 | −2.5 dB |
+| 6 | −5 dB |
 | 7 | −7.5 dB |
 | 8 | −10 dB |
 | 9 | −12.5 dB |
 | 10 | −15 dB |
 | 11 | −17.5 dB |
 | 12 | −20 dB |
+
+(SX1262 figures. SF5 and SF6 need an SX126x or LR11xx radio: the older SX127x has no SF5, and SF6 only
+without a packet header, which MeshCore doesn't use.)
 
 At SF7, F7C3 at +9.5 dB has 17 dB to spare; 6E at −3.5 dB has 4 dB, so a small fade loses packets.
 
