@@ -162,7 +162,7 @@ Two safety rules:
 The limits are counted in airtime rather than floods, because a long packet costs several times a short
 one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.
 
-## 6. A worked example from start to finish
+## 6. An Example
 
 You set `pces.reserve 80`. The line is at 20 %, the heavy-sources-first stage starts at 10 %. Source A
 is sending far more than everyone else; a quiet node Q sends now and then.
