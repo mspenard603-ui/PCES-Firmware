@@ -64,7 +64,7 @@ This is the limitation Airtime Reserve steps in to fill. A repeater can always t
 firmware obeys the standing MeshCore order of flooding unscoped traffic. It will now do so only up to point 
 you specify.
 
-## 4. Airtime Reserve: the setting and its line
+## 4. Airtime Reserve: the setting and its hard limit
 
 **The idea:** when the channel gets busy, stop repeating unscoped floods, so scoped traffic keeps
 getting through.
@@ -76,9 +76,9 @@ set pces.reserve 80
 ```
 
 means "keep 80 % free". The load at which only that 80 % is left free, 20 %, is **the line**. Past the
-line, every unscoped flood is dropped. Scoped floods are never dropped.
+hard limit, every unscoped flood is dropped. Scoped floods are never dropped.
 
-| `pces.reserve` | the line |
+| `pces.reserve` | the hard limit |
 |---|---|
 | 0 | off |
 | 70 | 30 % |
@@ -90,20 +90,20 @@ line, every unscoped flood is dropped. Scoped floods are never dropped.
 
 Dropping every unscoped flood at once is blunt: often the channel is busy because of one node sending
 far too many floods (a node advertising every few minutes, an app stuck retrying, a bot). So before
-the line, the reserve first drops just those heavy flooders.
+the hard limit, the reserve first drops just those heavy flooders.
 
-From **half the line** (10 % load at `pces.reserve 80`), an unscoped flood is dropped if its **source**
+From **half the hard limit** (10 % load at `pces.reserve 80`), an unscoped flood is dropped if its **source**
 has already been repeated more than its **fair share** in the last minute. Everyone else's unscoped
-floods are still repeated, until the line.
+floods are still repeated, until the hard limit.
 
-This stage is on by default. To have only the line (every unscoped flood dropped past it, nothing
+This stage is on by default. To have only the hard limit (every unscoped flood dropped past it, nothing
 before), turn it off:
 
 ```
 set pces.reserve.fair off
 ```
 
-So, as the load rises, three stages:
+With it on there is a soft limit on a per source basis as well as the hard limit. So, as the load rises, three stages:
 
 | Load (at `pces.reserve 80`) | Throttling | Unscoped floods |
 |---|---|---|
@@ -139,7 +139,7 @@ Take A. The *other* four sent 6, 4, 2 and 8: an average of 5. Twice that is **10
 Take E. The others sent 40, 6, 4 and 2: an average of 13. Twice that is 26. E sent 8, well under: all
 repeated. B, C and D are under theirs too.
 
-| Source | The other four | Their average | × 2 = limit | Result |
+| Source | The other four | Their average | × 2 = soft limit | Result |
 |---|---|---|---|---|
 | A | 6, 4, 2, 8 | 5 | **10** | 10 of 40 repeated |
 | B | 40, 4, 2, 8 | 13.5 | 27 | all 6 repeated |
@@ -150,21 +150,21 @@ repeated. B, C and D are under theirs too.
 Two things to notice:
 
 - **Only A is held back.** A's flooding raises the others' averages, so ordinary nodes are nowhere near
-  their limits.
+  their soft limits.
 - **A can't raise its own limit by sending more**, because its own floods aren't in its average.
 
 Two safety rules:
 
 - **A minimum.** Every source may always use 1.5 s of airtime a minute, about 6 short floods. If the
   others were nearly silent (1 flood each), twice their average would be just 2 floods; A still gets 6.
-- **Alone, no limit.** A source with no others to compare with is never held back.
+- **Alone, no soft limit.** A source with no others to compare with is never held back. Until the hard limit is hit.
 
-The limits are counted in airtime rather than floods, because a long packet costs several times a short
+The soft limits are counted in airtime rather than floods, because a long packet costs several times a short
 one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.
 
 ## 6. An Example
 
-You set `pces.reserve 80`. The line is at 20 %, the heavy-sources-first stage starts at 10 %. Source A
+You set `pces.reserve 80`. The hard limit is at 20 %, the heavy-sources-first stage soft limit starts at 10 %. Source A
 is sending far more than everyone else; a quiet node Q sends now and then.
 
 | Load | An unscoped flood from Q | An unscoped flood from A | Any scoped flood |
@@ -173,23 +173,23 @@ is sending far more than everyone else; a quiet node Q sends now and then.
 | 14 % | repeated | **dropped**: A is over its fair share | repeated |
 | 26 % | **dropped**: past the line | **dropped**: past the line | repeated |
 
-With the load from step 2 (26 %), the repeater is past the line: it is repeating scoped floods only. As
+With the load from step 2 (26 %), the repeater is past the hard limit: it is repeating scoped floods only. As
 the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back too.
 
 ## 7. Monitoring
 
-**Who is busy.** Sources are counted even with the reserve at 0, so you can look before you set it:
+**Is a reserve threatened?** Sources are counted even with the reserve feature is disabled, so you can look before you set it:
 
 ```
 get pces.reserve.top
 > Sndr:AA>F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11>44 1500/1500/7000ms
 ```
 
-The three busiest unscoped sources in the last minute, each as **demand / forwarded / limit** in
+The three busiest unscoped sources in the last minute, each as **demand / forwarded / soft-limit** in
 milliseconds. Five sources were heard in the last minute (the other two asked for 1 s each), 15.5 s
-in all. `Sndr:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its limit is
+in all. `Sndr:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its soft limit is
 twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `Key:1F2E3D4C` and `Chan:11>44`
-asked for far less than their limits (the others' averages include AA's 10 s), so they got everything
+asked for far less than their soft limits (the others' averages include AA's 10 s), so they got everything
 they asked for.
 
 **What was dropped.** `get pces.reserve.stats` counts since the last restart:
@@ -199,8 +199,8 @@ they asked for.
 ```
 
 - `pass_scoped` / `pass_unscoped`: floods it let through
-- `drop_heavy=37`: unscoped floods dropped in the heavy-sources-first stage
-- `drop_tx` / `drop_ch`: unscoped floods dropped past the line, by which figure crossed it (`tx` own
+- `drop_heavy=37`: unscoped floods dropped in the heavy-sources-first soft limit stage
+- `drop_tx` / `drop_ch`: unscoped floods dropped past the hard limit, by which figure crossed it (`tx` own
   transmitting, `ch` the channel)
 - `airtime_saved`: the airtime all of that saved this repeater
 
