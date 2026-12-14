@@ -45,6 +45,9 @@ Both figures cover the **last minute**:
 - `1min_load_ch=15600/60000ms`: its own TX plus the packets it received and decoded came to 15.6 s of the last
   60 s. So the channel, as this repeater hears it, was busy **26 %** of the time.
 
+The `load_tx` usage of 14% is within the 50% duty cycle this repeater runs. Whereas, the `load_ch` usage of 26%
+is out of the total airtime (note 60000ms = 1min, and 30000 is 50% of that).
+
 The **load** is the larger of the two: here **26 %**. The rest of this guide works from it.
 
 How busy is busy? LoRa nodes don't wait for each other in an orderly way, so packets start to collide
