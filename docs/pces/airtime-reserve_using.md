@@ -55,7 +55,7 @@ long before the channel is full. Around 20 to 30 % busy, a noticeable share of p
 lost. Under 10 %, there is nothing to manage: leave the setting off.
 
 (The `1min_load_ch` figure counts only packets this repeater could decode. Collisions and packets too
-weak to decode don't count, so the real channel is a little busier than it says.) A `load' command will provide
+weak to decode don't count, so the real channel is a little busier than it says.) A `load` command will provide
 stats (rx/busy) that break down decoded vs non-decoded airtime.
 
 ## 3. Regions: giving floods a scope
