@@ -1,6 +1,6 @@
 #pragma once
 
-// Per-source fairness for the airtime reserve (pces.reserve, docs/pces/region_reserve.md). It keeps,
+// Per-source fairness for the airtime reserve (pces.reserve, docs/pces/airtime-reserve_protocol_spec.md). It keeps,
 // per source of unscoped floods, what the source asked this repeater to forward over the last minute
 // and what was forwarded. A source is over its soft limit (its fair share) when it has been forwarded
 // more than twice what the other sources average (and at least FAIR_FLOOR_MS); the reserve drops such a source's

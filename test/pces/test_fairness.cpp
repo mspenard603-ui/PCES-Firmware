@@ -1,5 +1,5 @@
 // Host test for src/helpers/SourceFairness and the airtime reserve's heavy-sources-first stage
-// (pces.reserve, docs/pces/region_reserve.md).
+// (pces.reserve, docs/pces/airtime-reserve_protocol_spec.md).
 //   g++ -std=c++17 -I src/helpers -o /tmp/tf test/pces/test_fairness.cpp
 //       src/helpers/SourceFairness.cpp src/helpers/AirtimeReserve.cpp && /tmp/tf   (one line)
 #include "SourceFairness.h"

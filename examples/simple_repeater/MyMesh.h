@@ -122,7 +122,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   LoadStats load_stats;      // PCES channel load (docs/pces/load_protocol_spec.md)
   bool load_on;
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
-  AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/region_reserve.md)
+  AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/airtime-reserve_protocol_spec.md)
   uint8_t reserve_pct;       // 0 (off, the default) to 100
   SourceFairness source_fairness;   // the reserve's per-source figures: heavy sources give way first
   bool reserve_fair_on;      // pces.reserve.fair: the heavy-sources-first stage (default on)

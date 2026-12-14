@@ -8,7 +8,7 @@ and decides which floods a repeater stops repeating when its channel gets busy i
 allocation. The setting is off by default. Turning it on sends nothing on air: it only changes which floods 
 this repeater passes on.
 
-The full specification is found here: [region_reserve.md](region_reserve.md);
+The full specification is found here: [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
 ## 1. What a repeater does with a flood
 
@@ -268,7 +268,7 @@ y decide qué floods deja de repetir un repetidor cuando su canal se congestiona
 asignación. El ajuste está desactivado por defecto. Activarlo no transmite nada al aire: solo cambia qué floods 
 retransmite este repetidor.
 
-La especificación completa está aquí: [region_reserve.md](region_reserve.md);
+La especificación completa está aquí: [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
 <a id="es-1-what-a-repeater-does-with-a-flood"></a>
 
@@ -539,7 +539,7 @@ et décide quels floods un répéteur cesse de répéter quand son canal devient
 allocation. Le réglage est désactivé par défaut. L'activer n'envoie rien sur l'air : cela change seulement les floods
 que ce répéteur transmet.
 
-La spécification complète se trouve ici : [region_reserve.md](region_reserve.md) ;
+La spécification complète se trouve ici : [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md) ;
 
 <a id="fr-1-what-a-repeater-does-with-a-flood"></a>
 
@@ -810,7 +810,7 @@ und festlegt, welche Floods ein Repeater nicht mehr wiederholt, wenn sein Kanal 
 Zuteilung zu wahren. Die Einstellung ist standardmäßig aus. Wenn du sie einschaltest, wird nichts gesendet: Sie ändert nur, welche Floods
 dieser Repeater weitergibt.
 
-Die vollständige Spezifikation findest du hier: [region_reserve.md](region_reserve.md);
+Die vollständige Spezifikation findest du hier: [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
 <a id="de-1-what-a-repeater-does-with-a-flood"></a>
 
@@ -1081,7 +1081,7 @@ Die Einstellung wirkt sofort und bleibt über Neustarts erhalten. Die Zähler (`
 この設定はデフォルトでオフです。オンにしても電波には何も送信されません。この設定が変えるのは、
 このリピーターがどの flood を中継するかだけです。
 
-完全な仕様はこちらにあります: [region_reserve.md](region_reserve.md);
+完全な仕様はこちらにあります: [airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md);
 
 <a id="ja-1-what-a-repeater-does-with-a-flood"></a>
 
@@ -1351,7 +1351,7 @@ set pces.reserve 0
 并决定当信道繁忙时中继器停止转发哪些 flood，以保住这部分配额。该设置默认关闭。开启它不会在空中发送任何内容：它只改变
 本中继器转发哪些 flood。
 
-完整规范见：[region_reserve.md](region_reserve.md)；
+完整规范见：[airtime-reserve_protocol_spec.md](airtime-reserve_protocol_spec.md)；
 
 <a id="zh-1-what-a-repeater-does-with-a-flood"></a>
 
