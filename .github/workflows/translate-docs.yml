@@ -1,6 +1,6 @@
 name: Translate Docs
 
-# Machine translations of the operator guides (docs/pces/ota-using.md and airtime-reserve_using.md by default) into the release
+# Machine translations of the operator guides (docs/pces/ota-using.md, airtime-reserve_using.md and PCES_about.md by default) into the release
 # page's languages: Spanish, French, German, Japanese and Mandarin (Simplified Chinese), laid out as
 # on the release page: a line under the title linking to each, and at the end of the page a
 # "Translations" heading with each language as a section that opens on a click (anchors
@@ -16,7 +16,7 @@ on:
       pages:
         description: 'English pages to translate, space-separated'
         required: true
-        default: 'docs/pces/ota-using.md docs/pces/airtime-reserve_using.md'
+        default: 'docs/pces/ota-using.md docs/pces/airtime-reserve_using.md docs/pces/PCES_about.md'
 
 permissions:
   contents: write

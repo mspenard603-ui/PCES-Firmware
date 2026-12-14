@@ -72,7 +72,10 @@ def test_the_english_passes_its_own_check(page):
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
 def test_a_changed_code_block_is_caught(page):
     page_text, english, section, source, bodies = parts(page)
-    first_block = translate_docs.FENCE.search(source).group(0)
+    found = translate_docs.FENCE.search(source)
+    if found is None:
+        pytest.skip("this page has no code block")
+    first_block = found.group(0)
     damaged = source.replace(first_block, "```\nchanged\n```", 1)
     problems = translate_docs.check_doc_translation(source, damaged)
     assert any(problem.startswith("fenced code blocks changed") for problem in problems)
