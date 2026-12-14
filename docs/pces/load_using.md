@@ -93,10 +93,10 @@ For the `1m` line: 3.1 + 16.7 × (1 − 0.031) ≈ **19.3 %**. Not 3.1 + 9.8 + 1
 count the decoded packets twice.
 
 It is a lower bound: A channel counts as busy when a signal lifts the RSSI by 6dB above the noise floor.
-Therefore, signals under the 6 dB threshold, which LoRa can still decode, aren't counted as busy.
-At SF7 the SX1262 can decode down to an SNR of about −7.5 dB. To count as busy, a signal has to lift the
-RSSI 6 dB over the noise floor, which needs an SNR of about +4.75 dB. The difference is a band of about
-12 dB in which packets decode but aren't counted as busy.
+Therefore, signals under the 6 dB threshold, which LoRa can still decode, aren't counted as busy. At SF7
+the SX1262 can decode down to an SNR of about −7.5 dB. To count as busy, a signal has to lift the RSSI
+6 dB over the noise floor, which needs an SNR of about +4.75 dB. The difference is a band of about 12 dB
+in which packets decode but aren't counted as busy.
 
 **busy − rx is traffic it couldn't decode.** In the example, 16.7 − 9.8 ≈ 7 % of the listening time had
 something on the channel that this repeater didn't decode: collisions, packets too weak or damaged to
