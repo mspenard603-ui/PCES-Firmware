@@ -16,7 +16,7 @@
 >   a repeater's airtime for region-scoped floods; under load it stops repeating unscoped floods first.
 >   From the next release the busiest unscoped senders give way first, before every unscoped flood is dropped.
 >   Off (0) by default, local only. Idea from ACETyr's forward filter. [Details](docs/pces/region_reserve.md),
->   [step by step](docs/pces/airtime-using.md).
+>   [step by step](docs/pces/airtime-reserve_using.md).
 > - **TX LED switch** (SenseCAP Solar): `set txled off` keeps the blue LED dark while transmitting.
 > - **Firmware updates over the mesh** (beta; in the SenseCAP Solar, MeshTower S1 V2 and Station G3 downloads,
 >   the Heltec V3, RAK4631 and T114 from the next release, the Heltec V4 and RAK3401 too but not yet tested on one): an admin's

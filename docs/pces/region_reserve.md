@@ -3,7 +3,7 @@
 Status: in the repeater firmware from PCES v1.1.1; the heavy-sources-first stage from the next
 release. Built and host-tested; not yet run on air.
 
-New to this? [airtime-using.md](airtime-using.md) walks through it step by step.
+New to this? [airtime-reserve_using.md](airtime-reserve_using.md) walks through it step by step.
 
 ## What it does
 
