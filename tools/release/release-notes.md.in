@@ -101,7 +101,7 @@ There are two parts to the versioning, one to track the MeshCore base. And anoth
 ## Acknowledgements
 This projects LoRa-OTA support is based on the work of vk496 found in MeshCore PR #2864
 
-## New CLI Commands
+## All PCES Firmware Specific CLI Commands
 
 Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin). Every stock command works as before.
 
@@ -126,4 +126,3 @@ Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin). Ever
 | `ota abort` | Drop the staged update |
 | `ota confirm` | ESP32: keep a new image that is pending verify |
 
-The `ota` commands are in the LoRa-OTA builds only. Details of each: [PCES.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/PCES.md#cli-admin-on-the-repeater).
