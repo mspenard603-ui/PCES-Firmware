@@ -1,4 +1,4 @@
-# Link Statistics: Using the `linkstats` Command
+# Understanding Link Statistics on a Repeater
 
 ## Overview
 
@@ -6,11 +6,9 @@ A repeater running PCES firmware measures how well it hears each neighboring rep
 it receives anyway: every relayed flood names the repeater that sent the copy, and the radio reports the
 signal it came in with. It keeps a running average and spread of the SNR per neighbor, with older
 measurements fading away. The admin CLI command `linkstats` shows that table. Measuring sends nothing on
-air.
+air. A PCES server reads the same table over the mesh to find the best paths. 
 
-A PCES server reads the same table over the mesh to find the best paths. This page is the operator's
-side: turning it on, reading the table, and what the numbers tell you. The data format a PCES server
-reads is in [`link-stats_protocol_spec.md`](link-stats_protocol_spec.md).
+The full specification is found here: [`link-stats_protocol_spec.md`](link-stats_protocol_spec.md).
 
 ## 1. Check It Is On
 
@@ -24,7 +22,7 @@ get pces.linkstats
 To turn it off (no measuring, no answers to PCES servers, its advert marker bit cleared from the next
 advert): `set pces.linkstats off`.
 
-## 2. Read the Table
+## 2. Example Output
 
 Log in as admin (remotely or over USB) and send `linkstats`. An example (the numbers here are
 illustrative):
@@ -44,7 +42,7 @@ one neighbor, most measured first:
 | Field | Example | Meaning |
 |---|---|---|
 | key | `F7C3` | the neighbor: the first 2 bytes of its public key |
-| key? | `6E?` | a neighbor known so far only by the hash in packet paths (see 4) |
+| key? | `6E?` | a neighbor known so far only by the hash in packet paths (see section 4) |
 | SNR | `+9.5` | the average SNR its packets arrive with here, in dB |
 | sd | `1.2` | the spread of that SNR (standard deviation), in dB |
 | w | `w41` | the weight: about how many recent packets the average rests on |
@@ -72,22 +70,19 @@ still decode at your spreading factor:
 | 11 | −17.5 dB |
 | 12 | −20 dB |
 
-(SX1262 figures. SF5 and SF6 need an SX126x or LR11xx radio: the older SX127x has no SF5, and SF6 only
-without a packet header, which MeshCore doesn't use.)
-
 At SF7, F7C3 at +9.5 dB has 17 dB to spare; 6E at −3.5 dB has 4 dB, so a small fade loses packets.
 
-**The spread.** A small sd means a steady link. A large one means the signal swings (fading,
+- **The spread.** A small sd (Standard Deviation) means a steady link. A large one means the signal swings (fading,
 obstructions, a moving node), and the average alone overstates how often it gets through. Average minus
-spread is a fairer figure for the weak moments: A855 at +1.0 ± 3.4 dB often drops to about −2.4 dB.
+spread is a fairer figure for the weak moments: example node A855 at +1.0 ± 3.4 dB often drops to about −2.4 dB.
 
-**The weight.** Each packet adds 1, and the whole weight halves every 48 hours. A high weight means many
+- **The weight.** Each packet adds 1, and the whole weight halves every 48 hours. A high weight means many
 recent packets; a weight of 1 or 2 is one or two packets, too few to trust the average or the spread.
 
-**The age.** How long since it last heard that neighbor. A neighbor not heard for days fades in weight
+- **The age.** How long since it last heard that neighbor. A neighbor not heard for days fades in weight
 and eventually gives its place to a new one.
 
-**One direction only.** The table measures the neighbor → this repeater direction. The other direction
+- **One direction only.** The table measures the neighbor → this repeater direction. The other direction
 is in the neighbor's own table, if it runs PCES firmware too; a PCES server combines the two.
 
 ## 4. Which Neighbors Appear
