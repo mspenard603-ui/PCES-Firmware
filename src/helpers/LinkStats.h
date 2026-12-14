@@ -6,7 +6,7 @@
 // weighted variance) and the weighted mean RSSI.
 //
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_linkstats.cpp).
-// Spec: docs/pces/link-stats.md.
+// Spec: docs/pces/link-stats_protocol_spec.md.
 
 #include <stdint.h>
 #include <stddef.h>
@@ -72,7 +72,7 @@ public:
   // Fills `out` with the used entries, highest weight (aged to now) first. Returns how many.
   int sorted(const LinkStatEntry** out, int max, uint32_t now) const;
 
-  // Writes entries in wire form (docs/pces/link-stats.md), starting at sorted index `offset`, at
+  // Writes entries in wire form (docs/pces/link-stats_protocol_spec.md), starting at sorted index `offset`, at
   // most `count` of them, while they fit in `dest_max` bytes. Each entry:
   //   [key, prefix_len bytes][kind][W x4, u16][mean SNR x4, int8][sd x4, u8][rssi, int8]
   //   [age in minutes, u16][n, u16]

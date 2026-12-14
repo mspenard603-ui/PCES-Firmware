@@ -155,7 +155,7 @@ Version 2 appends 16 bytes (144 in all):
 
 
 With link stats on, the repeater's adverts carry FEATURE_1 bytes. Stock firmware parses and skips
-it. The PCES marker family is `0xC5xx` (see also `link-stats.md`). FEATURE_1 bit `0x0008` signals
+it. The PCES marker family is `0xC5xx` (see also `link-stats_protocol_spec.md`). FEATURE_1 bit `0x0008` signals
 this repeater answers load requests. With link stats as well the advert would be: `0xC50C`.
 
 ## CLI Admin Commands

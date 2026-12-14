@@ -2,7 +2,7 @@
 
 Official MeshCore v1.18.0 (`81dbae592ffad40b4212bc0b37e82b38da08f4bc`) repeater firmware plus two
 measurements for PCES, the Path Computation Element Service (a best-path service for MeshCore, named
-after RFC 4655), on branch `main` of this repo. Specs: [`docs/pces/link-stats.md`](docs/pces/link-stats.md)
+after RFC 4655), on branch `main` of this repo. Specs: [`docs/pces/link-stats_protocol_spec.md`](docs/pces/link-stats_protocol_spec.md) (using `linkstats`: [`docs/pces/link-stats_using.md`](docs/pces/link-stats_using.md))
 and [`docs/pces/load_protocol_spec.md`](docs/pces/load_protocol_spec.md) (using `load`: [`docs/pces/load_using.md`](docs/pces/load_using.md)); firmware updates over the mesh (the `*_pces_ota` envs): how to use them,
 [`docs/pces/ota-using.md`](docs/pces/ota-using.md), and the protocol, [`docs/pces/ota_protocol_spec.md`](docs/pces/ota_protocol_spec.md). What PCES is and how it scores links: [`docs/pces/PCES_about.md`](docs/pces/PCES_about.md).
 
@@ -183,7 +183,7 @@ For a V4 already running a MeshCore repeater:
 | command | |
 |---|---|
 | `get pces.linkstats` / `set pces.linkstats on\|off` | default on; off: no samples, no answers, no marker (from the next advert). Saved in `/pces_ls` |
-| `linkstats [N]` | the table, highest weight first, from entry N: `key snr/sd wW age`; `key?` = a hash not resolved yet (the neighbor not heard advertising since the restart, or a hash several share). Over the air the first line is a legend (`N links: key SNR/sd dB, w=weight, age`) and about 4 rows fit; a last line `more: linkstats N` gives the command for the rest |
+| `linkstats [N]` | the table, highest weight first, from entry N: `key snr/sd wW age`; `key?` = a hash not resolved yet (the neighbor not heard advertising since the restart, or a hash several share). Over the air the first line is a legend (`N links: key SNR/sd dB, w=weight, age`) and about 4 rows fit; a last line `more: linkstats N` gives the command for the rest. Step by step in [`docs/pces/link-stats_using.md`](docs/pces/link-stats_using.md) |
 | `linkstats clear` | empty the table |
 | `get pces.load` / `set pces.load on\|off` | default on; off: no sampling, no answers to `0x1D`, marker bit `0x0008` off (from the next advert). Saved in `/pces_ls` (2nd byte; a 1-byte file from a build without load reads as on) |
 | `load` | percent of time spent on TX / RX (decoded) / channel busy, then queue avg/max, for `1m` `15m` `1h` `24h` and `peak-Nh` (the busiest complete hour of the day, N hours ago). After a restart a window covers only the complete minutes / hours so far: a short one says so (`15m(4)`, `24h(3h)`), one that would repeat the window before it is left out, and `peak` appears from 2 hours. Step by step in [`docs/pces/load_using.md`](docs/pces/load_using.md) |

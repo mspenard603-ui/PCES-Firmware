@@ -57,7 +57,7 @@
 #define ANON_REQ_TYPE_BASIC        0x03   // just remote clock
 // PCES (docs/pces/). The request types are provisional until MeshCore allocates them; they must
 // stay below 0x20, as onAnonDataRecv reads anything from 0x20 up as a login password.
-#define ANON_REQ_TYPE_LINK_STATS   0x1C   // link statistics (docs/pces/link-stats.md)
+#define ANON_REQ_TYPE_LINK_STATS   0x1C   // link statistics (docs/pces/link-stats_protocol_spec.md)
 #define ANON_REQ_TYPE_LOAD         0x1D   // channel load (docs/pces/load_protocol_spec.md)
 
 #define PCES_FEAT1_FAMILY          0xC500 // advert feature 1: the PCES marker family 0xC5xx
@@ -222,7 +222,7 @@ uint8_t MyMesh::handleAnonOwnerReq(const mesh::Identity& sender, uint32_t sender
   return 0;
 }
 
-// ---- PCES: link statistics and channel load (docs/pces/link-stats.md, docs/pces/load_protocol_spec.md) ----
+// ---- PCES: link statistics and channel load (docs/pces/link-stats_protocol_spec.md, docs/pces/load_protocol_spec.md) ----
 
 static uint8_t clampToU8(int v) {
   if (v < 0) return 0;

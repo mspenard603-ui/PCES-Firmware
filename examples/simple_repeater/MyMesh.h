@@ -117,7 +117,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 #if MAX_NEIGHBOURS
   NeighbourInfo neighbours[MAX_NEIGHBOURS];
 #endif
-  LinkStats link_stats;      // PCES link statistics (docs/pces/link-stats.md)
+  LinkStats link_stats;      // PCES link statistics (docs/pces/link-stats_protocol_spec.md)
   bool link_stats_on;
   LoadStats load_stats;      // PCES channel load (docs/pces/load_protocol_spec.md)
   bool load_on;

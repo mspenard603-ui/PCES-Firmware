@@ -1,4 +1,4 @@
-// Host test for src/helpers/LinkStats (PCES link statistics, docs/pces/link-stats.md).
+// Host test for src/helpers/LinkStats (PCES link statistics, docs/pces/link-stats_protocol_spec.md).
 //   g++ -std=c++17 -I src/helpers -o /tmp/t test/pces/test_linkstats.cpp src/helpers/LinkStats.cpp && /tmp/t
 #include "LinkStats.h"
 #include <math.h>

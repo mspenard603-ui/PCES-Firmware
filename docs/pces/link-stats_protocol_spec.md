@@ -1,7 +1,7 @@
-# PCES Link Statistics
+# PCES Link Statistics: Protocol Specification
 
 Using the packets it receives, a repeater running this firmware measures how well it hears each
-neighboring repeater and stores these stats in a table. It can then answerer small anonymous
+neighboring repeater and stores these stats in a table. It can then answer a small anonymous
 request with the table. This provides important link quality information. It sends nothing on
 its own.
 
@@ -152,13 +152,8 @@ This firmware sets `0xC504` (link stats), `0xC508` (load) or `0xC50C` (both).
 
 ## CLI Admin Commands
 
-| COMMAND | |
-|---|---|
-| `get pces.linkstats` / `set pces.linkstats on\|off` | default ON. Off: no samples, no replies, no advert marker. Saved in `/pces_ls` |
-| `linkstats [N]` | linkstats table, highest weight first, from entry N. Over the air: a legend line (`N links: key SNR/sd dB, w=weight, age`), about 4 rows, then `more: linkstats N` if rows were left out. `key?`: not resolved yet |
-| `linkstats clear` | empty the table |
-
-Over USB serial, `linkstats` lists every entry with RSSI and sample count.
+`get/set pces.linkstats`, `linkstats [N]` and `linkstats clear`: how to use them and read the table is in
+[`link-stats_using.md`](link-stats_using.md).
 
 ## Requester Rules
 
