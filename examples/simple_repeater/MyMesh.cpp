@@ -58,7 +58,7 @@
 // PCES (docs/pces/). The request types are provisional until MeshCore allocates them; they must
 // stay below 0x20, as onAnonDataRecv reads anything from 0x20 up as a login password.
 #define ANON_REQ_TYPE_LINK_STATS   0x1C   // link statistics (docs/pces/link-stats.md)
-#define ANON_REQ_TYPE_LOAD         0x1D   // channel load (docs/pces/load.md)
+#define ANON_REQ_TYPE_LOAD         0x1D   // channel load (docs/pces/load_protocol_spec.md)
 
 #define PCES_FEAT1_FAMILY          0xC500 // advert feature 1: the PCES marker family 0xC5xx
 #define PCES_FEAT1_LINK_STATS      0x0004 // answers link-stats requests
@@ -73,7 +73,7 @@
 
 // Packet buffers shared by the receive queue, the send queue and packets being handled. Stock
 // MeshCore: 32. A busy hub may run out (received packets are then dropped); the load answer's
-// version 2 counts that (docs/pces/load.md). About 260 bytes each. Build with -D PACKET_POOL_SIZE=64.
+// version 2 counts that (docs/pces/load_protocol_spec.md). About 260 bytes each. Build with -D PACKET_POOL_SIZE=64.
 #ifndef PACKET_POOL_SIZE
   #define PACKET_POOL_SIZE 32
 #endif
@@ -222,7 +222,7 @@ uint8_t MyMesh::handleAnonOwnerReq(const mesh::Identity& sender, uint32_t sender
   return 0;
 }
 
-// ---- PCES: link statistics and channel load (docs/pces/link-stats.md, docs/pces/load.md) ----
+// ---- PCES: link statistics and channel load (docs/pces/link-stats.md, docs/pces/load_protocol_spec.md) ----
 
 static uint8_t clampToU8(int v) {
   if (v < 0) return 0;

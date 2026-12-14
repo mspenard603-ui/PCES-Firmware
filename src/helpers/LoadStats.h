@@ -6,7 +6,7 @@
 // (nothing is sent).
 //
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_loadstats.cpp).
-// Spec: docs/pces/load.md.
+// Spec: docs/pces/load_protocol_spec.md.
 
 #include <stdint.h>
 #include <stddef.h>
@@ -80,13 +80,13 @@ public:
   static uint16_t busyPermille(const LoadBucket& b);
   static uint16_t heldPermille(const LoadBucket& b);
 
-  // Wire form (docs/pces/load.md), 22 bytes little-endian: [covered min u16][tx u16][rx u16]
+  // Wire form (docs/pces/load_protocol_spec.md), 22 bytes little-endian: [covered min u16][tx u16][rx u16]
   // [busy u16][held u16] (permille) [rx pkts u16][tx pkts u16][flood rx u16][flood dups u16]
   // [rx errors u16] (counts in the window, saturating) [queue avg x10 u8][queue max u8].
   // An empty window (ok false) is all zero with busy 0xFFFF.
   static int encodeWindow(uint8_t* dest, const LoadBucket& b, bool ok);
 
-  // Version 2 adds a 16-byte tail after the five windows (docs/pces/load.md): [pool size u8]
+  // Version 2 adds a 16-byte tail after the five windows (docs/pces/load_protocol_spec.md): [pool size u8]
   // [most buffers in use: last hour u8, last 24 h u8][reserved u8 = 0] [no free buffer: 1 min,
   // 15 min, 1 h, 24 h, busiest hour u16 each] [queue full: 24 h u16].
   // windows: the five windows in the answer's order, ok: whether each holds data.

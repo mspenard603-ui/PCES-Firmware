@@ -119,7 +119,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 #endif
   LinkStats link_stats;      // PCES link statistics (docs/pces/link-stats.md)
   bool link_stats_on;
-  LoadStats load_stats;      // PCES channel load (docs/pces/load.md)
+  LoadStats load_stats;      // PCES channel load (docs/pces/load_protocol_spec.md)
   bool load_on;
   bool tx_led_on;            // CLI "set txled": blink the TX LED while transmitting
   AirtimeReserve airtime_reserve;   // pces.reserve: airtime kept for region-scoped floods (docs/pces/region_reserve.md)

@@ -146,7 +146,7 @@ skips it. The PCES marker family is `0xC5xx`:
 | `f & 0x0001` | room server answers slash commands (Commsol rooms) |
 | `f & 0x0002` | a PCES server |
 | `f & 0x0004` | answers the link-stats request (this document) |
-| `f & 0x0008` | answers the channel-load request (`load.md`) |
+| `f & 0x0008` | answers the channel-load request (`load_protocol_spec.md`) |
 
 This firmware sets `0xC504` (link stats), `0xC508` (load) or `0xC50C` (both).
 

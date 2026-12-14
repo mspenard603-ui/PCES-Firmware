@@ -37,7 +37,7 @@
 >   firmware updates over the mesh and the OTA bootloader, the Station G3 zip updates over the mesh; the others
 >   are marked `NO_OTA` (USB, Bluetooth or Wi-Fi only).
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats.md),
->   [channel load](docs/pces/load.md), [firmware updates over the mesh](docs/pces/ota-using.md) ([protocol](docs/pces/ota_protocol_spec.md)).
+>   [channel load](docs/pces/load_protocol_spec.md) ([using it](docs/pces/load_using.md)), [firmware updates over the mesh](docs/pces/ota-using.md) ([protocol](docs/pces/ota_protocol_spec.md)).
 > - **Beta testers wanted:** tell us how it runs on your board:
 >   [open a beta report](https://github.com/mspenard603-ui/PCES-Firmware/issues/new?template=beta-report.yml).
 > - **Off switch:** `set pces.linkstats off`, `set pces.load off`, `set pces.ota off`. **Back to stock:** install stock

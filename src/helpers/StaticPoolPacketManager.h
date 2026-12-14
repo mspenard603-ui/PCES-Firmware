@@ -23,7 +23,7 @@ public:
 
 class StaticPoolPacketManager : public mesh::PacketManager {
   PacketQueue unused, send_queue, rx_queue;
-  // PCES channel load (docs/pces/load.md): how often the pool ran dry. Plain counters, they only
+  // PCES channel load (docs/pces/load_protocol_spec.md): how often the pool ran dry. Plain counters, they only
   // count; nothing else changes.
   int _pool_size;
   uint32_t _n_no_buffer;    // a buffer was asked for and none was free (a received packet dropped,
