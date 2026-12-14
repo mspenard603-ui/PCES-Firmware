@@ -3,13 +3,12 @@
 ## Overview
 
 A repeater running PCES firmware keeps a history of how busy it and its radio channel are: how much it
-transmits, how much it decodes, how often the channel is occupied, and how full its transmit queue is.
+transmits, how much it decodes, how often the channel is occupied, and how full its transmit queue is. 
+Moreover, it keeps these statistics as averages over various time windows, e.g., 1 min, 15 min, 1 hr, 24 hrs.
 The admin CLI command `load` shows that history. It sends nothing on air: it only reads counters the
 repeater keeps anyway.
 
-This page is the operator's side: turning it on, reading the output line by line, and what the numbers
-tell you. The data format a PCES server reads over the mesh is in
-[`load_protocol_spec.md`](load_protocol_spec.md).
+The full specification is found here: [`load_protocol_spec.md`](load_protocol_spec.md).
 
 ## 1. Check It Is On
 
@@ -23,9 +22,9 @@ get pces.load
 To turn it off (no sampling, no answers to PCES servers, its advert marker bit cleared from the next
 advert): `set pces.load off`. Turning it off also empties the history.
 
-## 2. Read the Output
+## 2. Example Output
 
-Log in as admin (remotely or over USB) and send `load`. An example from a repeater that had been running
+Log in as admin (remotely or over USB) and send the `load` CLI command. An example from a repeater that had been running
 for 19 minutes:
 
 ```
@@ -45,9 +44,15 @@ The first line is the legend. Each line after it is one **time window**, then fo
 | busy | `16.7` | % of the time it was listening that the **channel was occupied** by anything (signal more than 6 dB over the noise floor) |
 | q | `0.1/2` | its **transmit queue**: the average / the most packets waiting at once, read each second |
 
-So the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
+Tx and Rx percentages are percentages of the time window. Busy is the percentage of both decoded 
+and non-decoded airtime when receiving. Therefore, non-decoded (due to collsions, weak signal or
+interference; noise) is busy-rx. At low tx the difference is small: listening time is about (1 − tx)
+of the window. To put busy on the same scale as tx and rx, multiply it by (1 − tx). For example, for the
+1m line that's 16.7 % × 0.969 ≈ 16.2 % of the window, and the whole channel occupancy is tx (3.1) + that ≈ 19.3 %.
+
+To recap the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
 packets 9.8 % of the time, heard the channel occupied 16.7 % of the time, and its queue was nearly
-always empty (average 0.1, at most 1 waiting).
+always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to noise.
 
 ### The windows
 
