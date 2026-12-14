@@ -109,7 +109,7 @@ load). A busy channel loses packets to collisions even over strong links.
 
 **The queue.** An average near 0 and a maximum of 1 or 2 is normal: packets leave as fast as they arrive.
 An average that stays above 1, or a maximum that keeps climbing, means the repeater can't send as fast as
-it is asked to: its airtime budget (`af`) or a busy channel holds packets back.
+it is asked to: its duty cycle limit or a busy channel holds packets back.
 
 ## 4. More Detail over USB
 
