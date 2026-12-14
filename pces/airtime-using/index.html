@@ -885,10 +885,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#8-recipes" class="md-nav__link">
+  <a href="#8-scenarios-and-guidance" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8. Recipes
+        8. Scenarios and Guidance
       
     </span>
   </a>
@@ -1205,10 +1205,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#8-recipes" class="md-nav__link">
+  <a href="#8-scenarios-and-guidance" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8. Recipes
+        8. Scenarios and Guidance
       
     </span>
   </a>
@@ -1534,14 +1534,14 @@ they asked for.</p>
   transmitting, <code>ch</code> the channel)</li>
 <li><code>airtime_saved</code>: the airtime all of that saved this repeater</li>
 </ul>
-<h2 id="8-recipes">8. Recipes</h2>
+<h2 id="8-scenarios-and-guidance">8. Scenarios and Guidance</h2>
 <ul>
 <li><strong>Quiet channel (load mostly under 10 %):</strong> leave it at 0.</li>
 <li><strong>Region codes in use, outside or unconfigured traffic crowding in:</strong> <code>set pces.reserve 75</code> (heavy
   sources from 12.5 %, every unscoped flood past 25 %).</li>
-<li><strong>Nobody near you sets a region:</strong> everything is unscoped, so past the line this would drop every
+<li><strong>Nobody near you sets a region:</strong> everything is unscoped, so past the hard limit this would drop every
   flood. Leave it off, or use a low value such as <code>50</code> (heavy sources from 25 %, all unscoped past 50 %)
-  so mainly the heavy-sources stage acts.</li>
+  so mainly the heavy-sources soft limit stage acts.</li>
 <li><strong>You want only the hard line, as in PCES v1.1.1:</strong> <code>set pces.reserve.fair off</code>.</li>
 <li><strong>Not sure:</strong> watch <code>get pces.reserve.load</code> and <code>get pces.reserve.top</code> over a busy evening first.</li>
 </ul>
