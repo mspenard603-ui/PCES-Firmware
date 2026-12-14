@@ -1308,6 +1308,13 @@
 and decides which floods a repeater stops repeating when its channel gets busy in order to preserve this
 allocation. The setting is off by default. Turning it on sends nothing on air: it only changes which floods 
 this repeater passes on.</p>
+<p>Why is this needed? Filtering floods by a sender hash or channel hash is ineffective in MeshCore. Most encrypted
+packets name their sender and recipient only by the first byte of the public key. A channel message names its
+channel only by 1 byte of the channel key's hash. And few packets carry a full public key. Therefore, hash 
+ambiguity is normal and filtering like to drop the innocent. </p>
+<p>This is why the reserve's <code>fairness</code> feature uses "sources" rather than identities. It groups floods by sender
+hash plus first relay, or by key where there is one, and acts by load only: a busy group gives way first under
+congestion, and no hash is ever blocked outright.</p>
 <p>The full specification is found here: <a href="../airtime-reserve_protocol_spec/">airtime-reserve_protocol_spec.md</a>;</p>
 <h2 id="1-what-a-repeater-does-with-a-flood">1. What a repeater does with a flood</h2>
 <p>A <em>flood</em> is a packet meant to spread across the mesh: an advert, a channel message, a message to a
