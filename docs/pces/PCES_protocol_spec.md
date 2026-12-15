@@ -56,8 +56,9 @@ forward an advert on its signature and hop rules only.
 | `0x0002` | a PCES server | request `0xC5` (section 4) |
 | `0x0004` | PCES firmware: link stats on | request `0x1C` (section 6) |
 | `0x0008` | PCES firmware: channel load on | request `0x1D` (section 7) |
-| `0x0010` | reserved: firmware update (draft) | request `0x1E` (section 8) |
-| `0x0020`–`0x0080` | free | |
+| `0x0010` | PCES firmware: firmware update on | request `0x1E` (section 8) |
+| `0x0020` | reserved: PCES server link-data exchange (draft) | request `0xC5`, ops `0x04`–`0x05` |
+| `0x0040`–`0x0080` | free | |
 
 | Value | Typical sender |
 |---|---|
