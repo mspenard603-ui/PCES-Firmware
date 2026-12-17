@@ -578,4 +578,6 @@ yet run on a device.
   uses the RAK4631's OTA bootloader, board `wiscore_rak4631_board`: the same SoftDevice (S140 6.1.1,
   app at 0x26000), USB ids and LED pins (P1.03, P1.04), and P0.08, the bootloader's DFU button, is
   Serial2 RX on both. Image 439,988 bytes. Host-checked with real builds: v1.1.1 -> v1.1.2 (2 blocks)
-  through `test/apply_sim` and `test/resume_sim`, both passing. Not yet run on a device.
+  through `test/apply_sim` and `test/resume_sim`, both passing. On the device (2026-12-16, bootloader `-resume1`):
+  v1.1.0 -> v1.1.1 over one relay, 38 blocks of 1 KB in about 2 h 05 min, installed, `ver` checked
+  (`ota image` body 5366692ccc9f382b, len 444,052). No power cut tested on it.

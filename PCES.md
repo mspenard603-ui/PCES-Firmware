@@ -62,7 +62,7 @@ The others are built from the same source and not yet tested.
 | B&Q Station G3 (ESP32-S3, 16 MB) | yes | `Station_G3_ESP32_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
 | | | `-update.bin`, `deltas/` | keep the -update.bin: deltas over the mesh are made from it (also the Wi-Fi `start ota` file); no bootloader to install. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |
 | RAK WisBlock RAK4631 (nRF52840) | yes | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_4631_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`RAK4631_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1, as RAK ships it |
-| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | yes, not yet tested on a device | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_3401_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the RAK4631, whose bootloader it shares (`RAK3401_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1; the 22 dBm setting gives about 1 W out of the RAK13302 |
+| RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | yes | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_3401_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the RAK4631, whose bootloader it shares (`RAK3401_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1; the 22 dBm setting gives about 1 W out of the RAK13302 |
 | Heltec T114, with display (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_t114_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`T114_OTA`; bootloader drive `HT-n5262`, the MeshTower's bootloader file); needs SoftDevice S140 6.1.1 |
 | Heltec T114, without display | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_t114_without_display_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the T114 with display; a delta for one build is never taken by the other |
 
@@ -231,7 +231,8 @@ is answered unless `set pces.ota on`.
 - **ESP32 (Station G3, Heltec V3, Heltec V4):** A/B slots, rollback until the new image is confirmed.
   Run on air on the G3 and the V3; the V4 has the same update code and is not yet tested on a device.
 - On air: SenseCAP Solar (2026-12-04/05) and MeshTower S1 V2 (2026-12-05/06), several updates over one
-  relay, power cut mid-transfer, wrong-board and wrong-base files refused. How to use it:
+  relay, power cut mid-transfer, wrong-board and wrong-base files refused; RAK3401 (2026-12-16), one
+  update over one relay. How to use it:
   [`docs/pces/ota-using.md`](docs/pces/ota-using.md); the protocol and the test record:
   [`docs/pces/ota_protocol_spec.md`](docs/pces/ota_protocol_spec.md).
 
