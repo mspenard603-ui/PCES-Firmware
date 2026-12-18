@@ -54,7 +54,7 @@ The others are built from the same source and not yet tested.
 | | | `SenseCap_Solar_repeater_pces_ota-<tag>.uf2`, `-dfu.zip` | the repeater: UF2 drive, or DFU package (Bluetooth `start ota` with the nRF DFU phone app, USB serial DFU, web flasher); needs SoftDevice S140 7.3.0 |
 | | | `.hex`, `deltas/` | keep the .hex: deltas over the mesh are made from it; `deltas/` holds one from every earlier release image |
 | Heltec MeshTower S1 V2 (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_tower_v2_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`TOWER_V2_OTA`; its factory bootloader is the T114's, HT-n5262); the 22 dBm setting gives about 29 dBm at the antenna |
-| Heltec V4 (ESP32-S3, 16 MB) | yes, not yet tested on a device | `heltec_v4_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
+| Heltec V4 (ESP32-S3, 16 MB) | yes | `heltec_v4_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
 | | | `-update.bin`, `deltas/` | as the Station G3. The same partition table as the earlier V4 builds: from one of those, `-update.bin` updates it (Wi-Fi `start ota` web page, or USB at 0x10000) |
 | Heltec V3 (ESP32-S3, 8 MB) | yes | `Heltec_v3_repeater_pces_ota-<tag>-merged.bin` | USB at 0x0 without erase: first install or update; keeps identity and settings, starts from app slot A |
 | | | `-update.bin`, `deltas/` | as the Station G3; the V3 runs at 80 MHz and installs at 240 MHz |
@@ -229,7 +229,7 @@ is answered unless `set pces.ota on`.
   deltas only, **no rollback**: a failed write needs USB or BLE at the node, so update only repeaters
   someone can reach, with an image that has run on a bench unit.
 - **ESP32 (Station G3, Heltec V3, Heltec V4):** A/B slots, rollback until the new image is confirmed.
-  Run on air on the G3 and the V3; the V4 has the same update code and is not yet tested on a device.
+  Run on air on the G3, the V3 and the V4 (2026-12-18, one update over one relay).
 - On air: SenseCAP Solar (2026-12-04/05) and MeshTower S1 V2 (2026-12-05/06), several updates over one
   relay, power cut mid-transfer, wrong-board and wrong-base files refused; RAK3401 (2026-12-16), one
   update over one relay. How to use it:

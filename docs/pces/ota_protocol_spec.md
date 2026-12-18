@@ -514,8 +514,11 @@ room to stage a `.mota` is about 2 MB: any delta fits, and a full image (codec 0
 
 Env `heltec_v4_repeater_pces_ota` (hardware id `Heltec_V4`): the same ESP32 update code as the G3 and
 V3. Its 16 MB flash (`default_16MB.csv`, the table the earlier V4 builds use) has two app slots of
-6.4 MB (0x640000); the image is about 1,217,000 bytes, so about 5 MB is free to stage a `.mota`. Not
-yet run on a device.
+6.4 MB (0x640000); the image is about 1,217,000 bytes, so about 5 MB is free to stage a `.mota`. On the
+device (2026-12-18): v1.1.0 -> v1.1.1 over one relay, 43 blocks of 1 KB. The V4 rebooted after block 11; the
+session resumed (leaves sent again, 12 of 43 kept) and finished. `ota install` decoded 1,219,960 bytes and
+rebooted into slot B, `boot pending verify`, then `confirmed by admin login`; `ver` checked (`ota image` body
+c5137d2c91075d2d, len 1,219,904). The cause of the reboot is not known. No rollback or power cut tested on it.
 
 ### A.4 nRF52 boards
 

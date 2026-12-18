@@ -44,11 +44,11 @@
       "bundle": "heltec_v4_repeater",
       "title": "Heltec V4 (ESP32-S3)",
       "chip": "esp32s3",
-      "tested": "not yet on a device (the same ESP32 update code as the tested Heltec V3 and Station G3; its 16 MB flash has two 6.4 MB app slots)",
+      "tested": "2026-12-18: an update over one relay, with a reboot mid-transfer (resumed), confirmed by admin login",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, the board's default power, name \"Heltec Repeater\"",
       "notes": [
         "The V4 board (not the V3: that has its own build).",
-        "Updates over the mesh are not yet tested on a V4: try one on a bench unit, within reach of USB, first. An image that is not confirmed rolls back to the one before."
+        "Updates over the mesh have run on one V4 so far: try one on a bench unit, within reach of USB, first. An image that is not confirmed rolls back to the one before."
       ]
     },
     {
@@ -115,12 +115,12 @@
       "appstart": "0x26000",
       "drive": "the drive RAK4631 appears (the RAK4631's bootloader, which the RAK3401 shares; its INFO_UF2.TXT names it)",
       "ble": "RAK3401_OTA",
-      "tested": "not yet on a device (the same firmware and bootloader code as the tested RAK4631; host-checked with real RAK3401 builds, power cuts at every step of the install included)",
+      "tested": "2026-12-16: an update over one relay; power cuts at every step of the install host-checked with real RAK3401 builds, and run on the RAK4631 (the same firmware and bootloader code)",
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"RAK3401 1W Repeater\"",
       "notes": [
         "The RAK3401 core with the RAK13302 1 W LoRa module, on a WisBlock base board (RAK19007 and the like). Not for the RAK4631 core: that has its own build.",
         "The RAK13302's amplifier follows the radio: the 22 dBm setting gives about 1 W out. Never power it up without an antenna connected.",
-        "Updates over the mesh are not yet tested on a RAK3401, and nRF52 installs have no rollback: try one on a bench unit, within reach of USB, first."
+        "Updates over the mesh have run on one RAK3401 so far, and nRF52 installs have no rollback: try one on a bench unit, within reach of USB, first."
       ]
     },
     {
