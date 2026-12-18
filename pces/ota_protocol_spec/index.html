@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -50,7 +50,7 @@
     
       <link rel="stylesheet" href="../../_stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1899,8 +1899,11 @@ room to stage a <code>.mota</code> is about 2 MB: any delta fits, and a full ima
 <h3 id="a3-esp32-heltec-v4">A.3 ESP32: Heltec V4</h3>
 <p>Env <code>heltec_v4_repeater_pces_ota</code> (hardware id <code>Heltec_V4</code>): the same ESP32 update code as the G3 and
 V3. Its 16 MB flash (<code>default_16MB.csv</code>, the table the earlier V4 builds use) has two app slots of
-6.4 MB (0x640000); the image is about 1,217,000 bytes, so about 5 MB is free to stage a <code>.mota</code>. Not
-yet run on a device.</p>
+6.4 MB (0x640000); the image is about 1,217,000 bytes, so about 5 MB is free to stage a <code>.mota</code>. On the
+device (2026-12-18): v1.1.0 -&gt; v1.1.1 over one relay, 43 blocks of 1 KB. The V4 rebooted after block 11; the
+session resumed (leaves sent again, 12 of 43 kept) and finished. <code>ota install</code> decoded 1,219,960 bytes and
+rebooted into slot B, <code>boot pending verify</code>, then <code>confirmed by admin login</code>; <code>ver</code> checked (<code>ota image</code> body
+c5137d2c91075d2d, len 1,219,904). The cause of the reboot is not known. No rollback or power cut tested on it.</p>
 <h3 id="a4-nrf52-boards">A.4 nRF52 boards</h3>
 <ul>
 <li><strong>SenseCAP Solar</strong> (env <code>SenseCap_Solar_repeater_pces_ota</code>, hardware id <code>SenseCap_Solar</code>): S140
