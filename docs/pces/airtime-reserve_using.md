@@ -201,8 +201,8 @@ get pces.reserve.top
 ```
 
 The three busiest unscoped sources in the last minute, each as **demand / forwarded / soft-limit** in
-milliseconds. Five sources were heard in the last minute (the other two asked for 1 s each), 15.5 s
-in all. `Sndr:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its soft limit is
+milliseconds. `top` shows only these three; in this example the repeater also heard two quieter sources
+(1 s each, not shown), 15.5 s in all. `Sndr:AA>F7` asked for 10 s; the other four asked for 5.5 s, an average of 1.375 s, so its soft limit is
 twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `Key:1F2E3D4C` and `Chan:11>44`
 asked for far less than their soft limits (the others' averages include AA's 10 s), so they got everything
 they asked for.
@@ -488,8 +488,8 @@ get pces.reserve.top
 ```
 
 Las tres fuentes sin ámbito más activas del último minuto, cada una como **demanda / reenviado / límite flexible** en
-milisegundos. Se oyeron cinco fuentes en el último minuto (las otras dos pidieron 1 s cada una), 15,5 s
-en total. `Sndr:AA>F7` pidió 10 s; las otras cuatro pidieron 5,5 s, una media de 1,375 s, así que su límite flexible es
+milisegundos. `top` muestra solo estas tres; en este ejemplo el repetidor oyó además dos fuentes más tranquilas
+(1 s cada una, no mostradas), 15,5 s en total. `Sndr:AA>F7` pidió 10 s; las otras cuatro pidieron 5,5 s, una media de 1,375 s, así que su límite flexible es
 el doble, 2,75 s. Se le reenviaron exactamente 2,75 s: se está reteniendo. `Key:1F2E3D4C` y `Chan:11>44`
 pidieron mucho menos que sus límites flexibles (las medias de las demás incluyen los 10 s de AA), así que obtuvieron todo
 lo que pidieron.
@@ -773,8 +773,8 @@ get pces.reserve.top
 ```
 
 Les trois sources sans portée les plus actives de la dernière minute, chacune sous la forme **demande / transmis / limite souple** en
-millisecondes. Cinq sources ont été entendues au cours de la dernière minute (les deux autres ont demandé 1 s chacune), 15,5 s
-au total. `Sndr:AA>F7` a demandé 10 s ; les quatre autres ont demandé 5,5 s, une moyenne de 1,375 s, donc sa limite souple en est
+millisecondes. `top` n'affiche que ces trois ; dans cet exemple, le répéteur a aussi entendu deux sources plus calmes
+(1 s chacune, non affichées), 15,5 s au total. `Sndr:AA>F7` a demandé 10 s ; les quatre autres ont demandé 5,5 s, une moyenne de 1,375 s, donc sa limite souple en est
 le double, 2,75 s. Elle a été transmise exactement 2,75 s : elle est retenue. `Key:1F2E3D4C` et `Chan:11>44`
 ont demandé bien moins que leurs limites souples (les moyennes des autres incluent les 10 s de AA), elles ont donc obtenu tout
 ce qu'elles demandaient.
@@ -1058,7 +1058,8 @@ get pces.reserve.top
 ```
 
 Die drei aktivsten Quellen ohne Scope in der letzten Minute, jeweils als **Bedarf / weitergeleitet / weiche Grenze** in
-Millisekunden. In der letzten Minute wurden fünf Quellen gehört (die anderen zwei forderten je 1 s an), insgesamt 15,5 s.
+Millisekunden. `top` zeigt nur diese drei; in diesem Beispiel hörte der Repeater außerdem zwei ruhigere Quellen
+(je 1 s, nicht angezeigt), insgesamt 15,5 s.
 `Sndr:AA>F7` forderte 10 s an; die anderen vier forderten 5,5 s an, im Durchschnitt 1,375 s, also liegt seine weiche Grenze beim
 Doppelten davon, 2,75 s. Es wurden genau 2,75 s weitergeleitet: Die Quelle wird zurückgehalten. `Key:1F2E3D4C` und `Chan:11>44`
 forderten weit weniger als ihre weichen Grenzen an (die Durchschnitte der anderen enthalten die 10 s von AA), daher bekamen sie alles,
@@ -1343,8 +1344,8 @@ get pces.reserve.top
 ```
 
 直近 1 分間で最も多く送信したスコープなしの送信元三つが、それぞれ **要求 / 転送 / ソフトリミット** として
-ミリ秒単位で表示されます。直近 1 分間に五つの送信元が受信され（残りの二つはそれぞれ 1 秒を要求）、合計で 15.5 秒
-でした。`Sndr:AA>F7` は 10 秒を要求しました。他の四つは 5.5 秒、平均 1.375 秒を要求したので、そのソフトリミットは
+ミリ秒単位で表示されます。`top` が表示するのはこの三つだけです。この例では、リピーターはさらに静かな送信元を二つ受信しており
+（それぞれ 1 秒、表示なし）、合計で 15.5 秒でした。`Sndr:AA>F7` は 10 秒を要求しました。他の四つは 5.5 秒、平均 1.375 秒を要求したので、そのソフトリミットは
 その 2 倍の 2.75 秒です。転送されたのはちょうど 2.75 秒で、抑制されています。`Key:1F2E3D4C` と `Chan:11>44`
 はソフトリミットをはるかに下回る量しか要求しなかったので（他の送信元の平均には AA の 10 秒が含まれます）、要求した
 分をすべて得ました。
@@ -1620,7 +1621,8 @@ get pces.reserve.top
 ```
 
 这是最近一分钟内最繁忙的三个无作用域来源，每个都以**需求 / 已转发 / 软上限**表示，单位为
-毫秒。最近一分钟内共听到五个来源（另外两个各请求了 1 s），总计 15.5 s。
+毫秒。`top` 只显示这三个；在本例中，中继器还听到了两个较安静的来源
+（各 1 s，未显示），总计 15.5 s。
 `Sndr:AA>F7` 请求了 10 s；其他四个来源共请求了 5.5 s，平均为 1.375 s，所以它的软上限是
 其两倍，即 2.75 s。它恰好被转发了 2.75 s：它正被压住。`Key:1F2E3D4C` 和 `Chan:11>44`
 请求的量远低于各自的软上限（其他来源的平均值包含了 AA 的 10 s），所以它们请求的
