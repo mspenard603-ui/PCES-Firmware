@@ -190,7 +190,7 @@ For a V4 already running a MeshCore repeater:
 | `load clear` | empty the load history |
 | `get pces.reserve` / `set pces.reserve <0-100>` | airtime reserve for region-scoped floods: under load, unscoped floods are dropped before scoped ones, the busiest unscoped senders first. Default **0** (off). Saved in `/pces_ls` (5th byte). More in [`docs/pces/airtime-reserve_protocol_spec.md`](docs/pces/airtime-reserve_protocol_spec.md); step by step in [`docs/pces/airtime-reserve_using.md`](docs/pces/airtime-reserve_using.md) |
 | `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | the reserve's heavy-sources-first stage; default **on**, off: the reserve behaves as in v1.1.1. Saved in `/pces_ls` (6th byte; a shorter file reads as on) |
-| `get pces.reserve.stats` | since the restart: floods passed (`pass_scoped`, `pass_unscoped`), unscoped dropped from heavy sources (`drop_heavy`) and past the hard limit (`drop_tx`, `drop_ch`), `airtime_saved` |
+| `get pces.reserve.stats` | since the restart or `clear stats`: floods passed (`pass_scoped`, `pass_unscoped`), unscoped dropped from heavy sources (`drop_heavy`) and past the hard limit (`drop_tx`, `drop_ch`), `airtime_saved` |
 | `get pces.reserve.load` | the reserve's inputs over the last minute: `1min_load_tx` (own TX / duty-cycle allowance) and `1min_load_ch` (own TX + decoded packets / 60 s) |
 | `get pces.reserve.top` | the three busiest sources of unscoped floods in the last minute: demand / forwarded / soft limit in ms (counted even when the reserve is 0) |
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |

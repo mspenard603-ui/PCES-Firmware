@@ -10,6 +10,10 @@ void AirtimeReserve::clear() {
   _slot_start_ms = 0;
   _last_tx_total = 0;
   _last_rx_total = 0;
+  clearCounters();
+}
+
+void AirtimeReserve::clearCounters() {
   n_fwd_scoped = 0;
   n_fwd_unscoped = 0;
   n_drop_tx = 0;

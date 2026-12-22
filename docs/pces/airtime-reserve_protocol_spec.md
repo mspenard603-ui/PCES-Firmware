@@ -133,7 +133,7 @@ soft limits more lenient.
 | `get pces.reserve.load` | `> 1min_load_tx=1180/30000ms 1min_load_ch=9400/60000ms` |
 | `get pces.reserve.top` | `> Sndr:AA>F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11>44 1500/1500/7000ms` |
 
-The stats count since the last restart (RAM only: writing per packet to flash would wear it):
+The stats count since the last restart or `clear stats` (RAM only: writing per packet to flash would wear it):
 
 - `pass_scoped` / `pass_unscoped`: floods passed by this check (a passed flood can still be held back
   later, for example by the duty-cycle budget, so this is the decision, not a confirmed transmission)

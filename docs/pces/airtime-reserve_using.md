@@ -207,7 +207,7 @@ twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `Key
 asked for far less than their soft limits (the others' averages include AA's 10 s), so they got everything
 they asked for.
 
-**What was dropped.** `get pces.reserve.stats` counts since the last restart:
+**What was dropped.** `get pces.reserve.stats` counts since the last restart or `clear stats`:
 
 ```
 > reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
@@ -494,7 +494,7 @@ el doble, 2,75 s. Se le reenviaron exactamente 2,75 s: se está reteniendo. `Key
 pidieron mucho menos que sus límites flexibles (las medias de las demás incluyen los 10 s de AA), así que obtuvieron todo
 lo que pidieron.
 
-**Qué se descartó.** `get pces.reserve.stats` cuenta desde el último reinicio:
+**Qué se descartó.** `get pces.reserve.stats` cuenta desde el último reinicio o `clear stats`:
 
 ```
 > reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
@@ -779,7 +779,7 @@ le double, 2,75 s. Elle a été transmise exactement 2,75 s : elle est retenue. 
 ont demandé bien moins que leurs limites souples (les moyennes des autres incluent les 10 s de AA), elles ont donc obtenu tout
 ce qu'elles demandaient.
 
-**Ce qui a été abandonné.** `get pces.reserve.stats` compte depuis le dernier redémarrage :
+**Ce qui a été abandonné.** `get pces.reserve.stats` compte depuis le dernier redémarrage ou `clear stats` :
 
 ```
 > reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
@@ -1065,7 +1065,7 @@ Doppelten davon, 2,75 s. Es wurden genau 2,75 s weitergeleitet: Die Quelle wird 
 forderten weit weniger als ihre weichen Grenzen an (die Durchschnitte der anderen enthalten die 10 s von AA), daher bekamen sie alles,
 was sie angefordert hatten.
 
-**Was verworfen wurde.** `get pces.reserve.stats` zählt seit dem letzten Neustart:
+**Was verworfen wurde.** `get pces.reserve.stats` zählt seit dem letzten Neustart oder `clear stats`:
 
 ```
 > reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
@@ -1350,7 +1350,7 @@ get pces.reserve.top
 はソフトリミットをはるかに下回る量しか要求しなかったので（他の送信元の平均には AA の 10 秒が含まれます）、要求した
 分をすべて得ました。
 
-**何が破棄されたか。** `get pces.reserve.stats` は前回の再起動以降の件数を数えます：
+**何が破棄されたか。** `get pces.reserve.stats` は前回の再起動または `clear stats` 以降の件数を数えます：
 
 ```
 > reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms
@@ -1628,7 +1628,7 @@ get pces.reserve.top
 请求的量远低于各自的软上限（其他来源的平均值包含了 AA 的 10 s），所以它们请求的
 全部都得到了转发。
 
-**丢弃了什么。**`get pces.reserve.stats` 统计自上次重启以来的数据：
+**丢弃了什么。**`get pces.reserve.stats` 统计自上次重启或 `clear stats` 以来的数据：
 
 ```
 > reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=212 airtime_saved=62250ms

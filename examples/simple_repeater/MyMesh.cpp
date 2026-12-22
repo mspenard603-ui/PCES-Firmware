@@ -1939,6 +1939,7 @@ void MyMesh::clearStats() {
   radio_driver.resetStats();
   resetStats();
   ((SimpleMeshTables *)getTables())->resetStats();
+  airtime_reserve.clearCounters();   // pces.reserve.stats
 }
 
 void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply) {

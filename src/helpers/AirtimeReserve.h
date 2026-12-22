@@ -47,7 +47,8 @@ class AirtimeReserve {
   uint32_t _last_tx_total, _last_rx_total;
 
 public:
-  // Counters since boot (RAM only: writing them to flash per packet would wear it).
+  // Counters since boot or the last `clear stats` (RAM only: writing them to flash per packet would
+  // wear it).
   uint32_t n_fwd_scoped;
   uint32_t n_fwd_unscoped;
   uint32_t n_drop_tx;
@@ -57,6 +58,8 @@ public:
 
   AirtimeReserve() { clear(); }
   void clear();
+  // Zeroes the counters only. The window keeps its airtime, so the reserve goes on deciding as before.
+  void clearCounters();
 
   // Brings the window up to now from the firmware's cumulative airtime counters (they may wrap:
   // only differences are used). Call it often (every loop); calling it late puts the airtime of the

@@ -76,6 +76,13 @@ int main() {
     // 80 % reserve: 48000 kept free, 43500 left -> dropped on the channel, not on own TX.
     CHECK(r.checkUnscoped(80, AF_DEFAULT, PACKET_MS) == RESERVE_DROP_CHANNEL);
     CHECK(r.n_drop_channel == 1);
+    // clear stats: the counters go back to zero, the window keeps its airtime and the same decision.
+    r.clearCounters();
+    CHECK(r.n_drop_channel == 0);
+    CHECK(r.saved_ms == 0);
+    CHECK(r.channelUsed() == 16500);
+    CHECK(r.checkUnscoped(80, AF_DEFAULT, PACKET_MS) == RESERVE_DROP_CHANNEL);
+    CHECK(r.n_drop_channel == 1);
     // 60 % reserve: 36000 kept free, 43500 left -> passes.
     CHECK(r.checkUnscoped(60, AF_DEFAULT, PACKET_MS) == RESERVE_PASS);
   }
