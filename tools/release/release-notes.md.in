@@ -88,7 +88,7 @@ With 'fair' enabled the heaviest airtime flooders will be dropped first. Startin
 | `get pces.reserve` |  The set percentage reserved for scoped traffic |
 | `set pces.reserve <0-100>` | Set the percentage of airtime to reserve for scoped traffic |
 | `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | Supplements the reserve by first dropping heavy flooders first  |
-| `get pces.reserve.stats` | `> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 saved=223750ms tx=1180/30000ms ch=9400/60000ms` |
+| `get pces.reserve.stats` | `> reserve=80% fair=on pass_scoped=812 pass_unscoped=95 drop_heavy=37 drop_tx=0 drop_ch=1043 airtime_saved=223750ms` (counts since the restart or `clear stats`) |
 | `get pces.reserve.top` | `> Sndr:AA>F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11>44 1500/1500/7000ms` (source demand/forwarded/limit) |
 
 Specification documents: [docs/pces/airtime-reserve_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/airtime-reserve_protocol_spec.md).
@@ -96,6 +96,7 @@ Specification documents: [docs/pces/airtime-reserve_protocol_spec.md](https://gi
 ## New For This Release
 
 - Airtime Reserve for Regions
+- `clear stats` also resets the airtime reserve's counters (`get pces.reserve.stats`); before, only a restart did
 
 ## Versions
 
@@ -118,7 +119,7 @@ Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin). Ever
 | `load clear` | Empty the load history |
 | `get pces.reserve` / `set pces.reserve <0-100>` | Airtime reserved for region-scoped floods (default 0, off) |
 | `get pces.reserve.fair` / `set pces.reserve.fair on\|off` | Drop the heaviest unscoped flooders first (default on) |
-| `get pces.reserve.stats` | Floods passed and dropped, and the airtime saved, since the restart |
+| `get pces.reserve.stats` | Floods passed and dropped, and the airtime saved, since the restart or `clear stats` |
 | `get pces.reserve.load` | The reserve's inputs over the last minute: own TX and channel load |
 | `get pces.reserve.top` | The three busiest sources of unscoped floods in the last minute |
 | `get txled` / `set txled on\|off` | The TX LED on or off (SenseCAP Solar; default on) |
