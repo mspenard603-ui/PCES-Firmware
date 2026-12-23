@@ -824,6 +824,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#persistent-sources-the-last-hour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persistent sources (the last hour)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1156,6 +1167,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#persistent-sources-the-last-hour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persistent sources (the last hour)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1225,7 +1247,8 @@ channel gets busy in order to preserve this allocation. It has a secondary featu
 that drops heavy flooders first rather than treating every flood source equally. The fairness feature
 uses "sources" rather than identities. It groups floods by sender hash plus first relay, or by key 
 where there is one, and acts by load only: a busy group gives way first under congestion, and no hash
-is ever blocked outright.</p>
+is ever blocked outright. Over the last hour it also finds <em>persistent</em> sources, ones that flood steadily
+all hour (a node re-advertising every minute, a bot on a timer), which look harmless in any single minute.</p>
 <p>New to this? <a href="../airtime-reserve_using/">airtime-reserve_using.md</a> walks through it step by step.</p>
 <h2 id="what-it-does">What it does</h2>
 <p>MeshCore floods can carry a region code (a <em>scoped</em> flood, sent on a region such as <code>#nh</code>) or none
@@ -1286,7 +1309,7 @@ An unscoped flood goes through three stages as the figures rise (<code>used</cod
 <tr>
 <td>heavy sources first</td>
 <td>half the hard limit &lt; <code>used</code> ≤ the hard limit</td>
-<td>dropped if their <strong>source is over its soft limit</strong> (below); others repeated</td>
+<td>dropped if their <strong>source is over its soft limit</strong>, or is <strong>persistent and over its share of the hour</strong> (below); others repeated</td>
 </tr>
 <tr>
 <td>full</td>
@@ -1445,8 +1468,84 @@ asked it to forward (<strong>demand</strong>, dropped ones included) and what it
 </table>
 <p>The 1500 ms floor (about 6 short floods a minute) keeps a busy source from being cut to almost nothing
 when the others are nearly silent. When the table is full, a new source replaces the one with the least
-demand in the window, never the busiest; sources past 32 aren't in the averages, which only makes the
-soft limits more lenient.</p>
+demand in the hour (see below), never the busiest; sources past 32 aren't in the averages, which only
+makes the soft limits more lenient.</p>
+<h3 id="persistent-sources-the-last-hour">Persistent sources (the last hour)</h3>
+<p>The soft limit looks at one minute, and in one minute a node that floods once a minute all day looks the
+same as a person who just sent one message: about 250 to 450 ms either way, well under the 1.5 s floor.
+Measured on a New England mesh (December 2026, 48 hours of every unscoped flood one station heard,
+replayed through the rules below), the three sources with the most airtime were exactly such senders: a
+companion advertising every ~95 s (<code>Key:F0C9E7F4</code>, 24 floods an hour) and a private channel posting
+every ~50 s, seen through two first relays (<code>Chan:D1&gt;B5</code>, 47 an hour; <code>Chan:D1&gt;D2</code>, 24 an hour). Each
+used 5 to 10 times the airtime of the next busiest source, yet the minute check never held them back:
+in a typical minute four sources are active, and for the companion twice the others' average was above
+its demand in 82 % of minutes even without the floor.</p>
+<p>So the repeater also keeps, per source, its demand and what it forwarded over the last hour, in twelve
+5-minute slots, and the hour's total demand of all unscoped floods (every source, tracked or not). A
+source is <strong>persistent</strong> when, over the last twelve slots (the open one included):</p>
+<pre><code>it was active (any demand) in at least 9 of the 12 slots,
+and its demand is at least 3 % of the hour's total unscoped demand
+</code></pre>
+<p>Both parts matter. "9 of 12" is what separates a steady sender from a busy burst: in the replay, a rule of
+6 of 12 also caught bursty channels for up to a fifth of the time, and 11 of 12 let the real ones slip out
+a third of the time, as a station misses some of their copies. The 3 % keeps steady but light senders
+out of it: on the replayed mesh (about 330 unscoped floods an hour) it is about 10 floods an hour, so a
+node flooding once every 5 minutes is near the line, and one once every 10 minutes is active in too few
+slots anyway; the companion above sent 24 an hour. It is a share of the total rather than a multiple of the others' average because
+an hour sees far more sources than the table holds (a median of 134 in the replay), so the others' average
+can't be worked out on the repeater, while one running total can.</p>
+<p>In the heavy-sources-first stage, a persistent source's flood is dropped when forwarding it would take
+what was forwarded for that source over the hour past 2 % of the hour's total unscoped demand (its <strong>share
+of the hour</strong>). Its minute soft limit still applies as well. Below half the hard limit nothing changes.</p>
+<p>Flagging is measured on demand (everything the source asked for, dropped floods included) and the cap on
+what was forwarded, so holding a source back doesn't unflag it: it stays persistent while it keeps asking.
+The cap sits below the flag line so that every flagged source is cut by at least a third; with the two
+equal, a source just over the line would hardly be trimmed.</p>
+<p><strong>In the replay</strong> (the station's own view; a repeater nearer the senders sees more of them):</p>
+<table>
+<thead>
+<tr>
+<th>source</th>
+<th>share of the hour's unscoped airtime (median)</th>
+<th>flagged persistent</th>
+<th>its floods repeated while held back (cap 2 %)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Key:F0C9E7F4</code></td>
+<td>10.1 %</td>
+<td>95 % of the time</td>
+<td>about 20 %</td>
+</tr>
+<tr>
+<td><code>Chan:D1&gt;B5</code></td>
+<td>6.9 %</td>
+<td>88 %</td>
+<td>about 29 %</td>
+</tr>
+<tr>
+<td><code>Chan:D1&gt;D2</code></td>
+<td>4.8 %</td>
+<td>74 %</td>
+<td>about 42 %</td>
+</tr>
+<tr>
+<td>every other source</td>
+<td>under 0.5 % typically</td>
+<td>at most 1 % of the time, a few sources</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>No <code>Public</code> source (<code>Chan:11&gt;...</code>) was ever flagged: on that mesh Public is light and spread over many first
+relays. A busy shared channel behind one relay is the case to watch: it is one source made of many people,
+and could become persistent on a busy evening. Its share of the hour then is what holds it back, and only
+on a loaded channel.</p>
+<p><strong>Memory:</strong> per source, twelve 16-bit slots of demand and twelve of forwarded airtime (in units of 10 ms,
+so a slot holds up to 655 s), 48 bytes; 1.5 KB for 32 sources, plus twelve 32-bit totals. With the hour
+kept, a full table replaces the source with the least demand <strong>over the hour</strong>, so a steady sender isn't
+dropped from the table during one quiet minute and its history lost.</p>
 <h2 id="commands">Commands</h2>
 <table>
 <thead>
@@ -1480,6 +1579,14 @@ soft limits more lenient.</p>
 <td><code>get pces.reserve.top</code></td>
 <td><code>&gt; Sndr:AA&gt;F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11&gt;44 1500/1500/7000ms</code></td>
 </tr>
+<tr>
+<td><code>get pces.reserve.persist</code> / <code>set pces.reserve.persist on\|off</code></td>
+<td>persistent sources. Default <strong>on</strong>; it only acts while <code>pces.reserve</code> is above 0 and <code>pces.reserve.fair</code> is on. Saved in <code>/pces_ls</code> (7th byte; a shorter file reads as on)</td>
+</tr>
+<tr>
+<td><code>get pces.reserve.hour</code></td>
+<td><code>&gt; held=212 Key:F0C9E7F4 11/12 10.1% 9300/2800ms Chan:D1&gt;B5 10/12 6.9% 6300/2700ms</code></td>
+</tr>
 </tbody>
 </table>
 <p>The stats count since the last restart or <code>clear stats</code> (RAM only: writing per packet to flash would wear it):</p>
@@ -1496,6 +1603,10 @@ engage whatever its value.</p>
 <p><code>top</code> lists the three busiest unscoped sources in the window as <strong>demand / forwarded / soft limit</strong> in ms (<code>-</code>
 when a source is alone and has no limit). Sources are counted even with the reserve at 0, so you can see
 who is busy before choosing a value; the soft limit only applies in the heavy-sources-first stage.</p>
+<p><code>hour</code> lists the persistent sources (at most three, the largest share first) as <strong>slots active of 12, share of
+the hour's unscoped demand, demand / forwarded over the hour</strong> in ms. <code>held</code> counts the floods dropped for being
+over their share of the hour since the restart or <code>clear stats</code>; they are also counted in <code>drop_heavy</code>. Persistence is worked
+out even with the reserve at 0 or the switch off, so <code>hour</code> shows who would be held back.</p>
 <h2 id="acknowledgements">Acknowledgements</h2>
 <p>ACETyr's MeshCore forward filter (<code>fwd.scoped.reserve</code>, <a href="https://github.com/ACETyr/MeshCore">github.com/ACETyr/MeshCore</a>,
 <code>docs/forward-filter.md</code>). Kept from it: one percentage, default 0, unscoped floods only, scoped and
@@ -1511,7 +1622,7 @@ stats command that shows the gate's inputs. The code is written new.</p>
   gate would rarely engage. The channel figure engages on a busy channel whatever the duty cycle.</li>
 <li><strong>A sliding window</strong> of 10-second slots instead of a tumbling 60-second one, so a burst just after the
   window turns over still counts.</li>
-<li><strong>Heavy sources first</strong>, before every unscoped flood is dropped.</li>
+<li><strong>Heavy sources first</strong>, before every unscoped flood is dropped, and <strong>persistent sources</strong> over the hour.</li>
 <li><strong>Names:</strong> <code>pces.reserve</code>, <code>pces.reserve.fair</code>, <code>.stats</code>, <code>.load</code> and <code>.top</code>, next to the other PCES
   settings.</li>
 </ul>
@@ -1521,6 +1632,11 @@ stats command that shows the gate's inputs. The code is written new.</p>
 <li>Whether one percentage for both figures is the right control, or each needs its own.</li>
 <li>Whether half the hard limit, twice the others' average and a 1.5 s floor are the right constants
   (<code>RESERVE_FAIR_FROM_PCT</code> in <code>AirtimeReserve.h</code>; <code>FAIR_HEADROOM</code>, <code>FAIR_FLOOR_MS</code> in <code>SourceFairness.h</code>).</li>
+<li>Whether 9 of 12 slots, the 3 % flag and the 2 % cap suit other meshes (<code>PERSIST_MIN_SLOTS</code>,
+  <code>PERSIST_FLAG_PCT</code>, <code>PERSIST_CAP_PCT</code>, compiled in like the constants above): they come from one
+  station's 48 hours on one mesh, replayed offline, not from a repeater on air. In a small mesh with few
+  sources, an ordinary steady source passes 3 % sooner; the reserve then still only acts on a loaded channel.</li>
+<li>Whether a busy shared channel behind one relay (many people, one source) is held back too often in practice.</li>
 </ul>
 
 
