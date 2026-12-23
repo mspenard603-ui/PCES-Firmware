@@ -1501,6 +1501,15 @@ of the hour</strong>). Its minute soft limit still applies as well. Below half t
 what was forwarded, so holding a source back doesn't unflag it: it stays persistent while it keeps asking.
 The cap sits below the flag line so that every flagged source is cut by at least a third; with the two
 equal, a source just over the line would hardly be trimmed.</p>
+<p><strong>Quiet periods count against the cap.</strong> What was forwarded over the hour includes floods repeated while the
+load was below half the hard limit, when nothing is held. So by the time the load rises, a persistent source
+has usually been forwarded well past 2 %, and in a busy stretch it gets nothing until older slots age out.
+It has had its share of the hour while the channel was quiet. The replay's "repeated while held back" column
+below assumed the heavy stage all the time, so on air a held source keeps less than it says. First on air,
+NH-MANCH (December 2026, <code>pces.reserve 50</code>, a few hours after the upgrade):
+<code>held=8 Key:F0C9E7F4 10/12 8.3% 9110/9110ms Chan:D1&gt;D2 11/12 8.0% 8840/8160ms</code>, with <code>drop_heavy=9</code>,
+<code>drop_ch=0</code> out of 2,998 unscoped floods passed: both flagged as the replay predicted, forwarded about four
+times the 2 % cap during quiet periods, and held only in short busy bursts (the 8 floods were D1's).</p>
 <p><strong>In the replay</strong> (the station's own view; a repeater nearer the senders sees more of them):</p>
 <table>
 <thead>
@@ -1637,6 +1646,8 @@ stats command that shows the gate's inputs. The code is written new.</p>
   station's 48 hours on one mesh, replayed offline, not from a repeater on air. In a small mesh with few
   sources, an ordinary steady source passes 3 % sooner; the reserve then still only acts on a loaded channel.</li>
 <li>Whether a busy shared channel behind one relay (many people, one source) is held back too often in practice.</li>
+<li>Whether the cap should count only what was forwarded during the heavy stage, so a persistent source keeps
+  about 2 % on a busy evening instead of nothing. To be judged on a repeater that is often in the heavy stage.</li>
 </ul>
 
 
