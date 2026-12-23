@@ -162,6 +162,16 @@ what was forwarded, so holding a source back doesn't unflag it: it stays persist
 The cap sits below the flag line so that every flagged source is cut by at least a third; with the two
 equal, a source just over the line would hardly be trimmed.
 
+**Quiet periods count against the cap.** What was forwarded over the hour includes floods repeated while the
+load was below half the hard limit, when nothing is held. So by the time the load rises, a persistent source
+has usually been forwarded well past 2 %, and in a busy stretch it gets nothing until older slots age out.
+It has had its share of the hour while the channel was quiet. The replay's "repeated while held back" column
+below assumed the heavy stage all the time, so on air a held source keeps less than it says. First on air,
+NH-MANCH (December 2026, `pces.reserve 50`, a few hours after the upgrade):
+`held=8 Key:F0C9E7F4 10/12 8.3% 9110/9110ms Chan:D1>D2 11/12 8.0% 8840/8160ms`, with `drop_heavy=9`,
+`drop_ch=0` out of 2,998 unscoped floods passed: both flagged as the replay predicted, forwarded about four
+times the 2 % cap during quiet periods, and held only in short busy bursts (the 8 floods were D1's).
+
 **In the replay** (the station's own view; a repeater nearer the senders sees more of them):
 
 | source | share of the hour's unscoped airtime (median) | flagged persistent | its floods repeated while held back (cap 2 %) |
@@ -247,3 +257,5 @@ Different here:
   station's 48 hours on one mesh, replayed offline, not from a repeater on air. In a small mesh with few
   sources, an ordinary steady source passes 3 % sooner; the reserve then still only acts on a loaded channel.
 - Whether a busy shared channel behind one relay (many people, one source) is held back too often in practice.
+- Whether the cap should count only what was forwarded during the heavy stage, so a persistent source keeps
+  about 2 % on a busy evening instead of nothing. To be judged on a repeater that is often in the heavy stage.

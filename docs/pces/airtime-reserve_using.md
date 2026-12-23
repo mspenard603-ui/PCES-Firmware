@@ -202,6 +202,10 @@ prompted this was heard 24 times an hour.
 Flagging counts what the source **asked for**; the 2 % counts what was **repeated**. So holding a source back
 doesn't unflag it: it stays persistent as long as it keeps sending.
 
+The 2 % counts everything repeated in the hour, including while the channel was quiet and nothing was held.
+So when the load rises, a persistent source has usually had more than 2 % already, and its floods are
+dropped for the rest of the busy stretch, until its older slots age out. It has had its share of the hour.
+
 This is on by default and only acts while the reserve is above 0 and `pces.reserve.fair` is on. To turn it off:
 
 ```
