@@ -123,7 +123,7 @@ With it on there is a soft limit on a per source basis as well as the hard limit
 | Load (at `pces.reserve 80`) | Throttling | Unscoped floods |
 |---|---|---|
 | under 10 % | none | all repeated |
-| 10 to 20 % | heavy sources first | the busiest senders held back; the rest repeated |
+| 10 to 20 % | heavy sources first | the busiest senders, and steady all-hour senders, held back; the rest repeated |
 | over 20 % | full | all dropped |
 
 ### What a "source" is
@@ -178,6 +178,36 @@ Two safety rules:
 The soft limits are counted in airtime rather than floods, because a long packet costs several times a short
 one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.
 
+### Steady senders: the last hour
+
+Some sources never look heavy in any one minute, yet flood all hour: a companion advertising every 95
+seconds, or a bot posting to a channel every 50 seconds. One or two floods a minute stays under the soft
+limit, but over an hour they add up to a large share of the channel. So the repeater also looks back over
+the **last hour**, in twelve 5-minute slots.
+
+A source is **persistent** when both are true over the last hour:
+
+- it sent in at least **9 of the 12** slots (it is there nearly all the time), and
+- it asked for at least **3 %** of all the unscoped airtime the repeater heard in that hour.
+
+In the heavy-sources-first stage, a persistent source is held to **2 %** of the hour's unscoped airtime:
+once what was repeated for it over the hour reaches that, its floods are dropped until older slots age out.
+Its minute soft limit still applies too.
+
+Why both tests: a busy node that floods for ten minutes isn't present in 9 slots, and a node that checks in
+once every few minutes all day is present but nowhere near 3 %. Only the steady, heavy ones are flagged.
+On a mesh with about 330 unscoped floods an hour, 3 % is about 10 floods an hour; the companion that
+prompted this was heard 24 times an hour.
+
+Flagging counts what the source **asked for**; the 2 % counts what was **repeated**. So holding a source back
+doesn't unflag it: it stays persistent as long as it keeps sending.
+
+This is on by default and only acts while the reserve is above 0 and `pces.reserve.fair` is on. To turn it off:
+
+```
+set pces.reserve.persist off
+```
+
 ## 6. An Example
 
 You set `pces.reserve 80`. The hard limit is at 20 %, the heavy-sources-first stage soft limit starts at 10 %. Source A
@@ -208,6 +238,20 @@ twice that, 2.75 s. It was forwarded exactly 2.75 s: it is being held back. `Key
 asked for far less than their soft limits (the others' averages include AA's 10 s), so they got everything
 they asked for.
 
+**Who floods all hour.** `get pces.reserve.hour` lists the persistent sources (up to three, the largest
+share first). Like `top`, it works even with the reserve at 0, so you can see who would be held back:
+
+```
+get pces.reserve.hour
+> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms
+```
+
+Each as **slots active of 12, share of the hour's unscoped airtime, demand / forwarded over the hour**
+in ms. `Key:F0C9E7F4` sent in 11 of the last 12 slots and asked for 10.1 % of the hour; 1.8 s of its 9.3 s
+was repeated: its 2 % of the hour's 92 s. `held=212` counts the floods dropped for being over their share of the hour since the last
+restart or `clear stats`. A source only shows up after about 45 minutes (9 slots), so give it an hour after
+a restart. `> held=0 none persistent in the last hour` means no source qualifies.
+
 **What was dropped.** `get pces.reserve.stats` counts since the last restart or `clear stats`:
 
 ```
@@ -215,7 +259,8 @@ they asked for.
 ```
 
 - `pass_scoped` / `pass_unscoped`: floods it let through
-- `drop_heavy=37`: unscoped floods dropped in the heavy-sources-first soft limit stage
+- `drop_heavy=37`: unscoped floods dropped in the heavy-sources-first soft limit stage (the
+  persistent sources' `held` floods are counted here too)
 - `drop_tx` / `drop_ch`: unscoped floods dropped past the hard limit, by which figure crossed it (`tx` own
   transmitting, `ch` the channel)
 - `airtime_saved`: the airtime all of that saved this repeater
@@ -229,6 +274,8 @@ they asked for.
   flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources soft limit stage acts.
 - **You want only the hard limit, as in PCES v1.1.1:** `set pces.reserve.fair off`.
+- **A steady sender you want left alone** (a beacon everyone relies on): `set pces.reserve.persist off`
+  keeps the minute soft limit and drops only the hour check.
 - **Not sure:** watch `get pces.reserve.load` and `get pces.reserve.top` over a busy evening first.
 
 To undo:
@@ -250,7 +297,8 @@ The setting takes effect at once and is kept across restarts. The counters (`pas
 - **See the whole channel.** The load counts what this repeater decodes. A noisy site, or collisions,
   make the real channel busier than the figures say.
 - **Measured settings.** The numbers in this guide are arithmetic, not results from a busy mesh yet.
-  Reports of what works are welcome.
+  The hour's 9 of 12 slots, 3 % and 2 % come from replaying one station's 48 hours of traffic, not from a
+  repeater on air. Reports of what works are welcome.
 
 <!-- translations -->
 <!-- Machine translations of the English above, last run at 7f81fd3e by tools/release/translate_docs.py. Edit the English, not these. -->

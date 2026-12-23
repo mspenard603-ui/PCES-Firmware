@@ -192,7 +192,7 @@ dropped from the table during one quiet minute and its history lost.
 | `get pces.reserve.load` | `> 1min_load_tx=1180/30000ms 1min_load_ch=9400/60000ms` |
 | `get pces.reserve.top` | `> Sndr:AA>F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11>44 1500/1500/7000ms` |
 | `get pces.reserve.persist` / `set pces.reserve.persist on\|off` | persistent sources. Default **on**; it only acts while `pces.reserve` is above 0 and `pces.reserve.fair` is on. Saved in `/pces_ls` (7th byte; a shorter file reads as on) |
-| `get pces.reserve.hour` | `> held=212 Key:F0C9E7F4 11/12 10.1% 9300/2800ms Chan:D1>B5 10/12 6.9% 6300/2700ms` |
+| `get pces.reserve.hour` | `> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms` |
 
 The stats count since the last restart or `clear stats` (RAM only: writing per packet to flash would wear it):
 
