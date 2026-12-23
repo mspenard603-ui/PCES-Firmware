@@ -64,6 +64,14 @@ static uint32_t sumSlots(const uint16_t* slots) {
   return sum;
 }
 
+static uint32_t sumHourSlots(const uint16_t* slots) {
+  uint32_t sum = 0;
+  for (int i = 0; i < PERSIST_SLOTS; i++) {
+    sum += slots[i];
+  }
+  return sum;
+}
+
 // Adds to a 16-bit slot without wrapping (a slot is 10 s, so this only guards against nonsense).
 static void addSaturating(uint16_t* slot, uint32_t ms) {
   uint32_t sum = (uint32_t)*slot + ms;
@@ -73,18 +81,48 @@ static void addSaturating(uint16_t* slot, uint32_t ms) {
   *slot = (uint16_t)sum;
 }
 
+// Adds airtime to an hour slot, in PERSIST_UNIT_MS rounded to the nearest unit. Any flood counts
+// as at least one unit, so a slot with demand is never read as idle.
+static void addHourUnits(uint16_t* slot, uint32_t ms) {
+  uint32_t units = (ms + PERSIST_UNIT_MS / 2) / PERSIST_UNIT_MS;
+  if (units == 0 && ms > 0) {
+    units = 1;
+  }
+  addSaturating(slot, units);
+}
+
 void SourceFairness::clear() {
   memset(_entries, 0, sizeof(_entries));
   _open = 0;
   _started = false;
   _slot_start_ms = 0;
+  memset(_hour_total, 0, sizeof(_hour_total));
+  _hour_open = 0;
+  _hour_slot_start_ms = 0;
 }
 
 void SourceFairness::update(uint32_t now_ms) {
   if (!_started) {
     _started = true;
     _slot_start_ms = now_ms;
+    _hour_slot_start_ms = now_ms;
     return;
+  }
+
+  // The hour's 5-minute slots, in the same way as the minute's below.
+  uint32_t hour_closed = 0;
+  while ((uint32_t)(now_ms - _hour_slot_start_ms) >= PERSIST_SLOT_MS && hour_closed < PERSIST_SLOTS) {
+    _hour_slot_start_ms += PERSIST_SLOT_MS;
+    _hour_open = (uint8_t)((_hour_open + 1) % PERSIST_SLOTS);
+    _hour_total[_hour_open] = 0;
+    for (int i = 0; i < FAIR_SOURCES; i++) {
+      _entries[i].hour_demand[_hour_open] = 0;
+      _entries[i].hour_forwarded[_hour_open] = 0;
+    }
+    hour_closed++;
+  }
+  if ((uint32_t)(now_ms - _hour_slot_start_ms) >= PERSIST_SLOT_MS) {
+    _hour_slot_start_ms = now_ms;   // a long gap: start the open slot now
   }
 
   // Close the slots that ended since the last call, as AirtimeReserve does.
@@ -112,8 +150,9 @@ int SourceFairness::find(const FairSource& source) const {
   return -1;
 }
 
-// The source's entry, or a new one in place of the entry with the least demand in the window (an
-// unused or idle one first). A busy source is never the one replaced while a lighter one exists.
+// The source's entry, or a new one in place of the entry with the least demand over the hour (an
+// unused or idle one first). A busy source is never the one replaced while a lighter one exists, and
+// a steady sender keeps its hour across a quiet minute.
 int SourceFairness::findOrAdd(const FairSource& source) {
   int index = find(source);
   if (index >= 0) {
@@ -124,7 +163,8 @@ int SourceFairness::findOrAdd(const FairSource& source) {
   for (int i = 0; i < FAIR_SOURCES; i++) {
     uint32_t demand = 0;
     if (_entries[i].source.kind != FAIR_KIND_NONE) {
-      demand = sumSlots(_entries[i].demand);
+      // The hour in ms, plus the minute so that ties within one 10 ms unit still go by the minute.
+      demand = sumHourSlots(_entries[i].hour_demand) * PERSIST_UNIT_MS + sumSlots(_entries[i].demand);
     }
     if (demand < lightest_demand) {
       lightest = i;
@@ -149,11 +189,97 @@ bool SourceFairness::overLimit(const FairSource& source, uint32_t est_ms) const 
 }
 
 void SourceFairness::record(const FairSource& source, uint32_t est_ms, bool forwarded) {
+  _hour_total[_hour_open] += est_ms;   // every unscoped flood, whether its source is tracked or not
   int index = findOrAdd(source);
   addSaturating(&_entries[index].demand[_open], est_ms);
+  addHourUnits(&_entries[index].hour_demand[_hour_open], est_ms);
   if (forwarded) {
     addSaturating(&_entries[index].forwarded[_open], est_ms);
+    addHourUnits(&_entries[index].hour_forwarded[_hour_open], est_ms);
   }
+}
+
+bool SourceFairness::overHourShare(const FairSource& source, uint32_t est_ms) const {
+  int index = find(source);
+  if (index < 0 || !persistentAt(index)) {
+    return false;
+  }
+  uint64_t after = (uint64_t)hourForwardedAt(index) + est_ms;
+  return after * 100 > (uint64_t)hourTotal() * PERSIST_CAP_PCT;
+}
+
+uint32_t SourceFairness::hourTotal() const {
+  uint32_t total = 0;
+  for (int i = 0; i < PERSIST_SLOTS; i++) {
+    total += _hour_total[i];
+  }
+  return total;
+}
+
+uint32_t SourceFairness::hourDemandAt(int index) const {
+  if (_entries[index].source.kind == FAIR_KIND_NONE) {
+    return 0;
+  }
+  return sumHourSlots(_entries[index].hour_demand) * PERSIST_UNIT_MS;
+}
+
+uint32_t SourceFairness::hourForwardedAt(int index) const {
+  if (_entries[index].source.kind == FAIR_KIND_NONE) {
+    return 0;
+  }
+  return sumHourSlots(_entries[index].hour_forwarded) * PERSIST_UNIT_MS;
+}
+
+int SourceFairness::hourActiveSlotsAt(int index) const {
+  if (_entries[index].source.kind == FAIR_KIND_NONE) {
+    return 0;
+  }
+  int active = 0;
+  for (int i = 0; i < PERSIST_SLOTS; i++) {
+    if (_entries[index].hour_demand[i] > 0) {
+      active++;
+    }
+  }
+  return active;
+}
+
+bool SourceFairness::persistentAt(int index) const {
+  if (hourActiveSlotsAt(index) < PERSIST_MIN_SLOTS) {
+    return false;
+  }
+  uint32_t total = hourTotal();
+  if (total == 0) {
+    return false;
+  }
+  return (uint64_t)hourDemandAt(index) * 100 >= (uint64_t)total * PERSIST_FLAG_PCT;
+}
+
+int SourceFairness::persistent(int rank) const {
+  // Selection by repeated maximum, as in busiest().
+  uint32_t above = 0xFFFFFFFFUL;
+  int above_index = -1;
+  int found = -1;
+  for (int r = 0; r <= rank; r++) {
+    found = -1;
+    uint32_t best = 0;
+    for (int i = 0; i < FAIR_SOURCES; i++) {
+      if (!persistentAt(i)) {
+        continue;
+      }
+      uint32_t demand = hourDemandAt(i);
+      bool after_previous = demand < above || (demand == above && i > above_index);
+      if (after_previous && (found < 0 || demand > best)) {
+        found = i;
+        best = demand;
+      }
+    }
+    if (found < 0) {
+      return -1;
+    }
+    above = best;
+    above_index = found;
+  }
+  return found;
 }
 
 int SourceFairness::activeSources() const {

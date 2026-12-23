@@ -19,11 +19,21 @@
 #include <stdint.h>
 #include "AirtimeReserve.h"
 
-#define FAIR_SOURCES        32       // sources tracked at once; the lightest gives way to a new one
+#define FAIR_SOURCES        32       // sources tracked at once; the lightest over the hour gives way to a new one
 #define FAIR_ID_MAX         4        // bytes of sender identity kept (a key prefix, or one hash byte)
 #define FAIR_RELAY_MAX      3        // bytes of the first relay's hash (MeshCore path hashes are 1 to 3)
 #define FAIR_HEADROOM       2        // a source may take this many times what the others average
 #define FAIR_FLOOR_MS       1500UL   // every source may always use this much airtime in the window
+
+// Persistent sources (the last hour): a source active in most of the last twelve 5-minute slots and
+// with a fair share of the hour's unscoped airtime floods steadily, which the one-minute window can't
+// see. In the heavy-sources-first stage such a source is held to a smaller share of the hour.
+#define PERSIST_SLOTS       12
+#define PERSIST_SLOT_MS     300000UL // 5 minutes
+#define PERSIST_MIN_SLOTS   9        // persistent: active in at least this many of the twelve slots
+#define PERSIST_FLAG_PCT    3        // ... and asking for at least this share of the hour's unscoped airtime
+#define PERSIST_CAP_PCT     2        // a persistent source is forwarded at most this share (heavy stage only)
+#define PERSIST_UNIT_MS     10       // hour slots count airtime in units of 10 ms (16 bits: up to 655 s)
 
 // What kind of identity a FairSource holds. `get pces.reserve.top` prints each with its label:
 // Key, Sndr, Chan, Type.
@@ -59,11 +69,16 @@ class SourceFairness {
     FairSource source;
     uint16_t demand[RESERVE_SLOTS];      // airtime of the floods it asked us to forward, per slot
     uint16_t forwarded[RESERVE_SLOTS];   // of that, what was let through
+    uint16_t hour_demand[PERSIST_SLOTS];      // the same per 5-minute slot, in PERSIST_UNIT_MS
+    uint16_t hour_forwarded[PERSIST_SLOTS];
   };
   Entry _entries[FAIR_SOURCES];
   uint8_t _open;                         // index of the open slot
   bool _started;
   uint32_t _slot_start_ms;
+  uint32_t _hour_total[PERSIST_SLOTS];   // every unscoped flood's airtime per 5-minute slot, in ms, tracked or not
+  uint8_t _hour_open;
+  uint32_t _hour_slot_start_ms;
 
   int find(const FairSource& source) const;
   int findOrAdd(const FairSource& source);
@@ -74,7 +89,7 @@ public:
   SourceFairness() { clear(); }
   void clear();
 
-  // Moves the window up to now. Call it often (every loop).
+  // Moves the window and the hour up to now. Call it often (every loop).
   void update(uint32_t now_ms);
 
   // Whether forwarding one more flood of est_ms airtime would take this source over its soft limit.
@@ -85,6 +100,11 @@ public:
   // for every unscoped flood after the decision, dropped ones too, so a held-back source can't clear
   // its record by being held back.
   void record(const FairSource& source, uint32_t est_ms, bool forwarded);
+
+  // Whether this source is persistent and forwarding one more flood of est_ms airtime would take
+  // what it was forwarded over the hour past PERSIST_CAP_PCT of the hour's unscoped airtime.
+  // Changes nothing.
+  bool overHourShare(const FairSource& source, uint32_t est_ms) const;
 
   int activeSources() const;       // sources with any demand in the window
   uint32_t totalDemand() const;
@@ -99,4 +119,15 @@ public:
   const FairSource& sourceAt(int index) const { return _entries[index].source; }
   uint32_t demandAt(int index) const;
   uint32_t forwardedAt(int index) const;
+
+  // The hour: every unscoped flood's airtime in the last twelve slots (ms), and per source its
+  // airtime asked and forwarded (ms), the slots it was active in, and whether it is persistent:
+  // active in at least PERSIST_MIN_SLOTS and asking for at least PERSIST_FLAG_PCT of the total.
+  uint32_t hourTotal() const;
+  uint32_t hourDemandAt(int index) const;
+  uint32_t hourForwardedAt(int index) const;
+  int hourActiveSlotsAt(int index) const;
+  bool persistentAt(int index) const;
+  // The rank-th persistent source by its hour demand (rank 0 = the largest), or -1.
+  int persistent(int rank) const;
 };

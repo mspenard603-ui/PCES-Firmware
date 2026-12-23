@@ -65,7 +65,7 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            6      // see loadLinkStatsPref
+#define PCES_PREF_BYTES            7      // see loadLinkStatsPref
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
@@ -415,14 +415,15 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
 
 // The PCES switches are saved in PCES_PREF_FILE, one byte each:
 //   [link stats on][load on][firmware updates on][TX LED on][airtime reserve %][reserve fairness on]
+//   [reserve persistent sources on]
 // Link stats, load and the TX LED default to on (flashing this firmware is the opt-in); firmware
-// updates default to off, the airtime reserve to 0 (off), its heavy-sources-first stage to on (it
-// only acts once the reserve is set). A shorter file (from an older build) leaves the missing switches at their
+// updates default to off, the airtime reserve to 0 (off), its heavy-sources-first stage and its
+// persistent sources to on (they only act once the reserve is set). A shorter file (from an older build) leaves the missing switches at their
 // defaults. The third byte is kept as read in a build without firmware updates, so switching
 // between builds doesn't change it. (The TX LED came after firmware updates: on pces-linkstats it
 // briefly sat in the third byte, in builds that were never released.)
 void MyMesh::loadLinkStatsPref() {
-  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1 };
+  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1 };
   if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
     File f = _fs->open(PCES_PREF_FILE, "r");
@@ -446,6 +447,7 @@ void MyMesh::loadLinkStatsPref() {
     reserve_pct = RESERVE_MAX_PCT;
   }
   reserve_fair_on = v[5] != 0;
+  reserve_persist_on = v[6] != 0;
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
@@ -469,6 +471,7 @@ void MyMesh::saveLinkStatsPref() {
     v[3] = tx_led_on ? 1 : 0;
     v[4] = reserve_pct;
     v[5] = reserve_fair_on ? 1 : 0;
+    v[6] = reserve_persist_on ? 1 : 0;
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -984,15 +987,23 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
     describeFloodSource(packet, &source);
     // With pces.reserve.fair off, the sources are still counted (for pces.reserve.top) but none is
     // treated as heavy: the reserve behaves as in 1.1.1.
-    bool heavy = reserve_fair_on && source_fairness.overLimit(source, est);
+    // A persistent source (steady all hour) over its share of the hour counts as heavy too.
+    bool over_hour = reserve_fair_on && reserve_persist_on && source_fairness.overHourShare(source, est);
+    bool over_minute = reserve_fair_on && source_fairness.overLimit(source, est);
+    bool heavy = over_minute || over_hour;
     ReserveVerdict verdict = airtime_reserve.checkUnscoped(reserve_pct, _prefs.airtime_factor, est, heavy);
     source_fairness.record(source, est, verdict == RESERVE_PASS);
+    if (verdict == RESERVE_DROP_HEAVY && over_hour) {
+      reserve_hour_held++;
+    }
     if (verdict != RESERVE_PASS) {
       const char* why = "channel";
       if (verdict == RESERVE_DROP_TX) {
         why = "own TX";
-      } else if (verdict == RESERVE_DROP_HEAVY) {
+      } else if (verdict == RESERVE_DROP_HEAVY && over_minute) {
         why = "heavy source";
+      } else if (verdict == RESERVE_DROP_HEAVY) {
+        why = "persistent source";
       }
       MESH_DEBUG_PRINTLN("allowPacketForward: unscoped flood dropped by the airtime reserve (%s)", why);
       return false;
@@ -1543,6 +1554,8 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       tx_led_on(true),
       reserve_pct(0),
       reserve_fair_on(true),
+      reserve_persist_on(true),
+      reserve_hour_held(0),
       tx_led_switchable(false),
       ota_pref_byte(0),
       next_busy_sample(0),
@@ -1940,6 +1953,7 @@ void MyMesh::clearStats() {
   resetStats();
   ((SimpleMeshTables *)getTables())->resetStats();
   airtime_reserve.clearCounters();   // pces.reserve.stats
+  reserve_hour_held = 0;             // pces.reserve.hour's held count (the hour itself is kept)
 }
 
 void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply) {
@@ -2052,6 +2066,48 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       strcpy(reply, "OK");
     } else {
       strcpy(reply, "Err - on or off");
+    }
+  } else if (strcmp(command, "get pces.reserve.persist") == 0) {
+    sprintf(reply, "> %s", reserve_persist_on ? "on" : "off");
+  } else if (memcmp(command, "set pces.reserve.persist ", 25) == 0) {
+    bool on;
+    if (parseOnOff(&command[25], &on)) {
+      reserve_persist_on = on;
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - on or off");
+    }
+  } else if (strcmp(command, "get pces.reserve.hour") == 0) {
+    // The persistent sources (up to three, the largest first): slots active of 12, share of the
+    // hour's unscoped airtime, and airtime asked / forwarded over the hour. held: floods dropped for
+    // being over their share of the hour since the restart. Worked out whatever the switches say,
+    // so it shows who would be held back. snprintf keeps it inside a remote CLI reply.
+    const size_t REPLY_SIZE = 160;
+    const int SHOWN = 3;
+    size_t used = snprintf(reply, REPLY_SIZE, "> held=%lu", (unsigned long)reserve_hour_held);
+    uint32_t total = source_fairness.hourTotal();
+    int shown = 0;
+    for (int rank = 0; rank < SHOWN && used < REPLY_SIZE; rank++) {
+      int index = source_fairness.persistent(rank);
+      if (index < 0) {
+        break;
+      }
+      char text[FAIR_TEXT_SIZE];
+      source_fairness.sourceAt(index).format(text);
+      uint32_t demand = source_fairness.hourDemandAt(index);
+      uint32_t tenths = 0;
+      if (total > 0) {
+        tenths = (uint32_t)((uint64_t)demand * 1000 / total);   // the share in tenths of a percent
+      }
+      used += snprintf(&reply[used], REPLY_SIZE - used, " %s %d/%d %lu.%lu%% %lu/%lums", text,
+                       source_fairness.hourActiveSlotsAt(index), PERSIST_SLOTS,
+                       (unsigned long)(tenths / 10), (unsigned long)(tenths % 10), (unsigned long)demand,
+                       (unsigned long)source_fairness.hourForwardedAt(index));
+      shown++;
+    }
+    if (shown == 0 && used < REPLY_SIZE) {
+      snprintf(&reply[used], REPLY_SIZE - used, " none persistent in the last hour");
     }
   } else if (strcmp(command, "get pces.reserve.stats") == 0) {
     // The counters since the restart. A remote CLI reply has room for 160 characters with its

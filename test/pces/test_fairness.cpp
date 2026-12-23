@@ -51,6 +51,41 @@ static ReserveVerdict offerReserve(AirtimeReserve& r, SourceFairness& f, uint8_t
   return verdict;
 }
 
+// As offer(), with the hour as well (MyMesh: a persistent source over its share of the hour is heavy).
+static bool offerHour(SourceFairness& f, const FairSource& source, bool heavy_first) {
+  bool heavy = f.overLimit(source, PACKET_MS) || f.overHourShare(source, PACKET_MS);
+  bool drop = heavy_first && heavy;
+  f.record(source, PACKET_MS, !drop);
+  return !drop;
+}
+
+// One hour of traffic, in 10-second steps: `lights` background floods each step from `crowd` light
+// sources taken in turn (one flood each per pass, more sources than the table holds), and the
+// steady sender every `steady_every_s` seconds (0: none). Returns the steady sender's floods
+// forwarded. heavy_first: the reserve in its heavy-sources-first stage throughout.
+static int hourOfTraffic(SourceFairness& f, uint32_t* now, const FairSource& steady, int steady_every_s,
+                         int crowd, bool heavy_first, int lights = 1) {
+  const int STEP_S = 10;
+  const int STEPS = 3600 / STEP_S;
+  static int next_light = 0;
+  int forwarded = 0;
+  for (int step = 0; step < STEPS; step++) {
+    *now += STEP_S * 1000;
+    f.update(*now);
+    for (int n = 0; n < lights; n++) {
+      FairSource light = sender((uint8_t)(next_light % 256), (uint8_t)(0x10 + next_light / 256));
+      next_light = (next_light + 1) % crowd;
+      offerHour(f, light, heavy_first);
+    }
+    if (steady_every_s > 0 && (step * STEP_S) % steady_every_s == 0) {
+      if (offerHour(f, steady, heavy_first)) {
+        forwarded++;
+      }
+    }
+  }
+  return forwarded;
+}
+
 // Brings the reserve's channel figure to about channel_ms in the last minute (decoded packets only).
 static void loadChannel(AirtimeReserve& r, uint32_t* now, uint32_t* rx, uint32_t channel_ms) {
   const int SECONDS = 55;
@@ -316,6 +351,107 @@ int main() {
       r.update(now, 0, 0);
       CHECK(offerReserve(r, f, 100, sender(0x01, 0x44)) == RESERVE_DROP_TX);
     }
+  }
+
+  // Persistent sources: a node advertising every 50 s among a crowd of 200 light sources (more
+  // than the table holds). Over an hour it is active in every 5-minute slot with about a sixth of
+  // the airtime, so it is persistent; the minute check alone never holds it back.
+  {
+    SourceFairness f;
+    uint32_t now = 1000;
+    f.update(now);
+    const FairSource steady = key(0xF0C9E7F4);
+    int passed = hourOfTraffic(f, &now, steady, 50, 200, false);
+    CHECK(passed == 72);                       // stage free: everything repeated
+    int index = f.persistent(0);
+    CHECK(index >= 0);
+    CHECK(f.sourceAt(index).sameAs(steady));   // kept in the table through the churn
+    CHECK(f.persistent(1) < 0);                // the light ones are not
+    // The hour is the last twelve slots with the open one, 55 to 60 minutes: an hour of traffic ending
+    // on a slot boundary has just lost its first slot (6 of the 72 floods) to the slot now open.
+    CHECK(f.hourActiveSlotsAt(index) >= PERSIST_SLOTS - 1);
+    CHECK(f.hourDemandAt(index) >= 66 * PACKET_MS);
+    CHECK(f.hourDemandAt(index) <= 72 * PACKET_MS);
+    CHECK(f.hourTotal() > f.hourDemandAt(index));
+    // The minute check never trips for it: one flood a minute is under the 1.5 s floor.
+    CHECK(!f.overLimit(steady, PACKET_MS));
+    CHECK(f.overHourShare(steady, PACKET_MS));   // its share of the hour does
+
+    // An hour in the heavy-sources-first stage: held to PERSIST_CAP_PCT of the hour's airtime
+    // (2 % of about 108 s: 2.16 s, 8 floods), and still persistent while held back (flagging goes
+    // by what it asked for, not what it got).
+    int held_passed = hourOfTraffic(f, &now, steady, 50, 200, true);
+    index = f.persistent(0);
+    CHECK(index >= 0);
+    CHECK(f.sourceAt(index).sameAs(steady));
+    uint32_t cap = f.hourTotal() * PERSIST_CAP_PCT / 100;
+    CHECK(f.hourForwardedAt(index) <= cap + PACKET_MS);
+    CHECK(held_passed >= 6);
+    CHECK(held_passed <= 10);
+    CHECK(f.hourDemandAt(index) >= 66 * PACKET_MS);
+
+    // An hour of silence: nothing left of the hour.
+    for (int m = 0; m < 65; m++) {
+      now += 60000;
+      f.update(now);
+    }
+    CHECK(f.hourTotal() == 0);
+    CHECK(f.persistent(0) < 0);
+    CHECK(!f.overHourShare(steady, PACKET_MS));
+  }
+
+  // A burst is not persistence: 40 floods inside one 5-minute slot, then quiet, among the same
+  // crowd. Plenty of the hour's airtime, but active in one slot of twelve.
+  {
+    SourceFairness f;
+    uint32_t now = 1000;
+    f.update(now);
+    const FairSource bursty = sender(0xAA, 0xF7);
+    for (int i = 0; i < 40; i++) {
+      now += 5000;
+      f.update(now);
+      offerHour(f, bursty, false);
+    }
+    hourOfTraffic(f, &now, bursty, 0, 200, false);
+    CHECK(f.persistent(0) < 0);
+    // Steady but small: one flood in each slot is active everywhere, yet on a busier mesh (about
+    // 1080 floods an hour) it is about 1 % of the hour, under PERSIST_FLAG_PCT. (On a mesh of about
+    // 370 floods an hour the same sender is 3.2 % and is persistent: 3 % is about 11 floods an hour.)
+    SourceFairness g;
+    now = 1000;
+    g.update(now);
+    const FairSource quiet = key(0x01020304);
+    hourOfTraffic(g, &now, quiet, 300, 600, false, 3);
+    int index = -1;
+    for (int i = 0; i < FAIR_SOURCES; i++) {
+      if (g.demandAt(i) > 0 || g.hourDemandAt(i) > 0) {
+        if (g.sourceAt(i).sameAs(quiet)) {
+          index = i;
+        }
+      }
+    }
+    CHECK(index >= 0);
+    CHECK(g.hourActiveSlotsAt(index) >= PERSIST_MIN_SLOTS);
+    CHECK(!g.persistentAt(index));
+  }
+
+  // Through the reserve: a persistent source passes untouched while the channel is under half the
+  // hard limit, and is held back above it.
+  {
+    SourceFairness f;
+    uint32_t now = 1000;
+    f.update(now);
+    const FairSource steady = key(0xF0C9E7F4);
+    hourOfTraffic(f, &now, steady, 50, 200, false);
+    CHECK(f.overHourShare(steady, PACKET_MS));
+    AirtimeReserve r;
+    uint32_t rx = 0;
+    r.update(now, 0, rx);
+    loadChannel(r, &now, &rx, 5000);        // about 8 % busy: under half of reserve 60's 40 %
+    bool heavy = f.overLimit(steady, PACKET_MS) || f.overHourShare(steady, PACKET_MS);
+    CHECK(r.checkUnscoped(60, AF_DEFAULT, PACKET_MS, heavy) == RESERVE_PASS);
+    loadChannel(r, &now, &rx, 15000);       // about 27 % busy: past half the hard limit
+    CHECK(r.checkUnscoped(60, AF_DEFAULT, PACKET_MS, heavy) == RESERVE_DROP_HEAVY);
   }
 
   if (fails == 0) {
