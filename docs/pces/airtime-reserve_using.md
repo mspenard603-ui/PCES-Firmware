@@ -170,8 +170,9 @@ Two things to notice:
 
 Two safety rules:
 
-- **A minimum.** Every source may always use 1.5 s of airtime a minute, about 6 short floods. If the
-  others were nearly silent (1 flood each), twice their average would be just 2 floods; A still gets 6.
+- **A minimum.** Every source may always use 1.5 s of airtime a minute (i.e., a floor of 1500ms), about 6 short floods. If the
+  others were nearly silent twice their average would be effectively 0. Therefore, a floor is needed. This way A still gets 6
+  of the 40 floods it asked for.
 - **Alone, no soft limit.** A source with no others to compare with is never held back. Until the hard limit is hit.
 
 The soft limits are counted in airtime rather than floods, because a long packet costs several times a short
