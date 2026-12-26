@@ -2086,8 +2086,10 @@ receives anyway, and answers an anonymous request with the table.</p>
   adverts only so far.</li>
 <li><code>W</code>: sample weight aged to the moment of the answer (half-life 48 h), × 4, saturating at 65535.
   <code>mean</code>, <code>sd</code>: SNR in dB × 4. <code>rssi</code>: −128 when there is none. <code>n</code>: samples ever, saturating.</li>
-<li>At most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones; with echo counts, 9 and</li>
-<li>A full table (32 entries) takes 3 or 4 requests. Page on by the entries received.</li>
+<li>At most 160 bytes, so that it fits one companion frame at the requester (176 bytes: a 2-byte push
+  header, then the answer padded to 16-byte cipher blocks): 10 entries with 4-byte prefixes, 11 with
+  2-byte ones; with echo counts, 8 and 10. A full table (32 entries) takes 3 or 4 requests. Page on by
+  the entries received.</li>
 </ul>
 <h2 id="7-channel-load-0x1d-pces-firmware-provisional">7. Channel load <code>0x1D</code> (PCES firmware) <em>provisional</em></h2>
 <p>A PCES firmware repeater keeps a history of how busy it and its channel are, and answers an
