@@ -1350,6 +1350,11 @@ legacy neighbor table is not touched.</p>
 <td>u16</td>
 <td>samples ever, saturating</td>
 </tr>
+<tr>
+<td>echoes</td>
+<td>u16</td>
+<td>of those, flood copies naming this repeater just before the neighbor, saturating</td>
+</tr>
 </tbody>
 </table>
 <p>Each sample x at time t, half-life H = 48 h:</p>
@@ -1390,13 +1395,19 @@ one can make a repeater answer by flood.</p>
 [uptime h u16][entries total u8][offset u8][count u8]          17 bytes
 + count × [key prefix_len bytes][kind u8][W×4 u16][mean×4 int8][sd×4 u8][rssi int8 dBm]
           [age min u16][n u16]                                  prefix_len + 10 bytes
++ count × [echoes u16], only with flags bit 2                   2 bytes
 </code></pre>
 <ul>
 <li><code>tag</code>: the request's timestamp, as in the stock answers.</li>
 <li><code>W</code> aged to the moment of the answer, × 4, saturating at 65535. <code>rssi</code> −128: none yet.</li>
-<li><code>flags</code>: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full.</li>
-<li>A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones. A
-  full table takes 3 or 4 requests (<code>offset</code>).</li>
+<li><code>flags</code>: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full; bit 2,
+  each entry's echo count follows the entries, in the same order (this firmware always sets it).</li>
+<li><code>echoes</code>: of the entry's <code>n</code>, the flood copies whose path names this repeater just before the
+  neighbor (the neighbor relayed this repeater's own copy back to it), saturating. A requester that
+  doesn't know bit 2 reads the entries as before and ignores the bytes after them.</li>
+<li>A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones; with
+  the echo counts 9 and 10. A full table takes 3 or 4 requests (<code>offset</code>): page on by the entries
+  received.</li>
 </ul>
 <h2 id="advert-marker">Advert Marker</h2>
 <p>With link stats on, the repeater's adverts carry FEATURE 1 bytes. Stock firmware parses and 

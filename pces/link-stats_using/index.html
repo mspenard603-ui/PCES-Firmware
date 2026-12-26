@@ -1248,8 +1248,8 @@ advert): <code>set pces.linkstats off</code>.</p>
 <h2 id="2-example-output">2. Example Output</h2>
 <p>Log in as admin (remotely or over USB) and send <code>linkstats</code>. An example (the numbers here are
 illustrative):</p>
-<pre><code>6 links: key SNR/sd dB, w=weight, age
-F7C3 +9.5/1.2 w41 3m
+<pre><code>6 links: key SNR/sd dB, w=weight, age, e=echoes
+F7C3 +9.5/1.2 w41 3m e12
 44FC +4.0/2.1 w17 12m
 6E? -3.5/1.8 w6 1h
 A855 +1.0/3.4 w2 9h
@@ -1295,6 +1295,11 @@ one neighbor, most measured first:</p>
 <td>age</td>
 <td><code>3m</code></td>
 <td>time since the last packet from it (<code>m</code> minutes, <code>h</code> hours, <code>d</code> days)</td>
+</tr>
+<tr>
+<td>e</td>
+<td><code>e12</code></td>
+<td>echoes: copies of floods this repeater had relayed, which the neighbor relayed back to it (left out when 0)</td>
 </tr>
 </tbody>
 </table>
@@ -1363,6 +1368,13 @@ recent packets; a weight of 1 or 2 is one or two packets, too few to trust the a
 and eventually gives its place to a new one.</p>
 </li>
 <li>
+<p><strong>Echoes.</strong> A neighbor that relays this repeater's own copy of a flood sends it back here: the path
+names this repeater just before the neighbor. Such a copy is a duplicate this repeater drops, but it
+still costs receive airtime. A neighbor whose packets are mostly echoes, or duplicates of what another
+neighbor already brought, adds little here. The count is since the last restart. With 1-byte path hashes
+a node sharing this repeater's hash is counted as it.</p>
+</li>
+<li>
 <p><strong>One direction only.</strong> The table measures the neighbor → this repeater direction. The other direction
 is in the neighbor's own table, if it runs PCES firmware too; a PCES server combines the two.</p>
 </li>
@@ -1386,9 +1398,9 @@ is in the neighbor's own table, if it runs PCES firmware too; a PCES server comb
 <p>Typed at the USB serial console, <code>linkstats</code> lists every neighbor, with its RSSI and sample count. For
 example (illustrative numbers):</p>
 <pre><code>link stats: 6 of 32, half-life 48h
-F7C3    snr +9.5 sd 1.2 w 41 rssi -98 n 212 age 3m
-44FC    snr +4.0 sd 2.1 w 17 rssi -109 n 64 age 12m
-CF01    snr +6.0 sd 0.0 w 1 rssi 0 n 1 age 2h advert
+F7C3    snr +9.5 sd 1.2 w 41 rssi -98 n 212 echo 12 age 3m
+44FC    snr +4.0 sd 2.1 w 17 rssi -109 n 64 echo 0 age 12m
+CF01    snr +6.0 sd 0.0 w 1 rssi 0 n 1 echo 0 age 2h advert
 </code></pre>
 <table>
 <thead>
@@ -1413,6 +1425,10 @@ CF01    snr +6.0 sd 0.0 w 1 rssi 0 n 1 age 2h advert
 <tr>
 <td><code>n</code></td>
 <td>packets ever counted from it (the weight fades, this doesn't)</td>
+</tr>
+<tr>
+<td><code>echo</code></td>
+<td>of those, this repeater's own floods relayed back by it</td>
 </tr>
 <tr>
 <td><code>advert</code></td>

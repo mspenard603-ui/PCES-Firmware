@@ -840,6 +840,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#46-link-data-exchange-ops-4-and-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Link-data exchange (ops 4 and 5)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1344,6 +1355,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#46-link-data-exchange-ops-4-and-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Link-data exchange (ops 4 and 5)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1510,7 +1532,7 @@
 <h1 id="pces-protocol-specification">PCES protocol specification</h1>
 <p>Every packet PCES defines or uses, byte by byte. What PCES is and how it computes paths:
 <a href="../PCES_about/">PCES_about.md</a>.</p>
-<p>Status 2026-11-30. Master copy: the Commsol repository. A copy is kept in the PCES-Firmware
+<p>Status 2026-12-25. Master copy: the Commsol repository. A copy is kept in the PCES-Firmware
 repository and synced by hand.</p>
 <h2 id="1-conventions">1. Conventions</h2>
 <ul>
@@ -1550,6 +1572,13 @@ repository and synced by hand.</p>
 <td>client → PCES server</td>
 <td>logged-in client (a blank login will do)</td>
 <td>4</td>
+</tr>
+<tr>
+<td>Link-data exchange (<code>0xC5</code> ops 4, 5)</td>
+<td><code>REQ</code> / <code>RESPONSE</code> (binary request)</td>
+<td>PCES server → PCES server</td>
+<td>logged-in client (a blank login will do)</td>
+<td>4.6</td>
 </tr>
 <tr>
 <td>Way back (PATH)</td>
@@ -1634,8 +1663,8 @@ forward an advert on its signature and hop rules only.</p>
 </tr>
 <tr>
 <td><code>0x0020</code></td>
-<td>reserved: PCES server link-data exchange (draft)</td>
-<td>request <code>0xC5</code>, ops <code>0x04</code>–<code>0x05</code></td>
+<td>a PCES server offering the link-data exchange</td>
+<td>request <code>0xC5</code>, ops <code>0x04</code>–<code>0x05</code> (section 4.6)</td>
 </tr>
 <tr>
 <td><code>0x0040</code>–<code>0x0080</code></td>
@@ -1655,6 +1684,10 @@ forward an advert on its signature and hop rules only.</p>
 <tr>
 <td><code>0xC502</code></td>
 <td>a PCES station's repeater identity</td>
+</tr>
+<tr>
+<td><code>0xC522</code></td>
+<td>a PCES station's repeater identity with the exchange on</td>
 </tr>
 <tr>
 <td><code>0xC503</code></td>
@@ -1716,6 +1749,16 @@ any request.</p>
 <td>PATH BOTH WAYS</td>
 <td>as PATH</td>
 </tr>
+<tr>
+<td><code>0x04</code></td>
+<td>EXCHANGE INFO</td>
+<td><code>[exchange version u8]</code> (section 4.6)</td>
+</tr>
+<tr>
+<td><code>0x05</code></td>
+<td>SAMPLES SINCE</td>
+<td><code>[exchange version u8][since seq u32][max records u8]</code> (section 4.6)</td>
+</tr>
 </tbody>
 </table>
 <ul>
@@ -1766,7 +1809,19 @@ any request.</p>
 </tr>
 <tr>
 <td>9</td>
-<td>unsupported version or op</td>
+<td>unsupported version or op (also: the exchange is off on this server)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>exchange: not an approved peer (retired 2026-12-15; read it from older servers, never send it)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>exchange: unsupported exchange version</td>
+</tr>
+<tr>
+<td>12</td>
+<td>exchange: busy, the export budget is spent</td>
 </tr>
 </tbody>
 </table>
@@ -1842,6 +1897,152 @@ response       &lt;tag 4 bytes&gt; 01 01 00 50 1D 02 02 3A 7D B4 1E
                flags 0x02 (ends at the answering station); 2 hops: 3A7D, B41E
 </code></pre>
 <p>A packet from <code>3A7D</code>'s side reaches the station as <code>3A7D → B41E →</code> the station.</p>
+<h3 id="46-link-data-exchange-ops-4-and-5">4.6 Link-data exchange (ops 4 and 5)</h3>
+<p>PCES servers copy each other's link <strong>measurements</strong> (not scores), and each scores what it copies
+by its own rules. B is the server answering, A the one copying. Design and reasons:
+<code>docs/pces-exchange.md</code> in the Commsol repository.</p>
+<p><strong>Access.</strong> As for every <code>0xC5</code> request (4.1): A logs in to B's repeater identity, a blank password
+will do, and asks. The export is <strong>public</strong>: any PCES client may copy B's records. Approval is
+A's side only: A copies from, and counts the records of, the servers its admin approved, and
+needn't be approved by them. A server offers the exchange while marker bit <code>0x0020</code> is set
+(section 3). With the exchange off, ops 4 and 5 are answered status 9, as by a server without it.</p>
+<p><strong>Exchange version.</strong> Every exchange request carries its own version byte after the op, and every
+answer repeats it (version 1 below). A server that doesn't speak the version asked for answers
+status 11 with one data byte, the highest version it speaks; ask again in that version, or stop.</p>
+<pre><code>request    [0xC5][version = 1][op][exchange version = 1] + op data
+response   [version = 1][op][status][exchange version = 1] + data
+</code></pre>
+<p>Status 6 (bad request) and 9 (exchange off or unknown) answers are 3 bytes, without the exchange
+version byte. Answers are padded to the 16-byte cipher block: read them as self-delimiting.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Data after the 4-byte head</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>the op's data, below</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>[highest exchange version spoken u8]</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>[seconds u16]</code> until B answers again; ask then (not a failure)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>EXCHANGE INFO (op 4) answer:</strong></p>
+<pre><code>[epoch u16][newest seq u32][oldest seq u32][window h u16][records held u32][flags u8]      17 bytes
+</code></pre>
+<ul>
+<li><code>epoch</code>: changes whenever B's sequence numbers start again (new database, reset). A seeing a new
+  epoch drops everything it copied from B and starts again from the beginning.</li>
+<li><code>newest seq</code>, <code>oldest seq</code>: the records B can still send. <code>window</code>: hours kept (168).</li>
+<li><code>flags</code> bit 0: B is <strong>not relaying</strong> (mode monitor or no_tx). B's own links still come, but A
+  uses B only as a path's end, never as a hop through it.</li>
+</ul>
+<p><strong>SAMPLES SINCE (op 5):</strong> request <code>since</code> = the last <code>next seq</code> received, <code>0</code> for the beginning;
+<code>max records</code> 1 to 7. Answer:</p>
+<pre><code>[epoch u16][base time u32][next seq u32][flags u8][count u8] + count × record (20 bytes)  12 + 20 × count
+</code></pre>
+<ul>
+<li><code>base time</code>: Unix seconds; each reading's time is given in minutes before it.</li>
+<li><code>next seq</code>: the <code>since</code> for the next request.</li>
+<li><code>flags</code>: bit 0 more records follow (ask again); bit 1 a <strong>gap</strong>: records after <code>since</code> were gone
+  before A got them (never set for <code>since</code> = 0); bit 2 B is not relaying.</li>
+<li>7 records is the most a MeshCore response carries: 4 (tag) + 4 + 12 + 7 × 20 = 160 bytes.</li>
+</ul>
+<p><strong>Records.</strong> Nodes are 4-byte public key prefixes. B names itself by its repeater key. <code>from</code> is the
+node that sent, <code>to</code> the node that heard it. Records are told apart by their first byte, the kind.</p>
+<p>Reading record, kinds 0 to 3:</p>
+<pre><code>[kind u8][k u8][tag u32][from 4][to 4][SNR int8 x4][age min u16][odds u8][route u16]       20 bytes
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Reading</th>
+<th><code>tag</code></th>
+<th><code>route</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>a hop of another node's TRACE that B overheard</td>
+<td>the TRACE's tag</td>
+<td>hash</td>
+</tr>
+<tr>
+<td>1</td>
+<td>B receiving a copy of another node's TRACE (<code>to</code> = B)</td>
+<td>the TRACE's tag</td>
+<td>hash</td>
+</tr>
+<tr>
+<td>2</td>
+<td>B's averaged receptions of a neighbor; sent again when the value changes</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>one row of a neighbor table B fetched</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>k</code>: readings the record stands for (1 to 255).</li>
+<li><code>odds</code>: B's confidence, 0 to 255 for 0 to 1, that short hop hashes were placed on the nodes named;
+  255 when there was nothing to place.</li>
+<li><code>route</code>: the first 2 bytes (little-endian) of SHA-256 over the trace route's hop hashes, upper-case
+  hex joined by single spaces. A applies its once-per-hour-per-route cap with it.</li>
+</ul>
+<p>Day record, kind 4: B's <strong>own</strong> traces, one direction, one closed UTC day, merged:</p>
+<pre><code>[kind = 4][day u16][from 4][to 4][k u16][mean SNR int8 x4][spread u8 x4][first u16][last u16][odds u8]   20 bytes
+</code></pre>
+<ul>
+<li><code>day</code>: UTC days since 1970-01-01. Sent once the day has ended.</li>
+<li><code>k</code>: readings merged. <code>spread</code>: their standard deviation in dB × 4 (255 = 63.75 dB or more).</li>
+<li><code>first</code>, <code>last</code>: minute of the day (0 to 1439) of the oldest and the newest reading.</li>
+<li><code>odds</code>: the lowest of the merged readings'.</li>
+</ul>
+<p><strong>What B sends:</strong> only its own measurements: never records copied from a peer, never data from an
+Internet observer. Only readings B counts itself (not from before it cleared a node's data or purged
+a link). The last 7 days, each record once, numbered in the order it entered.</p>
+<p><strong>Rules for A:</strong></p>
+<ul>
+<li><strong>Duplicates:</strong> a reading with a TRACE tag counts once per tag + direction, whoever sent it (A
+  itself, or several peers). A keeps the tag of every TRACE it sends: B overhears A's own traces and
+  sends them back as kind 0 / 1, and A skips them. A day record replaces an earlier one for the same
+  peer, direction and day. On a direction and day a peer's day record covers, A leaves out its own
+  overheard copies of that direction (they are the peer's traces, already in its record).</li>
+<li><strong>Weight:</strong> A counts a peer's readings under their own source, times a trust factor its admin
+  sets per peer, and never lets them alone mark a link as established by others' traffic.</li>
+<li><strong>Air:</strong> requests go <strong>direct</strong> on a stored route, never flooded. A round (login, INFO, SAMPLES
+  SINCE until no more) every few hours per peer, a few requests an hour in all (Commsol: 6). On no
+  answer, back off (Commsol: 10 min, doubling to 6 h).</li>
+<li><strong>B's budget:</strong> B answers at most so many record-carrying requests an hour from all clients
+  together (Commsol: 30) and answers status 12 beyond it.</li>
+</ul>
+<p><strong>Worked example.</strong> A asks for records from the beginning; B holds one record:</p>
+<pre><code>request    C5 01 05 01 00 00 00 00 07
+           type C5, version 1, SAMPLES SINCE, exchange version 1, since 0, max 7 records
+response   &lt;tag 4 bytes&gt; 01 05 00 01 E5 FE 60 AC 23 6B 01 00 00 00 00 01
+           01 01 4D 3C 2B 1A F7 C3 E1 10 C7 F6 83 C6 2F 05 00 E6 0A 88
+           version 1, SAMPLES SINCE, ok, exchange version 1; epoch 0xFEE5; base time 0x6B23AC60;
+           next seq 1; flags 0 (no more); 1 record:
+           kind 1 (B received a TRACE copy), k 1, tag 0x1A2B3C4D, from F7C3E110, to C7F683C6 (B),
+           SNR 0x2F = 47 / 4 = +11.75 dB, age 5 min, odds 0xE6 = 230 (0.90), route hash 0x880A
+</code></pre>
+<p>Busy: <code>01 05 0C 01 F2 02</code> (status 12, ask again in 0x02F2 = 754 s). Exchange off: <code>01 04 09</code>.</p>
 <h2 id="5-way-back-stock-path-packet">5. Way back (stock PATH packet)</h2>
 <p>Not a new packet: a client that installs a PATH BOTH WAYS route can teach the far end its reverse.
 It sends one stock MeshCore <code>PATH</code> packet (<code>createPathReturn</code>, the packet firmware sends to teach a
@@ -1871,16 +2072,22 @@ receives anyway, and answers an anonymous request with the table.</p>
 [uptime h u16][entries total u8][offset u8][count u8]                                17 bytes
 + count × [key prefix_len bytes][kind u8][W×4 u16][mean×4 int8][sd×4 u8][rssi int8 dBm]
           [age min u16][n u16]                                                       prefix_len + 10 bytes
++ count × [echoes u16], only with flags bit 2                                        2 bytes
 </code></pre>
 <ul>
 <li><code>tag</code>: the request's timestamp. <code>clock</code>: the repeater's RTC time.</li>
-<li><code>flags</code>: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full.</li>
+<li><code>flags</code>: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full; bit 2,
+  each entry's echo count follows the entries, in the same order.</li>
+<li><code>echoes</code>: of the entry's <code>n</code>, the flood copies whose path names this repeater just before the
+  neighbor: the neighbor relayed this repeater's own copy back to it. Saturating. With 1-byte
+  hashes, another node with this repeater's hash is counted as it. A requester that doesn't know
+  bit 2 reads the entries as before and ignores the bytes after them.</li>
 <li><code>kind</code>: bits 0–1, hash width − 1 (unresolved key); bit 2, resolved to a key prefix; bit 3, from
   adverts only so far.</li>
 <li><code>W</code>: sample weight aged to the moment of the answer (half-life 48 h), × 4, saturating at 65535.
   <code>mean</code>, <code>sd</code>: SNR in dB × 4. <code>rssi</code>: −128 when there is none. <code>n</code>: samples ever, saturating.</li>
-<li>At most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones. A full table (32
-  entries) takes 3 or 4 requests.</li>
+<li>At most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones; with echo counts, 9 and</li>
+<li>A full table (32 entries) takes 3 or 4 requests. Page on by the entries received.</li>
 </ul>
 <h2 id="7-channel-load-0x1d-pces-firmware-provisional">7. Channel load <code>0x1D</code> (PCES firmware) <em>provisional</em></h2>
 <p>A PCES firmware repeater keeps a history of how busy it and its channel are, and answers an
@@ -2010,7 +2217,8 @@ path, never flooded. Admin login only.</p>
 <li>link stats: a full table at most once a day per repeater, pages a minute apart;</li>
 <li>load: at most once an hour per repeater;</li>
 <li>Commsol: at most 6 firmware requests an hour in all;</li>
-<li>PCES server: at most 5 a minute per client.</li>
+<li>PCES server: at most 5 a minute per client;</li>
+<li>exchange: a few requests an hour in all (Commsol: 6), direct only (section 4.6).</li>
 <li>Time out like any MeshCore request: a node that doesn't know a request type never replies.</li>
 </ul>
 <h2 id="10-version-history">10. Version history</h2>
@@ -2045,6 +2253,22 @@ path, never flooded. Admin login only.</p>
 <tr>
 <td>2026-11-30</td>
 <td>PATH flags bit 2, stale leg; fresh links searched first</td>
+</tr>
+<tr>
+<td>2026-12-15</td>
+<td><code>0xC5</code> ops 4 and 5, link-data exchange (exchange version 1); marker bit <code>0x20</code>; statuses 10–12</td>
+</tr>
+<tr>
+<td>2026-12-15</td>
+<td>exchange export public: status 10 retired; status 12 busy with a wait time</td>
+</tr>
+<tr>
+<td>2026-12-16</td>
+<td>exchange: A skips a peer's copies of its own traces (by TRACE tag)</td>
+</tr>
+<tr>
+<td>2026-12-25</td>
+<td>link stats <code>0x1C</code>: echo counts after the entries (flags bit 2), still version 1</td>
 </tr>
 </tbody>
 </table>
