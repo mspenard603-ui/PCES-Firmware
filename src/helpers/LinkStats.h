@@ -35,13 +35,14 @@ struct LinkStatEntry {
   float    rssi;                 // dBm
   uint32_t t_last;               // clock time of the last sample; 0 marks an empty slot
   uint16_t n;                    // samples ever taken, saturating
+  uint16_t echoes;               // of those, copies of floods this repeater had relayed, saturating
 };
 
 class LinkStats {
   LinkStatEntry _e[MAX_LINK_STATS];
   bool _was_full;
 
-  void addSample(const uint8_t* key, uint8_t key_len, bool resolved, bool from_advert,
+  void addSample(const uint8_t* key, uint8_t key_len, bool resolved, bool from_advert, bool echo,
                  float snr, bool has_rssi, float rssi, uint32_t now);
   LinkStatEntry* findEntryFor(const uint8_t* key, uint8_t len, bool resolved);
   void mergeShorterEntriesInto(LinkStatEntry* e, uint32_t now);
@@ -52,8 +53,11 @@ public:
   void clear();
 
   // A relayed packet heard from a neighbor. `key` is the neighbor's public key prefix when
-  // `resolved` (4 bytes used), otherwise the path hash as heard (1 to 3 bytes).
-  void addPacket(const uint8_t* key, uint8_t key_len, bool resolved, float snr, float rssi, uint32_t now);
+  // `resolved` (4 bytes used), otherwise the path hash as heard (1 to 3 bytes). `echo`: a flood
+  // whose path names this repeater just before the neighbor, i.e. the neighbor relayed this
+  // repeater's own copy back to it (counted in `echoes`).
+  void addPacket(const uint8_t* key, uint8_t key_len, bool resolved, float snr, float rssi, uint32_t now,
+                 bool echo = false);
 
   // A zero-hop advert from a neighbor (repeater or room server). SNR only: the advert may be
   // handled after a receive delay, when the radio's last RSSI belongs to another packet.
@@ -76,8 +80,11 @@ public:
   // most `count` of them, while they fit in `dest_max` bytes. Each entry:
   //   [key, prefix_len bytes][kind][W x4, u16][mean SNR x4, int8][sd x4, u8][rssi, int8]
   //   [age in minutes, u16][n, u16]
+  // With `with_echoes`, the entries are followed by one [echoes, u16] per entry written, in the same
+  // order, and room for it is kept (ECHO_SIZE bytes an entry).
   // Returns the bytes written; *n_out is set to the number of entries written.
   int encode(uint8_t* dest, int dest_max, uint8_t offset, uint8_t count, uint8_t prefix_len,
-             uint32_t now, uint8_t* n_out) const;
+             uint32_t now, uint8_t* n_out, bool with_echoes = false) const;
   static int entrySize(uint8_t prefix_len) { return prefix_len + 10; }
+  static const int ECHO_SIZE = 2;
 };

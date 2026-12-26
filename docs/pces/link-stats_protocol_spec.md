@@ -73,6 +73,7 @@ legacy neighbor table is not touched.
 | rssi | float | RSSI, dBm, weighted mean (adverts carry no RSSI here) |
 | t_last | u32 | RTC time of the last sample |
 | n | u16 | samples ever, saturating |
+| echoes | u16 | of those, flood copies naming this repeater just before the neighbor, saturating |
 
 Each sample x at time t, half-life H = 48 h:
 
@@ -127,13 +128,19 @@ Data sequencing after MeshCore's 4-byte timestamp:
 [uptime h u16][entries total u8][offset u8][count u8]          17 bytes
 + count × [key prefix_len bytes][kind u8][W×4 u16][mean×4 int8][sd×4 u8][rssi int8 dBm]
           [age min u16][n u16]                                  prefix_len + 10 bytes
++ count × [echoes u16], only with flags bit 2                   2 bytes
 ```
 
 - `tag`: the request's timestamp, as in the stock answers.
 - `W` aged to the moment of the answer, × 4, saturating at 65535. `rssi` −128: none yet.
-- `flags`: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full.
-- A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones. A
-  full table takes 3 or 4 requests (`offset`).
+- `flags`: bit 0, link stats on (always 1 in an answer); bit 1, the table has been full; bit 2,
+  each entry's echo count follows the entries, in the same order (this firmware always sets it).
+- `echoes`: of the entry's `n`, the flood copies whose path names this repeater just before the
+  neighbor (the neighbor relayed this repeater's own copy back to it), saturating. A requester that
+  doesn't know bit 2 reads the entries as before and ignores the bytes after them.
+- A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones; with
+  the echo counts 9 and 10. A full table takes 3 or 4 requests (`offset`): page on by the entries
+  received.
 
 ## Advert Marker
 

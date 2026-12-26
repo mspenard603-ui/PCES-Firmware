@@ -122,6 +122,39 @@ int main() {
     NEAR(l[0]->mean, (0.5 * 8 + 12) / 1.5, 1e-3);
   }
 
+  // echoes: counted with the samples, kept when entries are pooled, and sent after the entries
+  {
+    LinkStats le;
+    const uint8_t mr[4] = {0x3C, 0x5B, 0x31, 0xF3};
+    for (int i = 0; i < 7; i++) le.addPacket(mr, 4, true, 9, -91, t, i < 3);
+    le.addPacket(mr, 2, false, 9, -91, t, true);   // its 2-byte hash: pooled into the key entry
+    const LinkStatEntry* one[MAX_LINK_STATS];
+    CHECK(le.sorted(one, MAX_LINK_STATS, t) == 1);
+    CHECK(one[0]->n == 8);
+    CHECK(one[0]->echoes == 4);
+
+    uint8_t out[200];
+    uint8_t wrote = 0;
+    int plain = le.encode(out, 150, 0, 10, 4, t, &wrote);
+    CHECK(wrote == 1 && plain == LinkStats::entrySize(4));
+    int with = le.encode(out, 150, 0, 10, 4, t, &wrote, true);
+    CHECK(wrote == 1 && with == LinkStats::entrySize(4) + LinkStats::ECHO_SIZE);
+    uint16_t echoes_sent;
+    memcpy(&echoes_sent, &out[LinkStats::entrySize(4)], 2);
+    CHECK(echoes_sent == 4);
+
+    // room for the echo counts: 150 bytes take 10 plain entries of 14 bytes, but 9 with echoes
+    LinkStats many;
+    for (int k = 0; k < 20; k++) {
+      uint8_t key[4] = {(uint8_t)(0x10 + k), 0x01, 0x02, 0x03};
+      many.addPacket(key, 4, true, 1, -100, t, k % 2 == 0);
+    }
+    many.encode(out, 150, 0, 255, 4, t, &wrote);
+    CHECK(wrote == 10);
+    int len9 = many.encode(out, 150, 0, 255, 4, t, &wrote, true);
+    CHECK(wrote == 9 && len9 == 9 * (LinkStats::entrySize(4) + LinkStats::ECHO_SIZE));
+  }
+
   // the CLI's own ages: an RTC that is not set (0) records nothing
   LinkStats lz;
   lz.addPacket(ka, 4, true, 1, -1, 0);

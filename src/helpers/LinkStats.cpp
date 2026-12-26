@@ -47,6 +47,8 @@ static void poolEntries(LinkStatEntry* into, LinkStatEntry* from, uint32_t now) 
   }
   uint32_t n = (uint32_t)into->n + from->n;
   into->n = n > 0xFFFF ? 0xFFFF : (uint16_t)n;
+  uint32_t echoes = (uint32_t)into->echoes + from->echoes;
+  into->echoes = echoes > 0xFFFF ? 0xFFFF : (uint16_t)echoes;
   into->t_last = now;
 
   memset(from, 0, sizeof(*from));
@@ -194,15 +196,16 @@ LinkStatEntry* LinkStats::freeSlot(uint32_t now) {
   return weakest;
 }
 
-void LinkStats::addPacket(const uint8_t* key, uint8_t key_len, bool resolved, float snr, float rssi, uint32_t now) {
-  addSample(key, key_len, resolved, false, snr, true, rssi, now);
+void LinkStats::addPacket(const uint8_t* key, uint8_t key_len, bool resolved, float snr, float rssi, uint32_t now,
+                          bool echo) {
+  addSample(key, key_len, resolved, false, echo, snr, true, rssi, now);
 }
 
 void LinkStats::addAdvert(const uint8_t* pub_key, float snr, uint32_t now) {
-  addSample(pub_key, LINK_KEY_SIZE, true, true, snr, false, 0.0f, now);
+  addSample(pub_key, LINK_KEY_SIZE, true, true, false, snr, false, 0.0f, now);
 }
 
-void LinkStats::addSample(const uint8_t* key, uint8_t key_len, bool resolved, bool from_advert,
+void LinkStats::addSample(const uint8_t* key, uint8_t key_len, bool resolved, bool from_advert, bool echo,
                           float snr, bool has_rssi, float rssi, uint32_t now) {
   if (now == 0 || key_len == 0) {
     return;   // without a clock time no age can be kept
@@ -261,6 +264,9 @@ void LinkStats::addSample(const uint8_t* key, uint8_t key_len, bool resolved, bo
   e->t_last = now;
   if (e->n < 0xFFFF) {
     e->n++;
+  }
+  if (echo && e->echoes < 0xFFFF) {
+    e->echoes++;
   }
   mergeShorterEntriesInto(e, now);
 }
@@ -323,7 +329,7 @@ static void putU16(uint8_t* dest, int* pos, uint16_t v) {
 }
 
 int LinkStats::encode(uint8_t* dest, int dest_max, uint8_t offset, uint8_t count, uint8_t prefix_len,
-                      uint32_t now, uint8_t* n_out) const {
+                      uint32_t now, uint8_t* n_out, bool with_echoes) const {
   if (prefix_len < 1) {
     prefix_len = 1;
   }
@@ -335,9 +341,14 @@ int LinkStats::encode(uint8_t* dest, int dest_max, uint8_t offset, uint8_t count
   int total = sorted(list, MAX_LINK_STATS, now);
   int pos = 0;
   uint8_t written = 0;
+  int room_per_entry = entrySize(prefix_len);
+  if (with_echoes) {
+    room_per_entry += ECHO_SIZE;   // its echo count goes after all the entries
+  }
+  int used_by_echoes = 0;
 
   for (int i = offset; i < total && written < count; i++) {
-    if (pos + entrySize(prefix_len) > dest_max) {
+    if (pos + used_by_echoes + room_per_entry > dest_max) {
       break;
     }
     const LinkStatEntry& e = *list[i];
@@ -361,6 +372,15 @@ int LinkStats::encode(uint8_t* dest, int dest_max, uint8_t offset, uint8_t count
     putU16(dest, &pos, age_min > 65535 ? 65535 : (uint16_t)age_min);
     putU16(dest, &pos, e.n);
     written++;
+    if (with_echoes) {
+      used_by_echoes += ECHO_SIZE;
+    }
+  }
+
+  if (with_echoes) {
+    for (int k = 0; k < written; k++) {
+      putU16(dest, &pos, list[offset + k]->echoes);
+    }
   }
 
   if (n_out != NULL) {

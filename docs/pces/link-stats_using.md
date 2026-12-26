@@ -30,8 +30,8 @@ Log in as admin (remotely or over USB) and send `linkstats`. An example (the num
 illustrative):
 
 ```
-6 links: key SNR/sd dB, w=weight, age
-F7C3 +9.5/1.2 w41 3m
+6 links: key SNR/sd dB, w=weight, age, e=echoes
+F7C3 +9.5/1.2 w41 3m e12
 44FC +4.0/2.1 w17 12m
 6E? -3.5/1.8 w6 1h
 A855 +1.0/3.4 w2 9h
@@ -49,6 +49,7 @@ one neighbor, most measured first:
 | sd | `1.2` | the spread of that SNR (standard deviation), in dB |
 | w | `w41` | the weight: about how many recent packets the average rests on |
 | age | `3m` | time since the last packet from it (`m` minutes, `h` hours, `d` days) |
+| e | `e12` | echoes: copies of floods this repeater had relayed, which the neighbor relayed back to it (left out when 0) |
 
 A remote reply holds about 4 neighbors. When more are left, the last line gives the command for the
 next ones: `linkstats 4` lists from the fifth on.
@@ -84,6 +85,12 @@ recent packets; a weight of 1 or 2 is one or two packets, too few to trust the a
 - **The age.** How long since it last heard that neighbor. A neighbor not heard for days fades in weight
 and eventually gives its place to a new one.
 
+- **Echoes.** A neighbor that relays this repeater's own copy of a flood sends it back here: the path
+names this repeater just before the neighbor. Such a copy is a duplicate this repeater drops, but it
+still costs receive airtime. A neighbor whose packets are mostly echoes, or duplicates of what another
+neighbor already brought, adds little here. The count is since the last restart. With 1-byte path hashes
+a node sharing this repeater's hash is counted as it.
+
 - **One direction only.** The table measures the neighbor → this repeater direction. The other direction
 is in the neighbor's own table, if it runs PCES firmware too; a PCES server combines the two.
 
@@ -109,9 +116,9 @@ example (illustrative numbers):
 
 ```
 link stats: 6 of 32, half-life 48h
-F7C3    snr +9.5 sd 1.2 w 41 rssi -98 n 212 age 3m
-44FC    snr +4.0 sd 2.1 w 17 rssi -109 n 64 age 12m
-CF01    snr +6.0 sd 0.0 w 1 rssi 0 n 1 age 2h advert
+F7C3    snr +9.5 sd 1.2 w 41 rssi -98 n 212 echo 12 age 3m
+44FC    snr +4.0 sd 2.1 w 17 rssi -109 n 64 echo 0 age 12m
+CF01    snr +6.0 sd 0.0 w 1 rssi 0 n 1 echo 0 age 2h advert
 ```
 
 | Field | Meaning |
@@ -120,6 +127,7 @@ CF01    snr +6.0 sd 0.0 w 1 rssi 0 n 1 age 2h advert
 | `half-life 48h` | how fast old packets fade: their weight halves every 48 hours |
 | `rssi` | the average signal level, in dBm (0: none yet; adverts carry no RSSI here) |
 | `n` | packets ever counted from it (the weight fades, this doesn't) |
+| `echo` | of those, this repeater's own floods relayed back by it |
 | `advert` | measured from its adverts only so far |
 
 ## 6. Troubleshooting

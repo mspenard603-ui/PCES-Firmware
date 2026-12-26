@@ -254,7 +254,8 @@ static int putU32(uint8_t* dest, int pos, uint32_t v) {
 
 // Anonymous request 0x1C: the link-stats table. Request data after the sub-type:
 //   {reply-path-len}{reply-path}{version = 1}{offset}{count}{prefix_len}
-// The answer is a 17-byte header, then as many table entries as fit (LinkStats::encode).
+// The answer is a 17-byte header, then as many table entries as fit, then each entry's echo count
+// (flag bit 2; LinkStats::encode). Requesters that don't know the flag read the entries as before.
 uint8_t MyMesh::handleAnonLinkStatsReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len) {
   if (!anon_limiter.allow(rtc_clock.getCurrentTime())) return 0;
   if (len < 1) return 0;
@@ -275,6 +276,7 @@ uint8_t MyMesh::handleAnonLinkStatsReq(const mesh::Identity& sender, uint32_t se
   if (link_stats.wasFull()) {
     flags |= 0x02;             // bit 1: the table has been full
   }
+  flags |= 0x04;               // bit 2: echo counts follow the entries
 
   uint32_t now = getRTCClock()->getCurrentTime();
   int i = 0;
@@ -290,7 +292,7 @@ uint8_t MyMesh::handleAnonLinkStatsReq(const mesh::Identity& sender, uint32_t se
   int count_pos = i++;   // the number of entries sent, filled in below
 
   uint8_t written = 0;
-  i += link_stats.encode(&reply_data[i], LINK_STATS_MAX_REPLY - i, offset, count, prefix_len, now, &written);
+  i += link_stats.encode(&reply_data[i], LINK_STATS_MAX_REPLY - i, offset, count, prefix_len, now, &written, true);
   reply_data[count_pos] = written;
   return i;
 }
@@ -382,20 +384,24 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
       if (e.kind & LINK_KIND_ADVERT_ONLY) {
         note = " advert";
       }
-      Serial.printf("%-7s snr %s sd %s w %d rssi %d n %u age %s%s\r\n",
-                    row.key, row.snr, row.sd, row.weight, rssi, (uint32_t)e.n, row.age, note);
+      Serial.printf("%-7s snr %s sd %s w %d rssi %d n %u echo %u age %s%s\r\n",
+                    row.key, row.snr, row.sd, row.weight, rssi, (uint32_t)e.n, (uint32_t)e.echoes, row.age, note);
     }
     reply[0] = 0;
     return;
   }
 
-  int pos = sprintf(reply, "%d %s: key SNR/sd dB, w=weight, age", n, n == 1 ? "link" : "links");
+  int pos = sprintf(reply, "%d %s: key SNR/sd dB, w=weight, age, e=echoes", n, n == 1 ? "link" : "links");
   int i = offset;
   while (i < n) {
     LinkRowText row;
     describeLinkEntry(link_stats, *list[i], now, &row);
-    char line[48];
+    char line[56];
     int len = sprintf(line, "\n%s %s/%s w%d %s", row.key, row.snr, row.sd, row.weight, row.age);
+    uint16_t echoes = list[i]->echoes;
+    if (echoes > 0) {
+      len += sprintf(&line[len], " e%u", (unsigned)echoes);   // echoes: our own floods relayed back
+    }
 
     int limit = PCES_CLI_REPLY_MAX;
     bool last_entry = (i + 1 == n);
@@ -1109,6 +1115,7 @@ void MyMesh::sampleLinkStats(const mesh::Packet* pkt) {
 
   const uint8_t* hash = NULL;
   uint8_t hash_len = 0;
+  bool echo = false;
   if (pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) {
     if (!pkt->isRouteDirect() || pkt->payload_len < 9) return;
     uint8_t snr_count = pkt->path_len;   // a TRACE's path holds the SNRs added so far
@@ -1123,6 +1130,11 @@ void MyMesh::sampleLinkStats(const mesh::Packet* pkt) {
     if (hop_count == 0) return;
     hash_len = pkt->getPathHashSize();
     hash = &pkt->path[(hop_count - 1) * hash_len];
+    // An echo: the hop before the sender is this repeater, so the neighbor relayed our own copy
+    // back to us. (With 1-byte hashes another node with the same hash can be taken for us.)
+    if (hop_count >= 2) {
+      echo = self_id.isHashMatch(&pkt->path[(hop_count - 2) * hash_len], hash_len);
+    }
   } else {
     return;
   }
@@ -1134,9 +1146,9 @@ void MyMesh::sampleLinkStats(const mesh::Packet* pkt) {
   uint8_t key[LINK_KEY_SIZE];
   bool resolved = resolveNeighbour(hash, hash_len, key);
   if (resolved) {
-    link_stats.addPacket(key, LINK_KEY_SIZE, resolved, snr, rssi, now);
+    link_stats.addPacket(key, LINK_KEY_SIZE, resolved, snr, rssi, now, echo);
   } else {
-    link_stats.addPacket(hash, hash_len, resolved, snr, rssi, now);
+    link_stats.addPacket(hash, hash_len, resolved, snr, rssi, now, echo);
   }
 }
 
