@@ -373,8 +373,10 @@ receives anyway, and answers an anonymous request with the table.
   adverts only so far.
 - `W`: sample weight aged to the moment of the answer (half-life 48 h), × 4, saturating at 65535.
   `mean`, `sd`: SNR in dB × 4. `rssi`: −128 when there is none. `n`: samples ever, saturating.
-- At most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones; with echo counts, 9 and
-  10. A full table (32 entries) takes 3 or 4 requests. Page on by the entries received.
+- At most 160 bytes, so that it fits one companion frame at the requester (176 bytes: a 2-byte push
+  header, then the answer padded to 16-byte cipher blocks): 10 entries with 4-byte prefixes, 11 with
+  2-byte ones; with echo counts, 8 and 10. A full table (32 entries) takes 3 or 4 requests. Page on by
+  the entries received.
 
 ## 7. Channel load `0x1D` (PCES firmware) *provisional*
 

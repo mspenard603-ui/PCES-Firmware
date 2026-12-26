@@ -138,9 +138,10 @@ Data sequencing after MeshCore's 4-byte timestamp:
 - `echoes`: of the entry's `n`, the flood copies whose path names this repeater just before the
   neighbor (the neighbor relayed this repeater's own copy back to it), saturating. A requester that
   doesn't know bit 2 reads the entries as before and ignores the bytes after them.
-- A response carries at most 167 bytes: 10 entries with 4-byte prefixes, 12 with 2-byte ones; with
-  the echo counts 9 and 10. A full table takes 3 or 4 requests (`offset`): page on by the entries
-  received.
+- A response carries at most 160 bytes, so that it fits one companion frame at the requester (176
+  bytes: a 2-byte push header, then the answer padded to 16-byte cipher blocks): 10 entries with
+  4-byte prefixes, 11 with 2-byte ones; with the echo counts 8 and 10. A full table (32 entries)
+  takes 3 or 4 requests (`offset`): page on by the entries received.
 
 ## Advert Marker
 

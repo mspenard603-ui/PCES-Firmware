@@ -77,7 +77,10 @@
 #ifndef PACKET_POOL_SIZE
   #define PACKET_POOL_SIZE 32
 #endif
-#define LINK_STATS_MAX_REPLY       167    // MAX_PACKET_PAYLOAD - CIPHER_MAC_SIZE - (CIPHER_BLOCK_SIZE - 1)
+// The answer must fit one companion frame at the requester: MAX_FRAME_SIZE 176 = the 2-byte push
+// header + the answer padded to CIPHER_BLOCK_SIZE, so 160 at most. (167, the radio packet's limit,
+// let 9 entries with echoes through at 161 bytes; companions dropped them as frames too large.)
+#define LINK_STATS_MAX_REPLY       160
 
 // "on" or "off" -> *value; false for anything else.
 static bool parseOnOff(const char* text, bool* value) {
