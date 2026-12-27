@@ -209,7 +209,7 @@ dropped for the rest of the busy stretch, until its older slots age out. It has 
 This is on by default and only acts while the reserve is above 0 and `pces.reserve.fair` is on. To turn it off:
 
 ```
-set pces.reserve.persist off
+set pces.reserve.throttle off
 ```
 
 ## 6. An Example
@@ -278,7 +278,7 @@ a restart. `> held=0 none persistent in the last hour` means no source qualifies
   flood. Leave it off, or use a low value such as `50` (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources soft limit stage acts.
 - **You want only the hard limit, as in PCES v1.1.1:** `set pces.reserve.fair off`.
-- **A steady sender you want left alone** (a beacon everyone relies on): `set pces.reserve.persist off`
+- **A steady sender you want left alone** (a beacon everyone relies on): `set pces.reserve.throttle off`
   keeps the minute soft limit and drops only the hour check.
 - **Not sure:** watch `get pces.reserve.load` and `get pces.reserve.top` over a busy evening first.
 

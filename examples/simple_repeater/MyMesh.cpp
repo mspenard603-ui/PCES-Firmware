@@ -2082,11 +2082,11 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
-  } else if (strcmp(command, "get pces.reserve.persist") == 0) {
+  } else if (strcmp(command, "get pces.reserve.throttle") == 0) {
     sprintf(reply, "> %s", reserve_persist_on ? "on" : "off");
-  } else if (memcmp(command, "set pces.reserve.persist ", 25) == 0) {
+  } else if (memcmp(command, "set pces.reserve.throttle ", 26) == 0) {
     bool on;
-    if (parseOnOff(&command[25], &on)) {
+    if (parseOnOff(&command[26], &on)) {
       reserve_persist_on = on;
       saveLinkStatsPref();
       strcpy(reply, "OK");
