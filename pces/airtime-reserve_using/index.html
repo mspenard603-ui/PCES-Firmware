@@ -1613,7 +1613,7 @@ doesn't unflag it: it stays persistent as long as it keeps sending.</p>
 So when the load rises, a persistent source has usually had more than 2 % already, and its floods are
 dropped for the rest of the busy stretch, until its older slots age out. It has had its share of the hour.</p>
 <p>This is on by default and only acts while the reserve is above 0 and <code>pces.reserve.fair</code> is on. To turn it off:</p>
-<pre><code>set pces.reserve.persist off
+<pre><code>set pces.reserve.throttle off
 </code></pre>
 <h2 id="6-an-example">6. An Example</h2>
 <p>You set <code>pces.reserve 80</code>. The hard limit is at 20 %, the heavy-sources-first stage soft limit starts at 10 %. Source A
@@ -1691,7 +1691,7 @@ a restart. <code>&gt; held=0 none persistent in the last hour</code> means no so
   flood. Leave it off, or use a low value such as <code>50</code> (heavy sources from 25 %, all unscoped past 50 %)
   so mainly the heavy-sources soft limit stage acts.</li>
 <li><strong>You want only the hard limit, as in PCES v1.1.1:</strong> <code>set pces.reserve.fair off</code>.</li>
-<li><strong>A steady sender you want left alone</strong> (a beacon everyone relies on): <code>set pces.reserve.persist off</code>
+<li><strong>A steady sender you want left alone</strong> (a beacon everyone relies on): <code>set pces.reserve.throttle off</code>
   keeps the minute soft limit and drops only the hour check.</li>
 <li><strong>Not sure:</strong> watch <code>get pces.reserve.load</code> and <code>get pces.reserve.top</code> over a busy evening first.</li>
 </ul>
