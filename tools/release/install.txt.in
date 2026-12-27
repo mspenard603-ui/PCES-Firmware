@@ -38,8 +38,10 @@ update is refused before a block is sent. It is installed the way any UF2 bootlo
      Don't unplug it or cut the power while it does: a broken bootloader needs a debug probe (SWD).
   c. Double-press reset again: INFO_UF2.TXT on the drive now says UF2 Bootloader ${blver}.
      Do the next step promptly: in the bootloader the node runs nothing else.
-A node with an earlier OTA bootloader (INFO_UF2.TXT without "-resume1"): install this one too.
-It finishes an install that a power cut or reset interrupted (see "Updating over the mesh").
+A node with an earlier OTA bootloader (INFO_UF2.TXT without "-resume2"): install this one too.
+It finishes an install that a power cut or reset interrupted (see "Updating over the mesh"), and
+since -resume2 a press of the user button that wakes the node after a long-press power-off starts
+the repeater, not Bluetooth DFU.
 
 2. The repeater
 ---------------

@@ -11,6 +11,13 @@ boot, whatever woke the board, an unfinished log for the same `.mota` carries th
 last logged step. Details: `docs/pces/ota_protocol_spec.md`, "Resume after a reset during the install".
 `0002-resume-sim-double-cut.patch` fixes a check in the host test only (the bootloader is unchanged).
 
+`0003-wake-from-off-not-dfu.patch` (the `-resume2` build, 2026-12-27): MeshCore powers some boards off
+(System OFF) with a long press of the user button, and a press of the same button wakes them. On the
+SenseCAP Solar that button is also the bootloader's DFU button, still held when the bootloader looks,
+so every such wake started Bluetooth DFU (reported 2026-12-27). A wake from System OFF that isn't a
+reset-pin reset is no longer taken as a DFU request. Holding the button while pressing reset, double
+reset, the app's DFU requests and an invalid app still enter DFU.
+
 ## Build
 
 ```
@@ -19,9 +26,10 @@ cd Adafruit_nRF52_Bootloader_OTAFIX
 git checkout 21c8a9c
 git submodule update --init
 git am /path/to/PCES-Firmware/tools/bootloader/0001-ota-resume.patch \
-       /path/to/PCES-Firmware/tools/bootloader/0002-resume-sim-double-cut.patch
+       /path/to/PCES-Firmware/tools/bootloader/0002-resume-sim-double-cut.patch \
+       /path/to/PCES-Firmware/tools/bootloader/0003-wake-from-off-not-dfu.patch
 make -C test check       # host tests, including the power-cut test (resume_sim)
-make BOARD=sensecap_solar_p1 GIT_VERSION=0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c-resume1 all
+make BOARD=sensecap_solar_p1 GIT_VERSION=0.9.2-OTAFIX2.2-BP1.3-8-g21c8a9c-resume2 all
 ```
 
 Boards: `sensecap_solar_p1` (SenseCAP Solar), `heltec_t114` (MeshTower S1 V2, Heltec T114), `wiscore_rak4631_board`
@@ -30,7 +38,13 @@ names the local commit. The file to install is `_build/build-<board>/update-<boa
 (copy it onto the board's UF2 drive). `INFO_UF2.TXT` then shows the version, and the repeater's
 `ota status` says `bl: ok, resumes`.
 
-## Checks (2026-12-09)
+## Checks (2026-12-27, -resume2)
+
+- `make -C test check` passes. The three boards build: SenseCAP 34,456 B, T114 37,240 B, RAK4631 34,648 B.
+- Not yet run on a device: the wake by the button after a long-press power-off, and DFU by
+  button + reset, are to be checked on a SenseCAP Solar.
+
+## Checks (2026-12-09, -resume1)
 
 - `make -C test check`: the committed vector, the readback test and `resume_sim`.
 - `resume_sim` with real RAK4631 builds: v1.1.1 -> v1.1.2 (925 flash operations) and v1.1.2 -> a

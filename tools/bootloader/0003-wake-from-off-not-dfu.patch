@@ -1,0 +1,41 @@
+From 4a9edeb4971a06ed1464eca3ffd086b7814eb0b9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 27 Dec 2026 23:56:07 +0000
+Subject: [PATCH] Wake from System OFF: the held user button is not a DFU
+ request (MeshCore long-press power-off, SenseCAP Solar)
+
+---
+ src/main.c | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/src/main.c b/src/main.c
+index 9125a87..cb9e7ac 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -257,11 +257,21 @@ static void check_dfu_mode(void) {
+   if (dfu_skip) return;
+ 
+   /*------------- Determine DFU mode (Serial, OTA, FRESET or normal) -------------*/
++  // MeshCore powers some boards off (System OFF) with a long press of their user button, and a press
++  // of the same button wakes them. On the SenseCAP Solar that button is also BUTTON_DFU, still held
++  // when we get here, so the wake started BLE DFU. A wake from System OFF (and no reset-pin reset) is
++  // therefore never taken as a DFU request: holding the button while pressing reset still is, and so
++  // are double reset and the app's requests. The app clears RESETREAS at every start (MeshCore's
++  // NRF52Board, the Arduino core), so OFF here means this boot is that wake.
++  bool const reason_wake_from_off = (NRF_POWER->RESETREAS & POWER_RESETREAS_OFF_Msk) && !reason_reset_pin;
++  bool const dfu_button = !reason_wake_from_off && button_pressed(BUTTON_DFU);
++  bool const freset_button = !reason_wake_from_off && button_pressed(BUTTON_FRESET);
++
+   // DFU button pressed
+-  dfu_start = dfu_start || button_pressed(BUTTON_DFU);
++  dfu_start = dfu_start || dfu_button;
+ 
+   // DFU + FRESET are pressed --> OTA
+-  _ota_dfu = _ota_dfu || (button_pressed(BUTTON_DFU) && button_pressed(BUTTON_FRESET));
++  _ota_dfu = _ota_dfu || (dfu_button && freset_button);
+ 
+   bool const valid_app = bootloader_app_is_valid();
+   bool const just_start_app = valid_app && !dfu_start && (*dbl_reset_mem) == DFU_DBL_RESET_APP;
+-- 
+2.43.0
+
