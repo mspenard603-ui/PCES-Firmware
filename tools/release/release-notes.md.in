@@ -7,6 +7,7 @@ Here you will find MeshCore repeater firmware with additions for **PCES**, the P
 - **Firmware updates over the mesh**: allows a client to send new firmware over LoRa, and the repeater installs it on the admin's command. Without using flood packets.
 - **Airtime Reserve for Regions**: set aside an allocation of airtime for scoped traffic using a threshold.
 - **Bridge guard**: floods bridged in from far away (an Internet bridge) are not relayed.
+- **Standby repeater**: a backup next to an important repeater relays no floods while that one works, and takes over by itself when it fails.
 
 **Why.** A MeshCore message to a node without a stored route is flooded: every repeater in range sends it on, and the route it comes back with is whichever path the flood found first, not the strongest one. PCES (named after the IETF's Path Computation Element, RFC 4655) is a service that any app can ask *"what is the best path from node A to node B?"*. It answers from measured link quality, and the app stores the answer as the contact's route, so messages go direct along the strongest path instead of a flood. Full details: [PCES_about.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/PCES_about.md)
 
@@ -118,10 +119,30 @@ Direct packets are never touched. It needs the repeater's position (`set lat` / 
 
 Specification: [docs/pces/bridge-guard_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/bridge-guard_protocol_spec.md).
 
+## Standby Repeater
+
+A second repeater beside an important one is a good backup, but two repeaters relaying the same floods from the same place send each flood twice. With `set pces.standby <key>` (the primary's key, 8 hex digits from `neighbors`; off by default) the backup listens and relays no floods while its primary works, and takes over by itself when:
+
+1. The primary stops relaying the floods the backup hears, judged against its own usual share (a quiet night is not a failure).
+2. Its signal fades under a margin for 15 minutes (with link stats on).
+3. No new signed advert from it comes for a set time (off by default).
+
+It starts active after every reboot and stands down only once the primary has worked for 2 hours. Direct packets are always relayed, and nothing is sent to check on the primary. Replayed on a week of real flood timing, a backup at the same site caught a dead primary in 5 to 27 minutes and never took over with nothing wrong. It must hear the primary well and the same senders as it: a site that hears the mesh only through the primary notices an outage slowly.
+
+| Commands | |
+|---|---|
+| `get pces.standby` | `> standby 184m (healthy) primary=F7C3A1B2 ratio=0.75/0.81 margin=+9.5dB advert=1.2h relayed=N missed=N held=N changes=N` |
+| `set pces.standby <key>\|off` | The primary, or off (default off) |
+| `set pces.standby.floods all\|unscoped` | What it holds back while standing by (default all) |
+| `get pces.standby.cfg` | The settings: `ratio`, `margin`, `advert`, `recover`, `window`, `floods_n` (each set with `set pces.standby.<name> <value>`) |
+
+How to use it: [docs/pces/standby_using.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/standby_using.md). Specification: [docs/pces/standby_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/standby_protocol_spec.md).
+
 ## New For This Release
 
 - Bridge guard (`pces.bridge`, off by default)
 - OTA bootloader (nRF52) `-resume2`: a button press that wakes the node from a long-press power-off starts the app, not Bluetooth DFU
+- Standby repeater (`pces.standby`, off by default)
 
 ## Versions
 
@@ -152,6 +173,8 @@ Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin). Ever
 | `get pces.bridge` / `set pces.bridge on\|off` | Bridge guard on or off (default off) |
 | `set pces.bridge.reach <km>` / `set pces.bridge.link <km>` | Bridge guard distance limits (defaults 400, 150) |
 | `pces.bridge.list` / `pces.bridge.clear` | The hops marked as bridged; forget them |
+| `get pces.standby` / `set pces.standby <key>\|off` | Standby repeater: the primary to back up, or off (default off) |
+| `get pces.standby.cfg` / `set pces.standby.<floods\|ratio\|margin\|advert\|recover\|window\|floods_n> <value>` | Standby settings |
 | `get txled` / `set txled on\|off` | The TX LED on or off (SenseCAP Solar; default on) |
 | `get pces.ota` / `set pces.ota on\|off` | Firmware updates over the mesh on or off (default off) |
 | `ota status` | The staged update, the boot state and the installer |
