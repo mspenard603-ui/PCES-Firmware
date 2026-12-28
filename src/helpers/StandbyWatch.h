@@ -1,0 +1,181 @@
+#pragma once
+
+// Standby repeater (pces.standby): a backup that relays floods only when its primary fails. Off by
+// default. The standby watches one primary, by its public key, from what it hears; nothing is sent.
+//
+// Signals:
+// - relay ratio: of the floods heard, the share the primary is heard relaying within a window,
+//   against the primary's own baseline (learned while it is healthy);
+// - link margin: the primary's SNR mean - sd over the SF's decode limit (from link stats);
+// - advert silence: no new signed advert from the primary for a set time (off by default).
+// The standby starts active (fails open) and stands down only once the primary has been proven
+// healthy for a while; it takes over again soon after any signal fails.
+//
+// Times are milliseconds since boot (the caller's millis()), so setting the clock changes nothing.
+// Plain C++ without Arduino, so it can be tested on a host (test/pces/test_standby.cpp).
+// Design: docs/pces/standby_protocol_spec.md.
+
+#include <stdint.h>
+#include <stddef.h>
+
+#define STANDBY_KEY_BYTES        4        // the primary is kept by its 4-byte key prefix
+#define STANDBY_HASH_BYTES       8        // packet hashes (MeshCore's MAX_HASH_SIZE)
+#define STANDBY_PENDING          32       // floods remembered, waiting for or past the primary's copy
+#define STANDBY_RING_MAX         100      // the most outcomes the current ratio is taken over
+#define STANDBY_DONE_KEEP_WINDOWS 4       // a settled flood is remembered this many windows, so later copies aren't counted again
+#define STANDBY_BASE_HALF_LIFE_S 172800UL // the baseline halves its weight every 48 h
+#define STANDBY_MARGIN_HOLD_S    900UL    // the margin must stay low this long to count as failing
+#define STANDBY_MIN_LINK_W       3.0f     // link stats weight needed before the margin is judged
+#define STANDBY_TAKEOVER_JITTER_S 60      // a takeover waits 0 to this many seconds
+
+// Defaults and limits of the settings.
+#define STANDBY_WINDOW_S_DEF     4
+#define STANDBY_WINDOW_S_MAX     15
+#define STANDBY_RATIO_PCT_DEF    50
+#define STANDBY_RATIO_PCT_MIN    10
+#define STANDBY_RATIO_PCT_MAX    90
+#define STANDBY_N_DEF            20
+#define STANDBY_N_MIN            10
+#define STANDBY_MARGIN_DB_DEF    0
+#define STANDBY_MARGIN_DB_LIMIT  30       // -30 to +30 dB
+#define STANDBY_RECOVER_MIN_DEF  120
+#define STANDBY_RECOVER_MIN_MIN  10
+#define STANDBY_RECOVER_MIN_MAX  1440
+
+// What a standby holds back while in standby.
+enum StandbyFloods : uint8_t {
+  STANDBY_FLOODS_ALL = 0,
+  STANDBY_FLOODS_UNSCOPED = 1,
+};
+
+// Why the standby is in its state (the last change).
+enum StandbyReason : uint8_t {
+  STANDBY_WHY_START = 0,     // just started or set: active until the primary is proven healthy
+  STANDBY_WHY_HEALTHY = 1,   // the primary proven healthy: standing by
+  STANDBY_WHY_RATIO = 2,     // the primary stopped relaying floods it used to
+  STANDBY_WHY_MARGIN = 3,    // the link to the primary fell below the margin
+  STANDBY_WHY_ADVERT = 4,    // no advert from the primary for too long
+};
+
+struct StandbyFlood {
+  uint8_t  hash[STANDBY_HASH_BYTES];
+  uint32_t t_ms;     // when its first copy was heard
+  uint8_t  state;    // 0: empty, 1: waiting for the primary's copy, 2: settled
+};
+
+class StandbyWatch {
+  // Settings
+  uint8_t _primary[STANDBY_KEY_BYTES];
+  bool _set;
+  uint8_t _floods;
+  uint8_t _window_s, _ratio_pct, _n;
+  int8_t _margin_db;
+  uint8_t _advert_h;            // 0: advert silence not checked
+  uint16_t _recover_min;
+
+  // State
+  bool _active;
+  uint8_t _why;
+  uint32_t _since_ms;
+  uint32_t _pending_takeover_ms;   // 0: none; else the uptime at which to take over if still failing
+  uint8_t _pending_why;
+  uint32_t _healthy_since_ms;      // 0: not healthy now
+  uint32_t _floods_since_healthy;
+
+  StandbyFlood _recent[STANDBY_PENDING];
+  uint8_t _ring[(STANDBY_RING_MAX + 7) / 8];   // 1 bit per outcome: relayed
+  uint8_t _ring_pos, _ring_len;
+
+  float _base_relayed, _base_heard;   // aged weights
+  uint32_t _base_t_ms;
+
+  bool _has_margin;
+  float _margin;
+  uint32_t _margin_low_since_ms;   // 0: margin not low
+
+  bool _advert_heard;
+  uint32_t _advert_ms;
+  uint32_t _advert_ts;             // the sender's timestamp of the last one counted
+
+  uint32_t _rng;
+
+  // Counters since boot or clearCounters()
+  uint32_t _relayed, _missed, _held;
+  uint16_t _changes;
+
+  void resetState(uint32_t now_ms);
+  void addOutcome(bool relayed, uint32_t now_ms);
+  void ageBaseline(uint32_t now_ms);
+  void expire(uint32_t now_ms);
+  StandbyFlood* find(const uint8_t* hash);
+  StandbyFlood* slotFor(uint32_t now_ms);
+  uint8_t failing(uint32_t now_ms) const;   // a STANDBY_WHY_* failure reason, or 0
+  void change(bool active, uint8_t why, uint32_t now_ms);
+  uint32_t nextRandom();
+
+public:
+  StandbyWatch();
+
+  // The primary by its 4-byte key prefix, or NULL for off. Setting it (again) starts over, active.
+  void setPrimary(const uint8_t* key4, uint32_t now_ms);
+  bool isSet() const { return _set; }
+  const uint8_t* primary() const { return _primary; }
+
+  void setFloods(uint8_t floods) { _floods = (floods == STANDBY_FLOODS_UNSCOPED) ? (uint8_t)STANDBY_FLOODS_UNSCOPED : (uint8_t)STANDBY_FLOODS_ALL; }
+  uint8_t floods() const { return _floods; }
+  bool setWindow(int s);
+  uint8_t windowS() const { return _window_s; }
+  bool setRatio(int pct);
+  uint8_t ratioPct() const { return _ratio_pct; }
+  bool setN(int n);
+  uint8_t n() const { return _n; }
+  bool setMargin(int db);
+  int8_t marginDb() const { return _margin_db; }
+  void setAdvertHours(uint8_t h) { _advert_h = h; }
+  uint8_t advertHours() const { return _advert_h; }
+  bool setRecover(int minutes);
+  uint16_t recoverMin() const { return _recover_min; }
+  void seed(uint32_t s) { _rng = s ? s : 1; }
+
+  // Whether a path hash (the first len bytes of a key) is the primary's.
+  bool isPrimaryHash(const uint8_t* hash, uint8_t len) const;
+
+  // A flood copy heard (every copy, duplicates included). *hash*: its packet hash (8 bytes);
+  // *path*: hop_count hashes of hash_size bytes, the last one the repeater that sent this copy.
+  void onFlood(const uint8_t* hash, const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now_ms);
+
+  // An advert from the primary with a good signature. Counted when its timestamp is newer than the
+  // last one counted (a replayed old advert isn't).
+  void onAdvert(uint32_t timestamp, uint32_t now_ms);
+
+  // The primary's link margin in dB, or has = false when not known (link stats off or too few samples).
+  void setMargin(bool has, float margin_db, uint32_t now_ms);
+
+  // Call often (every loop is fine): settles floods whose window passed, and changes state.
+  void tick(uint32_t now_ms);
+
+  // True when a flood of this kind is to be held back now. Counts the ones held.
+  bool holds(bool unscoped);
+
+  bool active() const { return !_set || _active; }
+  uint8_t reason() const { return _why; }
+  uint32_t sinceMs() const { return _since_ms; }
+  bool takeoverPending() const { return _pending_takeover_ms != 0; }
+  // The current relay ratio over the outcomes kept, and the baseline; -1 when not known.
+  float ratioNow() const;
+  float ratioBase() const;
+  bool hasMargin() const { return _has_margin; }
+  float margin() const { return _margin; }
+  // Seconds since the primary's last counted advert, or -1 when none was heard.
+  long advertAgeS(uint32_t now_ms) const;
+
+  uint32_t relayed() const { return _relayed; }
+  uint32_t missed() const { return _missed; }
+  uint32_t held() const { return _held; }
+  uint16_t changes() const { return _changes; }
+  void clearCounters();
+
+  static const char* reasonName(uint8_t why);
+  // The decode limit of a LoRa spreading factor, dB SNR (Semtech: -7.5 at SF7, 2.5 dB lower per step).
+  static float decodeLimit(uint8_t sf);
+};

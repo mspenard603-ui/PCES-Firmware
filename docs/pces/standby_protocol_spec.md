@@ -1,8 +1,10 @@
 # Standby repeaters: a backup that relays floods only when its primary fails
 
-Status: proposal, 2026-12-28. Not built. Written so it could go to MeshCore upstream unchanged, since
-nothing in it depends on PCES. Figures marked *example* are starting points to tune on real traffic,
-not measurements.
+Status: built 2026-12-28 in PCES-Firmware (`src/helpers/StandbyWatch.{h,cpp}`, hooks in
+`examples/simple_repeater/MyMesh.cpp`, host test `test/pces/test_standby.cpp`, replay tool `tools/standby/`),
+not yet replayed on recorded traffic, on a device or in a release. Off by default. Written so it could go to
+MeshCore upstream unchanged, since nothing in it depends on PCES. Figures marked *example* are starting points
+to tune on real traffic, not measurements.
 
 ## The problem
 
@@ -143,13 +145,17 @@ the same second.
 | `set pces.standby.margin <dB>` | 0 | link margin below which the primary is failing |
 | `set pces.standby.advert <h>` | 0 (off) | advert silence after which the primary is failing |
 | `set pces.standby.recover <min>` | 120 | healthy time before standing down, 10 to 1440 |
-| `get pces.standby` | | `standby` or `active`, why, since when; R_now / R_base, margin, last advert's age; changes since boot |
+| `get pces.standby` | | `standby` or `active`, minutes in it and why; R_now / R_base, margin, last advert's age; floods relayed / missed by the primary, held here, changes (since boot or `clear stats`) |
+| `get pces.standby.cfg` | | the settings |
 
 Example `get pces.standby` reply (*illustrative*):
 
 ```
-standby since 12-28 14:02 primary=F7C3A1B2 ratio=0.71/0.78 margin=+9.5dB advert=1.2h changes=3
+> standby 184m (healthy) primary=F7C3A1B2 ratio=0.75/0.81 margin=+9.5dB advert=1.2h relayed=2036 missed=899 held=2011 changes=3
 ```
+
+The settings are saved in `/pces_ls` (bytes 13 to 24; a shorter file reads as off). Floods are matched
+by `calcPacketHash`; TRACE packets are left out of the ratio.
 
 With `pces.standby` set, the standby's adverts carry marker bit `0x0020` (feature 1, PCES family
 `0xC5xx`, `link-stats_protocol_spec.md`) while in `standby`, so Commsol and PCES can show it and can
@@ -184,9 +190,14 @@ link-stats and load answers are unchanged.
 
 ## Validation before a release
 
-- Host tests: the state machine with recorded and synthetic traffic (primary healthy, silent, fading,
-  dropping in and out, a quiet night, a hash collision).
-- Replay: tank's recorded flood paths, with one real repeater taken as the primary and a virtual standby at
-  tank, to see how often it would have changed state, and why.
+- Host tests (`test/pces/test_standby.cpp`, done): start and stand down, unscoped-only, primary silent
+  (takes over after 13 misses at a 0.8 baseline, then the random delay), a quiet night, a weak primary's
+  baseline, a primary never heard, flapping, margin (sustained, brief, unknown), adverts (replayed, silent),
+  copies and 1- / 2-byte hash collisions, a full table, settings, millis() wrapping.
+- Replay (`tools/standby/`, built; to be run on tank's packet database): with one real repeater taken as the
+  primary and a virtual standby at tank, how often it would have changed state, and why. On a synthetic day
+  (a flood every 30 s, the primary relaying 80 %, dead from 8 h to 11 h) it stood down at 2.2 h, took over
+  3.6 min after the primary died and stood down 2.1 h after it came back. A recording made by a repeater
+  that transmits misses copies sent while it transmits; tank is in monitor mode and hears them all.
 - On air, with the owner's go-ahead: a standby beside a primary, then the primary unplugged, its antenna
   removed, and plugged back in, checking each change of state and its time.

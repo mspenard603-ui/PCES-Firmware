@@ -64,8 +64,10 @@
 #define PCES_FEAT1_LINK_STATS      0x0004 // answers link-stats requests
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
+#define PCES_FEAT1_STANDBY         0x0020 // a standby repeater, now standing by (relaying no floods)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            12     // see loadLinkStatsPref
+#define PCES_PREF_BYTES            24     // see loadLinkStatsPref
+#define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
@@ -433,6 +435,9 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
 // briefly sat in the third byte, in builds that were never released.)
 void MyMesh::loadLinkStatsPref() {
   // Bytes 8 to 12: the bridge guard (on, then reach_km and link_km, little-endian 16-bit).
+  // Bytes 13 to 24: the standby (pces.standby): the primary's 4-byte key prefix (all zero: off), what
+  // it holds back, window s, ratio %, N, margin dB + 100, advert hours, recovery minutes (16-bit).
+  // A 0 in window, ratio, N, margin or recovery reads as its default.
   uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
                                  0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
   if (_fs->exists(PCES_PREF_FILE)) {
@@ -469,6 +474,20 @@ void MyMesh::loadLinkStatsPref() {
     link_km = BRIDGE_LINK_KM;
   }
   bridge_guard.setLimits(reach_km, link_km);
+
+  static const uint8_t NO_PRIMARY[STANDBY_KEY_BYTES] = { 0, 0, 0, 0 };
+  if (memcmp(&v[12], NO_PRIMARY, STANDBY_KEY_BYTES) == 0) {
+    standby.setPrimary(NULL, millis());
+  } else {
+    standby.setPrimary(&v[12], millis());
+  }
+  standby.setFloods(v[16]);
+  if (!standby.setWindow(v[17])) standby.setWindow(STANDBY_WINDOW_S_DEF);
+  if (!standby.setRatio(v[18])) standby.setRatio(STANDBY_RATIO_PCT_DEF);
+  if (!standby.setN(v[19])) standby.setN(STANDBY_N_DEF);
+  if (v[20] == 0 || !standby.setMargin((int)v[20] - 100)) standby.setMargin(STANDBY_MARGIN_DB_DEF);
+  standby.setAdvertHours(v[21]);
+  if (!standby.setRecover(v[22] | (v[23] << 8))) standby.setRecover(STANDBY_RECOVER_MIN_DEF);
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
@@ -498,6 +517,15 @@ void MyMesh::saveLinkStatsPref() {
     v[9] = bridge_guard.reachKm() >> 8;
     v[10] = bridge_guard.linkKm() & 0xFF;
     v[11] = bridge_guard.linkKm() >> 8;
+    memcpy(&v[12], standby.primary(), STANDBY_KEY_BYTES);   // all zero when off
+    v[16] = standby.floods();
+    v[17] = standby.windowS();
+    v[18] = standby.ratioPct();
+    v[19] = standby.n();
+    v[20] = (uint8_t)(standby.marginDb() + 100);
+    v[21] = standby.advertHours();
+    v[22] = standby.recoverMin() & 0xFF;
+    v[23] = standby.recoverMin() >> 8;
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -615,6 +643,7 @@ uint16_t MyMesh::pcesFeat1() const {
 #if defined(PCES_OTA)
   if (pces_ota_on) bits |= PCES_FEAT1_OTA;
 #endif
+  if (!standby.active()) bits |= PCES_FEAT1_STANDBY;
   if (bits == 0) return 0;
   return PCES_FEAT1_FAMILY | bits;
 }
@@ -990,6 +1019,12 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
     MESH_DEBUG_PRINTLN("allowPacketForward: unknown transport code, or wildcard not allowed for FLOOD packet");
     return false;
   }
+  // Standby (pces.standby): while the primary is healthy, its floods (all, or unscoped only) are left to it.
+  // Direct packets name their relays and are always relayed.
+  if (packet->isRouteFlood() && standby.holds(recv_pkt_region->isWildcard())) {
+    MESH_DEBUG_PRINTLN("allowPacketForward: standing by, the primary relays floods");
+    return false;
+  }
   if (packet->isRouteFlood() && _prefs.loop_detect != LOOP_DETECT_OFF) {
     const uint8_t* maximums;
     if (_prefs.loop_detect == LOOP_DETECT_MINIMAL) {
@@ -1187,8 +1222,47 @@ void MyMesh::sampleLinkStats(const mesh::Packet* pkt) {
   }
 }
 
+// pces.standby: every flood copy heard (duplicates included), for the relay ratio: did the primary relay it?
+void MyMesh::watchStandby(const mesh::Packet* pkt) {
+  if (!standby.isSet() || !pkt->isRouteFlood()) return;
+  if (pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) return;
+  uint8_t hash[MAX_HASH_SIZE];
+  pkt->calculatePacketHash(hash);
+  standby.onFlood(hash, pkt->path, pkt->getPathHashCount(), pkt->getPathHashSize(), millis());
+}
+
+// pces.standby: the primary's link margin from link stats (SNR mean - sd over the decode limit), from
+// the entry with the most weight whose key is the primary's (its key prefix, or its hash as heard).
+void MyMesh::updateStandbyMargin() {
+  if (!standby.isSet()) return;
+  bool has = false;
+  float margin = 0;
+  if (link_stats_on) {
+    uint32_t now = getRTCClock()->getCurrentTime();
+    const LinkStatEntry* list[MAX_LINK_STATS];
+    int n = link_stats.sorted(list, MAX_LINK_STATS, now);
+    const LinkStatEntry* best = NULL;
+    float best_w = 0;
+    for (int i = 0; i < n; i++) {
+      int len = LinkStats::keyLength(*list[i]);
+      if (!standby.isPrimaryHash(list[i]->key, (uint8_t)len)) continue;
+      float w = LinkStats::aged(list[i]->w, list[i]->t_last, now);
+      if (w > best_w) {
+        best = list[i];
+        best_w = w;
+      }
+    }
+    if (best != NULL && best_w >= STANDBY_MIN_LINK_W) {
+      has = true;
+      margin = best->mean - link_stats.sd(*best) - StandbyWatch::decodeLimit(_prefs.sf);
+    }
+  }
+  standby.setMargin(has, margin, millis());
+}
+
 void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
   sampleLinkStats(pkt);   // PCES link statistics (receiving only)
+  watchStandby(pkt);      // pces.standby: is the primary relaying? (receiving only)
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 1) {
     bridge.sendPacket(pkt);
@@ -1366,6 +1440,11 @@ static bool isShare(const mesh::Packet *packet) {
 void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32_t timestamp,
                           const uint8_t *app_data, size_t app_data_len) {
   mesh::Mesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len); // chain to super impl
+
+  // Standby: an advert from the primary (its signature already checked) keeps the advert signal fresh.
+  if (standby.isSet() && memcmp(id.pub_key, standby.primary(), STANDBY_KEY_BYTES) == 0) {
+    standby.onAdvert(timestamp, millis());
+  }
 
   // Bridge guard: learns from every flood advert (its position against the hops it travelled), and
   // notes one that came from too far away, for allowPacketForward, which is asked next.
@@ -1620,6 +1699,7 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       reserve_hour_held(0),
       bridge_on(false),
       bridge_far_advert(NULL),
+      next_standby_margin(0),
       tx_led_switchable(false),
       ota_pref_byte(0),
       next_busy_sample(0),
@@ -1710,6 +1790,9 @@ void MyMesh::begin(FILESYSTEM *fs) {
   _cli.loadPrefs(_fs);
   acl.load(_fs, self_id);
   loadLinkStatsPref();
+  uint32_t standby_seed;
+  getRNG()->random((uint8_t*)&standby_seed, sizeof(standby_seed));
+  standby.seed(standby_seed);   // spreads the takeovers of several standbys apart
   last_load_tick = _ms->getMillis();
 #if defined(PCES_OTA)
   pcesOtaBegin();
@@ -2018,6 +2101,42 @@ void MyMesh::clearStats() {
   ((SimpleMeshTables *)getTables())->resetStats();
   airtime_reserve.clearCounters();   // pces.reserve.stats
   reserve_hour_held = 0;             // pces.reserve.hour's held count (the hour itself is kept)
+  standby.clearCounters();           // pces.standby's relayed / missed / held / changes
+}
+
+// get pces.standby: state, why and for how long, the relay ratio now / baseline, the margin, the last
+// advert's age, and the counts; then the settings. Fits a remote CLI reply.
+void MyMesh::formatStandby(char* reply) {
+  if (!standby.isSet()) {
+    strcpy(reply, "> off");
+    return;
+  }
+  uint32_t now = millis();
+  char key[STANDBY_KEY_BYTES * 2 + 1];
+  mesh::Utils::toHex(key, standby.primary(), STANDBY_KEY_BYTES);
+  const char* state = "standby";
+  if (standby.active()) {
+    state = "active";
+  } else if (standby.takeoverPending()) {
+    state = "standby(taking over)";
+  }
+  unsigned long since_min = (now - standby.sinceMs()) / 60000UL;
+
+  char ratio_now[8] = "-";
+  char ratio_base[8] = "-";
+  if (standby.ratioNow() >= 0) sprintf(ratio_now, "%.2f", standby.ratioNow());
+  if (standby.ratioBase() >= 0) sprintf(ratio_base, "%.2f", standby.ratioBase());
+  char margin[10] = "-";
+  if (standby.hasMargin()) sprintf(margin, "%+.1fdB", standby.margin());
+  char advert[10] = "-";
+  long advert_s = standby.advertAgeS(now);
+  if (advert_s >= 0) sprintf(advert, "%.1fh", advert_s / 3600.0f);
+
+  snprintf(reply, PCES_CLI_REPLY_MAX,
+           "> %s %lum (%s) primary=%s ratio=%s/%s margin=%s advert=%s relayed=%lu missed=%lu held=%lu changes=%u",
+           state, since_min, StandbyWatch::reasonName(standby.reason()), key, ratio_now, ratio_base, margin, advert,
+           (unsigned long)standby.relayed(), (unsigned long)standby.missed(), (unsigned long)standby.held(),
+           (unsigned)standby.changes());
 }
 
 void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply) {
@@ -2187,6 +2306,83 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
   } else if (strcmp(command, "pces.bridge.clear") == 0) {
     bridge_guard.clear();
     strcpy(reply, "OK - marked hops and counts forgotten");
+  } else if (strcmp(command, "get pces.standby") == 0) {
+    formatStandby(reply);
+  } else if (strcmp(command, "get pces.standby.cfg") == 0) {
+    sprintf(reply, "> floods=%s window=%u ratio=0.%02u floods_n=%u margin=%d advert=%u recover=%u",
+            standby.floods() == STANDBY_FLOODS_UNSCOPED ? "unscoped" : "all", (unsigned)standby.windowS(),
+            (unsigned)standby.ratioPct(), (unsigned)standby.n(), (int)standby.marginDb(),
+            (unsigned)standby.advertHours(), (unsigned)standby.recoverMin());
+  } else if (memcmp(command, "set pces.standby ", 17) == 0) {
+    const char* arg = &command[17];
+    if (strcmp(arg, "off") == 0) {
+      standby.setPrimary(NULL, millis());
+      saveLinkStatsPref();
+      strcpy(reply, "OK - standby off");
+    } else {
+      // The primary by 8 or more hex digits of its public key; the first 8 are kept.
+      char hex[STANDBY_KEY_BYTES * 2 + 1];
+      uint8_t key[STANDBY_KEY_BYTES];
+      size_t arg_len = strlen(arg);
+      bool ok = arg_len >= sizeof(hex) - 1;
+      if (ok) {
+        memcpy(hex, arg, sizeof(hex) - 1);
+        hex[sizeof(hex) - 1] = 0;
+        ok = mesh::Utils::fromHex(key, STANDBY_KEY_BYTES, hex);
+      }
+      if (!ok) {
+        strcpy(reply, "Err - the primary's public key, 8 hex digits or more, or off");
+      } else if (memcmp(key, self_id.pub_key, STANDBY_KEY_BYTES) == 0) {
+        strcpy(reply, "Err - that is this repeater");
+      } else {
+        standby.setPrimary(key, millis());
+        next_standby_margin = 0;
+        saveLinkStatsPref();
+        strcpy(reply, "OK - active until the primary is proven healthy");
+      }
+    }
+  } else if (memcmp(command, "set pces.standby.", 17) == 0) {
+    // set pces.standby.<name> <value>
+    const char* name = &command[17];
+    const char* value = strchr(name, ' ');
+    bool ok = false;
+    if (value != NULL) {
+      value++;
+      int number = atoi(value);
+      bool is_number = (*value >= '0' && *value <= '9') || (*value == '-' && value[1] >= '0' && value[1] <= '9');
+      if (memcmp(name, "floods ", 7) == 0) {
+        if (strcmp(value, "all") == 0) {
+          standby.setFloods(STANDBY_FLOODS_ALL);
+          ok = true;
+        } else if (strcmp(value, "unscoped") == 0) {
+          standby.setFloods(STANDBY_FLOODS_UNSCOPED);
+          ok = true;
+        }
+      } else if (memcmp(name, "window ", 7) == 0) {
+        ok = is_number && standby.setWindow(number);
+      } else if (memcmp(name, "ratio ", 6) == 0) {
+        // 0.1 to 0.9, or 10 to 90 (%)
+        if (is_number && value[0] == '0' && value[1] == '.') {
+          number = (int)(atof(value) * 100.0f + 0.5f);
+        }
+        ok = is_number && standby.setRatio(number);
+      } else if (memcmp(name, "floods_n ", 9) == 0) {
+        ok = is_number && standby.setN(number);
+      } else if (memcmp(name, "margin ", 7) == 0) {
+        ok = is_number && standby.setMargin(number);
+      } else if (memcmp(name, "advert ", 7) == 0) {
+        ok = is_number && number >= 0 && number <= 255;
+        if (ok) standby.setAdvertHours((uint8_t)number);
+      } else if (memcmp(name, "recover ", 8) == 0) {
+        ok = is_number && standby.setRecover(number);
+      }
+    }
+    if (ok) {
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - floods all|unscoped, window 1-15, ratio 0.1-0.9, floods_n 10-100, margin -30-30, advert 0-255, recover 10-1440");
+    }
   } else if (strcmp(command, "get pces.reserve.hour") == 0) {
     // The persistent sources (up to three, the largest first): slots active of 12, share of the
     // hour's unscoped airtime, and airtime asked / forwarded over the hour. held: floods dropped for
@@ -2330,6 +2526,18 @@ void MyMesh::loop() {
   sampleLoad();   // PCES channel load (sampling only, nothing sent)
   airtime_reserve.update(millis(), getTotalAirTime(), getReceiveAirTime());
   source_fairness.update(millis());
+  if (standby.isSet()) {
+    if (millisHasNowPassed(next_standby_margin)) {
+      updateStandbyMargin();
+      next_standby_margin = futureMillis(STANDBY_MARGIN_EVERY_MS);
+    }
+    bool was_active = standby.active();
+    standby.tick(millis());
+    if (standby.active() != was_active) {
+      MESH_DEBUG_PRINTLN("standby: now %s (%s)", standby.active() ? "active" : "standing by",
+                         StandbyWatch::reasonName(standby.reason()));
+    }
+  }
 #if defined(PCES_OTA)
   pcesOtaLoop();
 #endif

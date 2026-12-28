@@ -41,6 +41,7 @@
 #include <helpers/AirtimeReserve.h>
 #include <helpers/SourceFairness.h>
 #include <helpers/BridgeGuard.h>
+#include <helpers/StandbyWatch.h>
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>
@@ -132,6 +133,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   BridgeGuard bridge_guard;  // pces.bridge: floods bridged in from far away are not relayed (docs/pces/bridge-guard_protocol_spec.md)
   bool bridge_on;            // default off
   const mesh::Packet* bridge_far_advert;   // the advert onAdvertRecv just found far: not forwarded
+  StandbyWatch standby;      // pces.standby: floods relayed only when the primary fails (docs/pces/standby_protocol_spec.md)
+  unsigned long next_standby_margin;   // millis of the next margin update from link stats
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading
@@ -177,6 +180,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool resolveNeighbour(const uint8_t* hash, uint8_t len, uint8_t* key4);
   static void describeFloodSource(const mesh::Packet* packet, FairSource* source);
   void sampleLinkStats(const mesh::Packet* pkt);
+  void watchStandby(const mesh::Packet* pkt);
+  void updateStandbyMargin();
+  void formatStandby(char* reply);
   void formatLinkStats(char* reply, int offset, bool serial);
   uint8_t handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len);
   void sampleLoad();
