@@ -1,6 +1,7 @@
 #pragma once
 
-// Channel load seen by this node: its own TX airtime, the airtime of packets it decoded, how often
+// Channel load seen by this node: its own TX airtime, the airtime of packets it decoded and of those
+// that failed their CRC, how often
 // the channel is busy (RSSI above the noise floor), packet counts and its TX queue. Kept per minute
 // for the last hour and per hour for the last day, from counters the firmware keeps anyway
 // (nothing is sent).
@@ -15,11 +16,13 @@
 #define LOAD_HOURS     24
 #define LOAD_WINDOW_WIRE_SIZE  22
 #define LOAD_POOL_TAIL_WIRE_SIZE  16   // version 2's tail (encodePoolTail)
+#define LOAD_RX_FAIL_TAIL_WIRE_SIZE  10   // version 3's tail after it (encodeRxFailTail)
 
 // Cumulative counters, as the firmware keeps them (they may wrap: only differences are used).
 struct LoadCounters {
   uint32_t tx_ms;      // own transmit airtime
   uint32_t rx_ms;      // airtime of decoded packets
+  uint32_t rx_fail_ms; // airtime of packets that failed their CRC (estimated from their header's length)
   uint32_t n_rx;       // packets decoded
   uint32_t n_tx;       // packets sent
   uint32_t n_flood;    // flood packets received
@@ -31,7 +34,7 @@ struct LoadCounters {
 
 struct LoadBucket {
   uint32_t secs;       // seconds covered
-  uint32_t tx_ms, rx_ms;
+  uint32_t tx_ms, rx_ms, rx_fail_ms;
   uint32_t busy, samples;   // busy RSSI samples, of all samples taken
   uint32_t n_rx, n_tx, n_flood, n_dup, n_err;
   uint32_t q_sum;      // sum of the per-second TX queue length
@@ -79,6 +82,7 @@ public:
   static uint16_t rxPermille(const LoadBucket& b);
   static uint16_t busyPermille(const LoadBucket& b);
   static uint16_t heldPermille(const LoadBucket& b);
+  static uint16_t rxFailPermille(const LoadBucket& b);
 
   // Wire form (docs/pces/load_protocol_spec.md), 22 bytes little-endian: [covered min u16][tx u16][rx u16]
   // [busy u16][held u16] (permille) [rx pkts u16][tx pkts u16][flood rx u16][flood dups u16]
@@ -91,4 +95,8 @@ public:
   // 15 min, 1 h, 24 h, busiest hour u16 each] [queue full: 24 h u16].
   // windows: the five windows in the answer's order, ok: whether each holds data.
   static int encodePoolTail(uint8_t* dest, uint8_t pool_size, const LoadBucket windows[5], const bool ok[5]);
+
+  // Version 3 adds a 10-byte tail after version 2's: the airtime of packets that failed their CRC,
+  // permille of each window (u16, the five windows in the answer's order; 0 for an empty one).
+  static int encodeRxFailTail(uint8_t* dest, const LoadBucket windows[5], const bool ok[5]);
 };

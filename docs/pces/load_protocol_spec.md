@@ -35,6 +35,7 @@ Measurements take place in `src/helpers/LoadStats.{h,cpp}`, fed from `MyMesh::sa
 |---|---|---|
 | TX share | own transmit airtime | `Dispatcher::getTotalAirTime()` differences |
 | RX share | airtime of decoded packets (estimated from their length) | `getReceiveAirTime()` |
+| RX failed share | airtime of packets that failed their CRC, estimated from the length in their LoRa header (which has its own check, so it was intact); a packet whose header was damaged has no known length and isn't counted | `RadioLibWrapper::getRecvErrorAirTime()` |
 | busy share | RSSI read 20 times a second while receiving; busy above noise floor + 6 dB | `getCurrentRSSI()`, `getNoiseFloor()` |
 | held share | seconds with a packet ready while the airtime budget (`airtime_factor`) holds it back | `getOutboundCount()`, `getRemainingTxBudget()` |
 | queue | TX queue length each second: average and maximum | `getOutboundTotal()` |
@@ -95,10 +96,12 @@ one can make a repeater answer by flood.
 
 Data sequencing after MeshCore's 4-byte timestamp:
 ```
-[0x1D][reply_path_len][reply_path…][version = 1 or 2]
+[0x1D][reply_path_len][reply_path…][version = 1, 2 or 3]
 ```
 Version 1 is load stats; whereas,
-Version 2 asks for packet pool stats to be appended (below); a repeater without it ignores the request.
+Version 2 asks for packet pool stats to be appended (below), and
+version 3 for the failed-RX shares after those (below). A repeater without the version asked for ignores the request:
+ask the newest, then step down.
 
 ## Repeater Reply
 The reply's version byte is the version asked for. 
@@ -151,6 +154,22 @@ Version 2 appends 16 bytes (144 in all):
 - `queue full`: packets dropped because the send or receive queue was full.
 - Counts saturate at 65535; a window with no data reads 0 (its `covered min` in the window says so).
 
+**(Version 3: failed RX)**
+
+Version 3 appends 10 bytes after version 2's (154 in all, inside the 160 a requester's companion frame carries):
+
+```
+[rx failed ‰: 1 min u16][15 min u16][1 h u16][24 h u16][busiest hour u16]
+```
+
+- The airtime of packets that failed their CRC, as a share of the window (as tx and rx are). The
+  length comes from the packet's LoRa header, which has its own check: a CRC failure leaves it intact.
+  Packets whose header was damaged are counted in `rx errors` but have no known length, so they are
+  not in this share: it is a lower bound.
+- With it, tx + rx + rx failed is the airtime of LoRa packets on the channel that this repeater
+  transmitted or started to receive (decoded or not), as a share of the window.
+- An empty window reads 0.
+
 ## Advert Marker
 
 
@@ -163,7 +182,7 @@ this repeater answers load requests. With link stats as well the advert would be
 | COMMAND | |
 |---|---|
 | `get pces.load` / `set pces.load on\|off` | default on. Off: no sampling, no answers, no marker bit (from the next advert). Saved with `pces.linkstats` in `/pces_ls` |
-| `load` | `tx/rx/busy` % and queue `avg/max` for `1m` `15m` `1h` `24h` and `peak-Nh`. A window shorter than its name says what it covers (`15m(4)`, `24h(3h)`); one that would repeat the window before it is left out; `peak` from 2 complete hours |
+| `load` | `tx/rx/busy` % and queue `avg/max` for `1m` `15m` `1h` `24h` and `peak-Nh`. A window shorter than its name says what it covers (`15m(4)`, `24h(3h)`); one that would repeat the window before it is left out; `peak` from 2 complete hours. Over USB serial each line also has `rxfail`, held, the counts and the pool |
 | `load clear` | empty the history |
 
 Over USB serial, `load` also prints the noise floor, the held share and the packet counts.

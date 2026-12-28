@@ -16,6 +16,7 @@ protected:
   PhysicalLayer* _radio;
   mesh::MainBoard* _board;
   uint32_t n_recv, n_sent, n_recv_errors;
+  uint32_t rx_err_air_ms;   // PCES load: estimated airtime of packets that failed their CRC
   int16_t _noise_floor, _threshold;
   bool _cad_enabled;
   uint16_t _num_floor_samples;
@@ -29,7 +30,7 @@ protected:
   virtual void doResetAGC();
 
 public:
-  RadioLibWrapper(PhysicalLayer& radio, mesh::MainBoard& board) : _radio(&radio), _board(&board), _preamble_sf(0) { n_recv = n_sent = 0; }
+  RadioLibWrapper(PhysicalLayer& radio, mesh::MainBoard& board) : _radio(&radio), _board(&board), _preamble_sf(0) { n_recv = n_sent = n_recv_errors = rx_err_air_ms = 0; }
 
   void begin() override;
   virtual void powerOff() { _radio->sleep(); }
@@ -67,8 +68,11 @@ public:
 
   uint32_t getPacketsRecv() const { return n_recv; }
   uint32_t getPacketsRecvErrors() const { return n_recv_errors; }
+  // Airtime of packets received with a CRC error, from the length in their (intact) LoRa header.
+  // A packet whose header was damaged has no known length and isn't counted here.
+  uint32_t getRecvErrorAirTime() const { return rx_err_air_ms; }
   uint32_t getPacketsSent() const { return n_sent; }
-  void resetStats() { n_recv = n_sent = n_recv_errors = 0; }
+  void resetStats() { n_recv = n_sent = n_recv_errors = rx_err_air_ms = 0; }
 
   virtual float getLastRSSI() const override;
   virtual float getLastSNR() const override;

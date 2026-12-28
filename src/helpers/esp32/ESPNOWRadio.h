@@ -27,6 +27,7 @@ public:
   uint32_t getPacketsRecv() const { return n_recv; }
   uint32_t getPacketsSent() const { return n_sent; }
   uint32_t getPacketsRecvErrors() const { return n_recv_errors; }
+  uint32_t getRecvErrorAirTime() const { return 0; }
   void resetStats() { n_recv = n_sent = n_recv_errors = 0; }
 
   virtual float getLastRSSI() const override;

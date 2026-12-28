@@ -46,15 +46,16 @@ The first line is the legend. Each line after it is one **time window**, then fo
 | busy | `16.7` | % of the time it was listening that the **channel was occupied** by anything (signal more than 6 dB over the noise floor) |
 | q | `0.1/2` | its **transmit queue**: the average / the most packets waiting at once, read each second |
 
-Tx and Rx percentages are percentages of the time window. Busy is the percentage of both decoded 
-and non-decoded airtime when receiving. Therefore, non-decoded (due to collsions, weak signal or
-interference; noise) is busy − rx. At low tx the difference is small: listening time is about (1 − tx)
-of the window. To put busy on the same scale as tx and rx, multiply it by (1 − tx). For example, for the
-1m line that's 16.7 % × 0.969 ≈ 16.2 % of the window, and the whole channel occupancy is tx (3.1) + that ≈ 19.3 % (see Section 3 below).
+Tx and rx are percentages of the time window. Busy is a percentage of the time the radio was
+listening, and it counts only strong signals (more than 6 dB over the noise floor), decoded or not.
+Busy and rx therefore overlap only partly: a strong decoded packet counts in both, a weak decoded one
+in rx only, and strong traffic that wasn't decoded in busy only. Neither is the whole picture (see
+Section 3). To put busy on the same scale as tx and rx, multiply it by (1 − tx): for the 1m line,
+16.7 % × 0.969 ≈ 16.2 % of the window.
 
-To recap the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
-packets 9.8 % of the time, heard the channel occupied 16.7 % of the time, and its queue was nearly
-always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to noise.
+To recap, the first line says: in the last minute this repeater transmitted 3.1 % of the time, decoded
+packets 9.8 % of the time, heard a strong signal on the channel 16.7 % of the time it was listening, and
+its queue was nearly always empty (average 0.1, at most 1 waiting).
 
 ### The windows
 
@@ -79,8 +80,10 @@ always empty (average 0.1, at most 1 waiting). And ~6.9% of airtime was due to n
 ## 3. Making Sense of the Numbers
 **tx, rx and busy don't add up.** They overlap:
 
-- **rx is mostly inside busy.** A packet being decoded raises the signal level, so that time is also
-  counted as busy. (Only weak packets, at an SNR under about +5 dB, are decoded without counting as busy.)
+- **rx and busy overlap only partly.** A strong packet (SNR above about +5 dB) counts in both. A weak
+  one counts in rx only: LoRa decodes it, but it doesn't lift the signal 6 dB over the noise floor.
+  Strong traffic that wasn't decoded (collisions, LoRa on other settings, interference) counts in busy
+  only. On a mesh of weak links rx can be higher than busy (one repeater read rx 17.0 %, busy 11.0 %).
 - **tx is never inside busy.** Busy is only sampled while the radio is listening, so the repeater's own
   transmissions are never counted as busy, and **busy is a share of *listening* time, not of all time**.
 
@@ -99,10 +102,17 @@ the SX1262 can decode down to an SNR of about −7.5 dB. To count as busy, a sig
 6 dB over the noise floor, which needs an SNR of about +4.75 dB. The difference is a band of about 12 dB
 in which packets decode but aren't counted as busy.
 
-**busy − rx is traffic it couldn't decode.** In the example, 16.7 − 9.8 ≈ 7 % of the listening time had
-something on the channel that this repeater didn't decode: collisions, packets too weak or damaged to
-decode, LoRa traffic on other settings, or interference from another system. Interference shows as busy
-with little rx.
+**busy − rx is not the traffic it couldn't decode.** It is the strong traffic it didn't decode *minus*
+the weak traffic it did, so it can come out positive, near zero or negative. What does say something:
+
+- **busy well above rx for a long time, with little rx:** interference, or LoRa traffic on other
+  settings, that this repeater can't decode.
+- **rxfail (over USB, and in the load answer to PCES servers):** the airtime of packets it started to
+  receive that failed their check: collisions and packets damaged on the way. With it,
+  tx + rx + rxfail is the share of the window taken by LoRa packets this repeater sent or started to
+  receive, decoded or not. It's a lower bound too: a packet whose header was damaged has no known
+  length and isn't counted.
+- **err (over USB):** how many packets failed, damaged header or not.
 
 **What busy means for packets getting through.** LoRa behaves roughly like ALOHA: the share of packets
 that get through without a collision falls as the channel fills (about e<sup>−2G</sup>, G the offered
@@ -119,7 +129,7 @@ numbers here are illustrative):
 
 ```
 load: noise floor -112 dBm, busy above +6 dB, 19 min / 0 h kept, queue 0, pool 32 (31 free)
-1m       tx 3.1% rx 9.8% busy 16.7% held 0.0% q 0.1/1 rx 14 tx 4 flood 11 dup 6 err 1 pool used 3 nobuf 0 qfull 0 (1 min)
+1m       tx 3.1% rx 9.8% rxfail 0.4% busy 16.7% held 0.0% q 0.1/1 rx 14 tx 4 flood 11 dup 6 err 1 pool used 3 nobuf 0 qfull 0 (1 min)
 ```
 
 | Field | Meaning |
@@ -127,6 +137,7 @@ load: noise floor -112 dBm, busy above +6 dB, 19 min / 0 h kept, queue 0, pool 3
 | `noise floor` | the radio's measured noise floor; busy means more than `+6 dB` above it |
 | `N min / N h kept` | how much history is kept so far |
 | `queue`, `pool (free)` | packets waiting to be sent now; packet buffers in all, and free now |
+| `rxfail` | % of the window spent receiving packets that then failed their check (length from their LoRa header) |
 | `held` | % of the window a packet was ready but the duty cycle limit held it back |
 | `rx`, `tx` | packets decoded and sent in the window |
 | `flood`, `dup` | flood packets received, and how many of them were copies already seen |

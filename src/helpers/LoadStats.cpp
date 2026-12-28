@@ -15,6 +15,7 @@ void LoadStats::add(LoadBucket& total, const LoadBucket& part) {
   total.secs += part.secs;
   total.tx_ms += part.tx_ms;
   total.rx_ms += part.rx_ms;
+  total.rx_fail_ms += part.rx_fail_ms;
   total.busy += part.busy;
   total.samples += part.samples;
   total.n_rx += part.n_rx;
@@ -68,6 +69,7 @@ void LoadStats::tick(uint32_t elapsed_s, const LoadCounters& c, uint8_t queue, b
   minute.secs += elapsed_s;
   minute.tx_ms += c.tx_ms - _last.tx_ms;
   minute.rx_ms += c.rx_ms - _last.rx_ms;
+  minute.rx_fail_ms += c.rx_fail_ms - _last.rx_fail_ms;
   minute.n_rx += c.n_rx - _last.n_rx;
   minute.n_tx += c.n_tx - _last.n_tx;
   minute.n_flood += c.n_flood - _last.n_flood;
@@ -180,6 +182,7 @@ uint16_t LoadStats::busyPermille(const LoadBucket& b) {
   return permille(b.busy, b.samples);
 }
 uint16_t LoadStats::heldPermille(const LoadBucket& b) { return permille(b.held_s, b.secs); }
+uint16_t LoadStats::rxFailPermille(const LoadBucket& b) { return permille(b.rx_fail_ms, (uint64_t)b.secs * 1000); }
 
 // Little-endian u16, saturating at 65535.
 static void put16(uint8_t* dest, uint32_t v) {
@@ -231,4 +234,14 @@ int LoadStats::encodePoolTail(uint8_t* dest, uint8_t pool_size, const LoadBucket
     put16(&dest[14], windows[DAY].n_queue_full);
   }
   return LOAD_POOL_TAIL_WIRE_SIZE;
+}
+
+int LoadStats::encodeRxFailTail(uint8_t* dest, const LoadBucket windows[5], const bool ok[5]) {
+  memset(dest, 0, LOAD_RX_FAIL_TAIL_WIRE_SIZE);
+  for (int k = 0; k < 5; k++) {
+    if (ok[k]) {
+      put16(&dest[2 * k], rxFailPermille(windows[k]));
+    }
+  }
+  return LOAD_RX_FAIL_TAIL_WIRE_SIZE;
 }

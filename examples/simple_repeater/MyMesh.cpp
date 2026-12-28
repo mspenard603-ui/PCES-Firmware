@@ -545,7 +545,7 @@ uint8_t MyMesh::handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_
   if (len < path_bytes + 1) return 0;
   data += path_bytes;
   uint8_t version = data[0];
-  if (version != 1 && version != 2) return 0;   // 2: with the packet pool tail
+  if (version < 1 || version > 3) return 0;   // 2: with the packet pool tail; 3: and the rx-failed tail
 
   int noise_floor = _radio->getNoiseFloor();
   bool busy_sampled = noise_floor != 0 && !_prefs.powersaving_enabled;
@@ -589,6 +589,9 @@ uint8_t MyMesh::handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_
   if (version >= 2) {
     i += LoadStats::encodePoolTail(&reply_data[i], clampToU8(pool()->getPoolSize()), windows, ok);
   }
+  if (version >= 3) {
+    i += LoadStats::encodeRxFailTail(&reply_data[i], windows, ok);   // 154 bytes in all
+  }
   return i;
 }
 
@@ -619,6 +622,7 @@ void MyMesh::sampleLoad() {
   LoadCounters c;
   c.tx_ms = getTotalAirTime();
   c.rx_ms = getReceiveAirTime();
+  c.rx_fail_ms = radio_driver.getRecvErrorAirTime();
   c.n_rx = radio_driver.getPacketsRecv();
   c.n_tx = radio_driver.getPacketsSent();
   c.n_flood = getNumRecvFlood();
@@ -731,11 +735,12 @@ void MyMesh::formatLoad(char* reply, bool serial) {
 
   for (int k = 0; k < n; k++) {
     const LoadBucket& b = windows[k].bucket;
-    char tx[8], rx[8], busy[8], held[8];
+    char tx[8], rx[8], busy[8], held[8], rx_fail[8];
     formatPercent(tx, LoadStats::txPermille(b));
     formatPercent(rx, LoadStats::rxPermille(b));
     formatPercent(busy, LoadStats::busyPermille(b));
     formatPercent(held, LoadStats::heldPermille(b));
+    formatPercent(rx_fail, LoadStats::rxFailPermille(b));
     uint32_t queue_avg_x10 = 0;
     if (b.secs > 0) {
       queue_avg_x10 = (b.q_sum * 10 + b.secs / 2) / b.secs;
@@ -744,9 +749,9 @@ void MyMesh::formatLoad(char* reply, bool serial) {
     unsigned long queue_tenth = queue_avg_x10 % 10;
 
     if (serial) {
-      Serial.printf("%-8s tx %s%% rx %s%% busy %s%% held %s%% q %lu.%lu/%u rx %lu tx %lu flood %lu dup %lu err %lu "
+      Serial.printf("%-8s tx %s%% rx %s%% rxfail %s%% busy %s%% held %s%% q %lu.%lu/%u rx %lu tx %lu flood %lu dup %lu err %lu "
                     "pool used %u nobuf %lu qfull %lu (%lu min)\r\n",
-                    windows[k].label, tx, rx, busy, held, queue_whole, queue_tenth, (uint32_t)b.q_max,
+                    windows[k].label, tx, rx, rx_fail, busy, held, queue_whole, queue_tenth, (uint32_t)b.q_max,
                     (unsigned long)b.n_rx, (unsigned long)b.n_tx, (unsigned long)b.n_flood,
                     (unsigned long)b.n_dup, (unsigned long)b.n_err, (uint32_t)b.pool_used_max,
                     (unsigned long)b.n_no_buffer, (unsigned long)b.n_queue_full, (unsigned long)(b.secs / 60));

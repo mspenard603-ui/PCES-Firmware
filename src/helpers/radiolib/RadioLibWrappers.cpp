@@ -134,6 +134,9 @@ int RadioLibWrapper::recvRaw(uint8_t* bytes, int sz) {
       int err = _radio->readData(bytes, len);
       if (err != RADIOLIB_ERR_NONE) {
         MESH_DEBUG_PRINTLN("RadioLibWrapper: error: readData(%d)", err);
+        if (err == RADIOLIB_ERR_CRC_MISMATCH) {
+          rx_err_air_ms += getEstAirtimeFor(len);   // the header (and so the length) was intact
+        }
         len = 0;
         n_recv_errors++;
       } else {
