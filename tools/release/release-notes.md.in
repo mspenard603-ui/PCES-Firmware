@@ -6,6 +6,7 @@ Here you will find MeshCore repeater firmware with additions for **PCES**, the P
 - **Channel load**: how busy the radio channel is around it, and how much it transmits.
 - **Firmware updates over the mesh**: allows a client to send new firmware over LoRa, and the repeater installs it on the admin's command. Without using flood packets.
 - **Airtime Reserve for Regions**: set aside an allocation of airtime for scoped traffic using a threshold.
+- **Bridge guard**: floods bridged in from far away (an Internet bridge) are not relayed.
 
 **Why.** A MeshCore message to a node without a stored route is flooded: every repeater in range sends it on, and the route it comes back with is whichever path the flood found first, not the strongest one. PCES (named after the IETF's Path Computation Element, RFC 4655) is a service that any app can ask *"what is the best path from node A to node B?"*. It answers from measured link quality, and the app stores the answer as the contact's route, so messages go direct along the strongest path instead of a flood. Full details: [PCES_about.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/PCES_about.md)
 
@@ -94,10 +95,31 @@ With 'fair' enabled the heaviest airtime flooders will be dropped first. Startin
 Using: [docs/pces/airtime-reserve_using.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/airtime-reserve_using.md).
 Specification documents: [docs/pces/airtime-reserve_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/airtime-reserve_protocol_spec.md).
 
+## Bridge Guard
+
+An Internet bridge that hears packets in one place and transmits them in another pours a far-away mesh's floods into the local one; every repeater that hears them floods them on. With `set pces.bridge on` (off by default) the repeater stops relaying them:
+
+1. A flood advert carries its origin's position and the hops it travelled. One that came farther than 400 km + 150 km per further link is not relayed.
+2. The hops (2-byte path hashes or wider) such adverts came through are learned: a hop that far adverts from 2 different origins came through within a day, and no advert from within 400 km, is marked for a day. Floods through a marked hop (chat, messages, requests: anything) are not relayed. A local advert through a hop unmarks it at once.
+
+Direct packets are never touched. It needs the repeater's position (`set lat` / `set lon`). 1-byte path hashes are shared by too many nodes to learn from, so on a 1-byte mesh only rule 1 works.
+
+Replayed on four days recorded near Manchester NH during a Florida bridge (2026-12-26/27): 759 of 866 bridged floods stopped, every one after the first mark; no local flood dropped.
+
+| Commands | |
+|---|---|
+| `get pces.bridge` | `> on reach=400 link=150 far_adverts=N dropped=N marked=N` |
+| `set pces.bridge on\|off` | The bridge guard on or off (default off) |
+| `set pces.bridge.reach <km>` / `set pces.bridge.link <km>` | The two distance limits (defaults 400, 150) |
+| `pces.bridge.list` | The marked hops, newest first: `FBC9 o=2 d=37 3h` (far origins, floods dropped, hours since the last far advert) |
+| `pces.bridge.clear` | Forget the marks and counts |
+
+Specification: [docs/pces/bridge-guard.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/bridge-guard.md).
+
 ## New For This Release
 
-- Airtime Reserve for Regions
-- `clear stats` also resets the airtime reserve's counters (`get pces.reserve.stats`); before, only a restart did
+- Bridge guard (`pces.bridge`, off by default)
+- OTA bootloader (nRF52) `-resume2`: a button press that wakes the node from a long-press power-off starts the app, not Bluetooth DFU
 
 ## Versions
 
@@ -123,6 +145,11 @@ Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin). Ever
 | `get pces.reserve.stats` | Floods passed and dropped, and the airtime saved, since the restart or `clear stats` |
 | `get pces.reserve.load` | The reserve's inputs over the last minute: own TX and channel load |
 | `get pces.reserve.top` | The three busiest sources of unscoped floods in the last minute |
+| `get pces.reserve.throttle` / `set pces.reserve.throttle on\|off` | Hold persistent unscoped flooders to 2 % of the hour (default on; with the reserve and `fair` on) |
+| `get pces.reserve.hour` | The persistent sources over the last hour |
+| `get pces.bridge` / `set pces.bridge on\|off` | Bridge guard on or off (default off) |
+| `set pces.bridge.reach <km>` / `set pces.bridge.link <km>` | Bridge guard distance limits (defaults 400, 150) |
+| `pces.bridge.list` / `pces.bridge.clear` | The hops marked as bridged; forget them |
 | `get txled` / `set txled on\|off` | The TX LED on or off (SenseCAP Solar; default on) |
 | `get pces.ota` / `set pces.ota on\|off` | Firmware updates over the mesh on or off (default off) |
 | `ota status` | The staged update, the boot state and the installer |
