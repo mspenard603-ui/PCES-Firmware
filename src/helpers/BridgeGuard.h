@@ -11,7 +11,7 @@
 // through a hop unmarks it at once. Marks lapse a day after the last far advert through the hop.
 //
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_bridgeguard.cpp).
-// Proposal and the data behind the numbers: docs/pces/bridge-guard.md.
+// Proposal and the data behind the numbers: docs/pces/bridge-guard_protocol_spec.md.
 
 #include <stdint.h>
 #include <stddef.h>

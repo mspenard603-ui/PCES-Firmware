@@ -5,6 +5,8 @@ Status: built 2026-12-28 in PCES-Firmware (`src/helpers/BridgeGuard.{h,cpp}`, ho
 or in a release (replayed on four days of recorded traffic). Off by default. Written so it could go to MeshCore upstream unchanged, since nothing
 in it depends on PCES.
 
+For operators: [`bridge-guard_using.md`](bridge-guard_using.md) (turning it on, checking it, choosing the limits).
+
 ## The problem
 
 On 2026-12-26 and 27 someone bridged a Florida mesh into the New Hampshire Seacoast over the

@@ -114,7 +114,7 @@ Replayed on four days recorded near Manchester NH during a Florida bridge (2026-
 | `pces.bridge.list` | The marked hops, newest first: `FBC9 o=2 d=37 3h` (far origins, floods dropped, hours since the last far advert) |
 | `pces.bridge.clear` | Forget the marks and counts |
 
-Specification: [docs/pces/bridge-guard.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/bridge-guard.md).
+Specification: [docs/pces/bridge-guard_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/bridge-guard_protocol_spec.md).
 
 ## New For This Release
 

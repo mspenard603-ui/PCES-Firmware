@@ -129,7 +129,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool reserve_fair_on;      // pces.reserve.fair: the heavy-sources-first stage (default on)
   bool reserve_persist_on;   // pces.reserve.throttle: persistent sources held to a share of the hour (default on)
   uint32_t reserve_hour_held;   // floods dropped for being over their share of the hour, since the restart or `clear stats`
-  BridgeGuard bridge_guard;  // pces.bridge: floods bridged in from far away are not relayed (docs/pces/bridge-guard.md)
+  BridgeGuard bridge_guard;  // pces.bridge: floods bridged in from far away are not relayed (docs/pces/bridge-guard_protocol_spec.md)
   bool bridge_on;            // default off
   const mesh::Packet* bridge_far_advert;   // the advert onAdvertRecv just found far: not forwarded
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()

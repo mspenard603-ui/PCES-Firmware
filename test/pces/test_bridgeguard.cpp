@@ -1,4 +1,4 @@
-// Host test for src/helpers/BridgeGuard (docs/pces/bridge-guard.md).
+// Host test for src/helpers/BridgeGuard (docs/pces/bridge-guard_protocol_spec.md).
 //   g++ -std=c++17 -I src/helpers -o /tmp/tb test/pces/test_bridgeguard.cpp src/helpers/BridgeGuard.cpp && /tmp/tb
 #include "BridgeGuard.h"
 #include <math.h>
