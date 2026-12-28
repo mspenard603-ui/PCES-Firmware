@@ -63,6 +63,7 @@ The others are built from the same source and not yet tested.
 | | | `-update.bin`, `deltas/` | keep the -update.bin: deltas over the mesh are made from it (also the Wi-Fi `start ota` file); no bootloader to install. Default 7 dBm is the PA's input; its output depends on the board's PA level (PL1 / PL2) |
 | RAK WisBlock RAK4631 (nRF52840) | yes | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_4631_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`RAK4631_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1, as RAK ships it |
 | RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840) | yes | `update-wiscore_rak4631_board_bootloader-*.uf2`, `RAK_3401_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the RAK4631, whose bootloader it shares (`RAK3401_OTA`; bootloader drive `RAK4631`); needs SoftDevice S140 6.1.1; the 22 dBm setting gives about 1 W out of the RAK13302 |
+| Seeed XIAO nRF52840 + Wio-SX1262 | NO_OTA | `Xiao_nrf52_repeater-<tag>.uf2`, `-dfu.zip`, `.hex` | the repeater only, over the XIAO's own UF2 bootloader (drive, DFU package or Bluetooth `start ota`, as `XIAO_NRF52_OTA`); needs SoftDevice S140 7.3.0, as Seeed ships it. For the Wio-SX1262 for XIAO module; the XIAO alone has no LoRa radio |
 | Heltec T114, with display (nRF52840) | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_t114_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the SenseCAP (`T114_OTA`; bootloader drive `HT-n5262`, the MeshTower's bootloader file); needs SoftDevice S140 6.1.1 |
 | Heltec T114, without display | yes | `update-heltec_t114_bootloader-*.uf2`, `Heltec_t114_without_display_repeater_pces_ota-<tag>.uf2`, `-dfu.zip`, `.hex`, `deltas/` | as the T114 with display; a delta for one build is never taken by the other |
 
@@ -249,7 +250,7 @@ PLATFORMIO_BUILD_FLAGS="-D PACKET_POOL_SIZE=64" pio run -e heltec_v4_repeater
 pio run -e SenseCap_Solar_repeater
 pio run -e RAK_4631_repeater          # and Heltec_v3_repeater, Heltec_t114_repeater,
                                       # Heltec_t114_without_display_repeater,
-                                      # Station_G2_repeater
+                                      # Station_G2_repeater, Xiao_nrf52_repeater
 ```
 
 Output in `.pio/build/<env>/`: `firmware.bin` (ESP32) or `firmware.zip` / `.hex` (nRF52).

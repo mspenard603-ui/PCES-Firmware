@@ -28,8 +28,8 @@ BUILD_DATE = "6 Dec 2026"
 PLAIN_BASE = 0x26000
 
 
-# Every board in boards.json has an OTA build now, so the release's path for a plain nRF52 board (a NO_OTA
-# zip) is tested with this stand-in, added to the list the tests release.
+# The release's path for a plain nRF52 board (a NO_OTA zip) is tested with this stand-in when boards.json
+# lists no such board (it lists the XIAO nRF52840 now), added to the list the tests release.
 PLAIN_NRF52_STAND_IN = {
     "kind": "nrf52",
     "env": "Stand_in_nrf52_repeater",

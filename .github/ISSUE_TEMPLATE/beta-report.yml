@@ -21,6 +21,7 @@ body:
         - RAK WisBlock RAK4631
         - RAK WisBlock RAK3401 + RAK13302 1 W
         - Seeed SenseCAP Solar
+        - Seeed XIAO nRF52840 + Wio-SX1262
         - B&Q Station G2
         - B&Q Station G3
         - Other (say below)

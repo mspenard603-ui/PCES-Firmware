@@ -124,6 +124,20 @@
       ]
     },
     {
+      "kind": "nrf52",
+      "env": "Xiao_nrf52_repeater",
+      "bundle": "Xiao_nrf52_repeater",
+      "title": "Seeed XIAO nRF52840 + Wio-SX1262 (nRF52840)",
+      "ble": "XIAO_NRF52_OTA",
+      "tested": "not yet (built from the same source as the tested SenseCAP Solar and RAK4631)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"Xiao_nrf52 Repeater\"",
+      "notes": [
+        "For the XIAO nRF52840 with Seeed's Wio-SX1262 for XIAO LoRa module (the XIAO kit). The XIAO alone has no LoRa radio; another radio module, or the same one wired differently, needs its own build.",
+        "Installs over the XIAO's own UF2 bootloader (SoftDevice S140 7.3.0, as Seeed ships it). No firmware updates over the mesh on this board yet.",
+        "Never power it up without an antenna connected."
+      ]
+    },
+    {
       "kind": "nrf52_ota",
       "env": "Heltec_t114_repeater_pces_ota",
       "bundle": "Heltec_t114_repeater",

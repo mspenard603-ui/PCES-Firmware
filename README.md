@@ -33,7 +33,7 @@
 >
 > - **Download:** [release v1.18.0-pces_v1.1.0](https://github.com/mspenard603-ui/PCES-Firmware/releases/tag/v1.18.0-pces_v1.1.0):
 >   one zip per board (SenseCAP Solar, MeshTower S1 V2; Heltec V3, V4, T114; RAK4631, RAK3401 1 W;
->   Station G2, G3), with `install.txt` for that board. The SenseCAP Solar and MeshTower S1 V2 zips include
+>   Station G2, G3; XIAO nRF52840), with `install.txt` for that board. The SenseCAP Solar and MeshTower S1 V2 zips include
 >   firmware updates over the mesh and the OTA bootloader, the Station G3 zip updates over the mesh; the others
 >   are marked `NO_OTA` (USB, Bluetooth or Wi-Fi only).
 > - **What it is, install, CLI:** [PCES.md](PCES.md). **About PCES:** [PCES_about.md](docs/pces/PCES_about.md). **Specs:** [link stats](docs/pces/link-stats_protocol_spec.md) ([using it](docs/pces/link-stats_using.md)),
