@@ -24,7 +24,7 @@ A PCES server can only measure the links it can reach from its own station. A re
 
 **Link statistics.** The repeater only listens. Every packet it receives names, in its path, the repeater that sent that copy; this firmware notes that neighbor and the signal it came in with (SNR, RSSI), and keeps a running average and spread per neighbor (about 1 KB), fading older measurements with a 48-hour half-life. It sends nothing on its own. A PCES server reads the table with one small anonymous request, answered only when it arrives over a direct route and within MeshCore's stock limit for anonymous requests; floods are ignored. Companions are never listed. Subsequently, its adverts carry a small marker so PCES servers can find it. User guide: [link-stats](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/link-stats_using.md)
 
-**Channel load.** Utilizes counters in the base firmware (its own transmit airtime, decoded airtime, packets received / sent / flooded, errors, transmit queue, packets held back by the airtime budget) plus how often the channel is busy (signal level, busy above the noise floor + 6 dB). Per minute for the last hour, per hour for the last day (about 3.4 KB). Nothing sent on its own; read with an anonymous request. Direct only, nothing is flooded. User guide: [load](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/load_using.md)
+**Channel load.** Utilizes counters in the base firmware (its own transmit airtime, decoded airtime, the airtime of packets that failed their check, packets received / sent / flooded, errors, transmit queue, packets held back by the airtime budget) plus how often the channel is busy (signal level, busy above the noise floor + 6 dB). Per minute for the last hour, per hour for the last day (about 3.4 KB). Nothing sent on its own; read with an anonymous request. Direct only, nothing is flooded. User guide: [load](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/load_using.md)
 
 **Airtime Reserve for Regions.** Set aside a reserved percentage of airtime for your regions. And if that percentage of airtime is consumed (by a repeaters own TX and what it observes on the air) non-scoped packets are dropped (except scoped floods, direct packets and the repeater's own packets)
 
@@ -140,9 +140,9 @@ How to use it: [docs/pces/standby_using.md](https://github.com/mspenard603-ui/PC
 
 ## New For This Release
 
-- Bridge guard (`pces.bridge`, off by default)
-- OTA bootloader (nRF52) `-resume2`: a button press that wakes the node from a long-press power-off starts the app, not Bluetooth DFU
 - Standby repeater (`pces.standby`, off by default)
+- Channel load: the **RX failed** share, the airtime of packets the repeater started to receive that then failed their check (collisions, damage on the way). With it, TX + RX + RX failed is the LoRa airtime it sent or started to receive. In the load answer to PCES servers (version 3) and over USB serial (`load`, as `rxfail`); the remote `load` text is unchanged
+- The channel load guide corrected: busy counts only signals 6 dB over the noise floor, so a weak packet the repeater decodes is in RX but not in busy, and busy − RX is not the undecoded traffic
 
 ## Versions
 
