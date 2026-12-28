@@ -76,7 +76,7 @@ bool StandbyWatch::setRatio(int pct) {
 }
 
 bool StandbyWatch::setN(int n) {
-  if (n < STANDBY_N_MIN || n > STANDBY_RING_MAX) return false;
+  if (n < STANDBY_N_MIN || n > STANDBY_N_MAX) return false;
   _n = (uint8_t)n;
   // The outcomes kept so far may be more than the new N; the ratio is taken over the last N only.
   return true;
@@ -241,9 +241,8 @@ void StandbyWatch::setMargin(bool has, float margin_db, uint32_t now_ms) {
   }
 }
 
-float StandbyWatch::ratioNow() const {
-  uint8_t count = _ring_len < _n ? _ring_len : _n;
-  if (count == 0) return -1;
+// Of the last *count* outcomes (no more than are kept), how many were relayed.
+int StandbyWatch::relayedInLast(int count) const {
   int relayed = 0;
   for (int k = 1; k <= count; k++) {
     int pos = (_ring_pos + STANDBY_RING_MAX - k) % STANDBY_RING_MAX;
@@ -251,7 +250,52 @@ float StandbyWatch::ratioNow() const {
       relayed++;
     }
   }
-  return (float)relayed / (float)count;
+  return relayed;
+}
+
+float StandbyWatch::ratioNow() const {
+  uint8_t count = _ring_len < _n ? _ring_len : _n;
+  if (count == 0) return -1;
+  return (float)relayedInLast(count) / (float)count;
+}
+
+double StandbyWatch::binomialTail(int k, int m, double p) {
+  if (k < 0) return 0;
+  if (k >= m) return 1;
+  // Terms built one from the last, from P(0) = (1-p)^m: P(i+1) = P(i) * (m-i)/(i+1) * p/(1-p).
+  double term = pow(1.0 - p, m);
+  double sum = term;
+  for (int i = 0; i < k; i++) {
+    term *= (double)(m - i) / (double)(i + 1) * p / (1.0 - p);
+    sum += term;
+  }
+  return sum;
+}
+
+// The relay ratio is failing when, over the last N, 2N, 4N ... outcomes (as many as are kept), so few
+// were relayed that a primary still relaying at ratio x its baseline would do that badly less than
+// STANDBY_FAIL_P of the time. So the primary is judged against half its baseline (at ratio 0.5), not the
+// baseline itself: over many floods even a slow drift from the baseline (the mix of senders changes
+// through the day) would look significant. Looking back further lets a low baseline still be judged.
+bool StandbyWatch::ratioFailing() const {
+  float base = ratioBase();
+  if (_ring_len < _n || _base_heard < (float)_n || base <= 0) return false;
+  double p = base * (double)_ratio_pct / 100.0;
+  if (p < STANDBY_BASE_CLAMP) p = STANDBY_BASE_CLAMP;
+  if (p > 1.0 - STANDBY_BASE_CLAMP) p = 1.0 - STANDBY_BASE_CLAMP;
+  int m = _n;
+  while (true) {
+    int relayed = relayedInLast(m);
+    if (binomialTail(relayed, m, p) < STANDBY_FAIL_P) {
+      return true;
+    }
+    if (m >= _ring_len) break;
+    m *= 2;
+    if (m > _ring_len) {
+      m = _ring_len;   // the last pass takes every outcome kept
+    }
+  }
+  return false;
 }
 
 float StandbyWatch::ratioBase() const {
@@ -267,12 +311,8 @@ long StandbyWatch::advertAgeS(uint32_t now_ms) const {
 // The reason the primary counts as failing now, or 0.
 uint8_t StandbyWatch::failing(uint32_t now_ms) const {
   // Relay ratio: needs N outcomes and a baseline of at least N floods in which the primary relayed some.
-  float base = ratioBase();
-  if (_ring_len >= _n && _base_heard >= (float)_n && base > 0) {
-    float now_ratio = ratioNow();
-    if (now_ratio < base * (float)_ratio_pct / 100.0f) {
-      return STANDBY_WHY_RATIO;
-    }
+  if (ratioFailing()) {
+    return STANDBY_WHY_RATIO;
   }
   if (_margin_low_since_ms != 0 && now_ms - _margin_low_since_ms >= STANDBY_MARGIN_HOLD_S * 1000UL) {
     return STANDBY_WHY_MARGIN;

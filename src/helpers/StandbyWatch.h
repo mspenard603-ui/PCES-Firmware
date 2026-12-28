@@ -5,7 +5,8 @@
 //
 // Signals:
 // - relay ratio: of the floods heard, the share the primary is heard relaying within a window,
-//   against the primary's own baseline (learned while it is healthy);
+//   against the primary's own baseline (learned while it is healthy): failing when so few were relayed
+//   that a primary relaying at ratio x its baseline would do that badly less than STANDBY_FAIL_P of the time;
 // - link margin: the primary's SNR mean - sd over the SF's decode limit (from link stats);
 // - advert silence: no new signed advert from the primary for a set time (off by default).
 // The standby starts active (fails open) and stands down only once the primary has been proven
@@ -21,7 +22,15 @@
 #define STANDBY_KEY_BYTES        4        // the primary is kept by its 4-byte key prefix
 #define STANDBY_HASH_BYTES       8        // packet hashes (MeshCore's MAX_HASH_SIZE)
 #define STANDBY_PENDING          32       // floods remembered, waiting for or past the primary's copy
-#define STANDBY_RING_MAX         100      // the most outcomes the current ratio is taken over
+#define STANDBY_RING_MAX         200      // outcomes kept: the significance test looks back up to this many
+#define STANDBY_N_MAX            100      // the most floods_n accepts
+// The relay ratio fails only when a primary still relaying at ratio x its baseline would relay that few
+// less often than this. It is tested after every flood (about 50,000 a week at a busy station), so it must
+// be small. Chosen by replay on a week of real flood timing (docs/pces/standby_protocol_spec.md, Validation).
+#ifndef STANDBY_FAIL_P
+  #define STANDBY_FAIL_P         1e-4
+#endif
+#define STANDBY_BASE_CLAMP       0.02     // the rate tested against is taken within [this, 1 - this]
 #define STANDBY_DONE_KEEP_WINDOWS 4       // a settled flood is remembered this many windows, so later copies aren't counted again
 #define STANDBY_BASE_HALF_LIFE_S 172800UL // the baseline halves its weight every 48 h
 #define STANDBY_MARGIN_HOLD_S    900UL    // the margin must stay low this long to count as failing
@@ -110,6 +119,8 @@ class StandbyWatch {
   StandbyFlood* find(const uint8_t* hash);
   StandbyFlood* slotFor(uint32_t now_ms);
   uint8_t failing(uint32_t now_ms) const;   // a STANDBY_WHY_* failure reason, or 0
+  int relayedInLast(int count) const;
+  bool ratioFailing() const;
   void change(bool active, uint8_t why, uint32_t now_ms);
   uint32_t nextRandom();
 
@@ -178,4 +189,6 @@ public:
   static const char* reasonName(uint8_t why);
   // The decode limit of a LoRa spreading factor, dB SNR (Semtech: -7.5 at SF7, 2.5 dB lower per step).
   static float decodeLimit(uint8_t sf);
+  // The chance of at most k successes in m trials of probability p (the binomial lower tail).
+  static double binomialTail(int k, int m, double p);
 };

@@ -1,6 +1,7 @@
 // Host test for src/helpers/StandbyWatch (docs/pces/standby_protocol_spec.md).
 //   g++ -std=c++17 -I src/helpers -o /tmp/ts test/pces/test_standby.cpp src/helpers/StandbyWatch.cpp && /tmp/ts
 #include "StandbyWatch.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -117,16 +118,17 @@ static void testPrimarySilentTakesOver() {
   w.seed(12345);
   standDown(w, t);
 
-  // The primary dies: every flood missed. At a baseline of 0.8 and ratio 0.5 the last 20 must hold
-  // fewer than 8 relayed: 13 misses (130 s at a flood every 10 s), then the random delay (<= 60 s).
+  // The primary dies: every flood missed. At a baseline of 0.8 and ratio 0.5 it is tested against a
+  // primary relaying 0.4: 0 of the last 20 (0.6^20 = 3.7e-5 < 1e-4), so 20 misses (200 s at a flood
+  // every 10 s, while 1 of 20 is 4.9e-4, not enough), then the random delay (<= 60 s).
   uint32_t died = t;
   while (!w.active() && t - died < 10 * MINUTE) {
     flood(w, t, false);
   }
   CHECK(w.active());
   CHECK(w.reason() == STANDBY_WHY_RATIO);
-  CHECK(t - died >= 130 * SECOND);
-  CHECK(t - died <= 130 * SECOND + 70 * SECOND);
+  CHECK(t - died >= 200 * SECOND);
+  CHECK(t - died <= 200 * SECOND + 70 * SECOND);
   CHECK(!w.holds(true));
 
   // It comes back: stands down again only after the recovery time.
@@ -311,8 +313,8 @@ static void testSettings() {
   CHECK(!w.setRatio(5));
   CHECK(w.setRatio(90));
   CHECK(!w.setN(9));
-  CHECK(w.setN(100));
-  CHECK(!w.setN(101));
+  CHECK(w.setN(STANDBY_N_MAX));
+  CHECK(!w.setN(STANDBY_N_MAX + 1));
   CHECK(w.setMargin(-30));
   CHECK(!w.setMargin(31));
   CHECK(!w.setRecover(9));
@@ -320,6 +322,51 @@ static void testSettings() {
   CHECK(StandbyWatch::decodeLimit(7) == -7.5f);
   CHECK(StandbyWatch::decodeLimit(8) == -10.0f);
   CHECK(StandbyWatch::decodeLimit(12) == -20.0f);
+}
+
+// Floods for the given time with the primary relaying a share that drifts through the day
+// (base +- swing, a sine over 24 h), as the mix of senders a standby hears changes.
+static void driftingTraffic(StandbyWatch& w, uint32_t& t, uint32_t duration_ms, double base, double swing,
+                            uint32_t& rng) {
+  uint32_t end = t + duration_ms;
+  while ((int32_t)(end - t) > 0) {
+    rng = rng * 1103515245UL + 12345UL;
+    double u = (double)((rng >> 8) & 0xFFFF) / 65536.0;
+    double phase = (double)(t % (24 * HOUR)) / (double)(24 * HOUR);
+    double p = base + swing * sin(2 * 3.14159265 * phase);
+    flood(w, t, u < p);
+  }
+}
+
+static void testLowBaselineDrift() {
+  // A primary the standby hears relaying 0.3 of floods, drifting 0.2 to 0.4 through the day, for a week:
+  // never taken for failed. (Tested against ratio x baseline, not the baseline: over 100+ floods a dip
+  // to 2/3 of the baseline would otherwise look significant.)
+  StandbyWatch w;
+  uint32_t t = 1000;
+  uint32_t rng = 7;
+  w.setPrimary(PRIMARY, t);
+  driftingTraffic(w, t, 7 * 24 * HOUR, 0.3, 0.1, rng);
+  CHECK(!w.active());
+  CHECK(w.changes() == 1);
+
+  // Then it dies: caught, though 20 floods prove little at 0.3 (0.85^20 = 0.04): over 80 (0.85^80 = 2e-6).
+  uint32_t died = t;
+  while (!w.active() && t - died < 60 * MINUTE) {
+    flood(w, t, false);
+  }
+  CHECK(w.active());
+  CHECK(w.reason() == STANDBY_WHY_RATIO);
+  CHECK(t - died <= 20 * MINUTE);
+}
+
+static void testBinomialTail() {
+  CHECK(fabs(StandbyWatch::binomialTail(0, 20, 0.4) - pow(0.6, 20)) < 1e-12);
+  CHECK(fabs(StandbyWatch::binomialTail(1, 2, 0.5) - 0.75) < 1e-12);
+  CHECK(StandbyWatch::binomialTail(20, 20, 0.4) == 1.0);
+  CHECK(StandbyWatch::binomialTail(-1, 20, 0.4) == 0.0);
+  // P(X <= 2 | 20, 0.3) = 0.0355
+  CHECK(fabs(StandbyWatch::binomialTail(2, 20, 0.3) - 0.0355) < 0.0005);
 }
 
 static void testClockWrap() {
@@ -348,6 +395,8 @@ int main() {
   testTableFull();
   testSettings();
   testClockWrap();
+  testLowBaselineDrift();
+  testBinomialTail();
   if (fails == 0) {
     printf("test_standby: all passed\n");
     return 0;

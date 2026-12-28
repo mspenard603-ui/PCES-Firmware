@@ -73,19 +73,37 @@ included, before routing).
 
 **1. Relay ratio (the main signal).** For each flood the standby hears **not** from the primary, it waits
 `pces.standby.window` (default 4 s, *example*) for a copy relayed by the primary: the same packet hash
-(`calcPacketHash`, which leaves the path out), with the primary as the copy's sender (`path[hops-1]` equal
-to the primary's path hash at the packet's width). Each flood is then counted as *relayed* or *missed*.
+(`calcPacketHash`, which leaves the path out) with the primary's path hash (at the packet's width) in its
+path: as the copy's sender, or earlier (the primary relayed it before the copy heard here). Each flood is
+then counted as *relayed* or *missed*; later copies of a settled flood are not counted again.
 
 A primary never relays every flood the standby hears: it may not hear some of them, and its own hop
 limits, loop detection, region policy and reserve drop others. So the ratio is compared with the
 primary's own **baseline**, learned while it is healthy:
 
 ```
-R_base  = relayed / heard, exponentially aged, half-life 48 h, updated only in `standby`
-          (or while active after the primary is proven healthy again)
-R_now   = relayed / heard over the last N floods (N = pces.standby.floods_n, default 20, example)
-failing = heard >= N and R_now < R_base * pces.standby.ratio  (default 0.5, example)
+R_base  = relayed / heard, exponentially aged, half-life 48 h; learned in `standby`, and while active
+          from the start until the first failure (frozen after a failure, so a failed primary
+          doesn't become the norm)
+p_fail  = R_base x pces.standby.ratio (default 0.5): the rate of a primary taken as failed
+failing = for m = N, 2N, 4N ... up to the 200 outcomes kept (N = pces.standby.floods_n, default 20):
+          P(at most k relayed of m | rate p_fail) < 1e-4, k the relayed among the last m
 ```
+
+That is: the standby takes over when the primary relays so few that even a primary relaying at **half**
+its baseline would do that badly less than once in 10,000 tries. Two choices here came from replays
+(Validation, below):
+
+- **Tested against half the baseline, not the baseline.** Over 100 or more floods, a primary relaying at
+  2/3 of its baseline (the mix of senders a standby hears changes through the day) is already
+  "significantly" below it. A first version tested against the baseline itself and took over every day
+  at a low baseline.
+- **A small chance, 1e-4.** The test runs after every flood, about 50,000 times a week at a busy station.
+  A fixed rule (R_now under 0.5 x R_base over 20 floods, as first proposed) is in effect a much larger
+  chance: replayed, it took over about six times a week with nothing wrong.
+
+Looking back over more floods (2N, 4N ...) lets a low baseline still be judged: at a baseline of 0.3, no
+relay in 20 floods happens by chance 4 % of the time at p_fail = 0.15, but none in 80 only 2 in a million.
 
 This signal counts only when there is traffic. A quiet night, with nothing to relay, is not a failure;
 "no packet from the primary for X minutes" would trip on every quiet night.
@@ -129,7 +147,7 @@ the same second.
 - A table of recent floods awaiting the primary's copy: 32 entries of an 8-byte hash and a time, about
   0.4 KB. A flood heard when the table is full pushes out the oldest, which then counts as neither
   relayed nor missed.
-- The baseline, the last N outcomes (a bit ring), the counters: a few dozen bytes.
+- The baseline, the last 200 outcomes (a bit ring, 25 bytes), the counters: under 100 bytes.
 - No flash writes per packet. The settings are in the PCES preference file; the state isn't saved (a
   reboot starts active, by design).
 
@@ -140,8 +158,8 @@ the same second.
 | `set pces.standby <key prefix>` / `off` | off | the primary, by 4 or more bytes of its public key (8 hex digits or more) |
 | `set pces.standby.floods all` / `unscoped` | all | what standby holds back |
 | `set pces.standby.window <s>` | 4 | how long a flood waits for the primary's copy, 1 to 15 s |
-| `set pces.standby.ratio <0.1 .. 0.9>` | 0.5 | the share of the baseline below which the relay ratio is failing |
-| `set pces.standby.floods_n <n>` | 20 | floods in the current ratio, 10 to 100 |
+| `set pces.standby.ratio <0.1 .. 0.9>` | 0.5 | the share of the baseline a failed primary is taken to relay at (p_fail). Higher catches a partly failed primary sooner, but needs a steady baseline: 0.7 was safe from a baseline of 0.5 in the replays, not at 0.3 |
+| `set pces.standby.floods_n <n>` | 20 | the fewest floods the ratio is judged over (then 2N, 4N ... up to 200), 10 to 100 |
 | `set pces.standby.margin <dB>` | 0 | link margin below which the primary is failing |
 | `set pces.standby.advert <h>` | 0 (off) | advert silence after which the primary is failing |
 | `set pces.standby.recover <min>` | 120 | healthy time before standing down, 10 to 1440 |
@@ -186,18 +204,43 @@ link-stats and load answers are unchanged.
 3. **Primary under load.** At a high reserve the primary drops unscoped floods under load, which lowers the
    relay ratio exactly when the channel is busiest, and a standby taking over then adds load. Count only
    scoped floods in the ratio while the channel load (load stats) is above the primary's likely reserve?
-4. **More than one primary.** One standby backing two primaries (a standby for a pair of hubs)?
+4. **A partly failed primary.** One relaying a third of its usual share (a deaf receiver) is caught slowly at
+   the default ratio 0.5 (median 33 min to 3 h, by baseline, some missed at low baselines). The margin signal
+   catches a fading link sooner where link stats are on; is a per-site `ratio` advice enough, or should the
+   standby also watch the primary's relays per sender?
+5. **More than one primary.** One standby backing two primaries (a standby for a pair of hubs)?
 
 ## Validation before a release
 
-- Host tests (`test/pces/test_standby.cpp`, done): start and stand down, unscoped-only, primary silent
-  (takes over after 13 misses at a 0.8 baseline, then the random delay), a quiet night, a weak primary's
-  baseline, a primary never heard, flapping, margin (sustained, brief, unknown), adverts (replayed, silent),
-  copies and 1- / 2-byte hash collisions, a full table, settings, millis() wrapping.
-- Replay (`tools/standby/`, built; to be run on tank's packet database): with one real repeater taken as the
-  primary and a virtual standby at tank, how often it would have changed state, and why. On a synthetic day
-  (a flood every 30 s, the primary relaying 80 %, dead from 8 h to 11 h) it stood down at 2.2 h, took over
-  3.6 min after the primary died and stood down 2.1 h after it came back. A recording made by a repeater
-  that transmits misses copies sent while it transmits; tank is in monitor mode and hears them all.
-- On air, with the owner's go-ahead: a standby beside a primary, then the primary unplugged, its antenna
+- **Host tests** (`test/pces/test_standby.cpp`, done): start and stand down; unscoped only; primary silent
+  (at a 0.8 baseline: 20 misses, then the random delay); a quiet night; a weak primary's baseline; a week at
+  a drifting 0.3 baseline (0.2 to 0.4 through the day) without a takeover, then its failure caught within
+  20 min; a primary never heard; flapping; margin (sustained, brief, unknown); adverts (replayed, silent);
+  copies and 1- / 2-byte hash collisions; a full table; settings; millis() wrapping; the binomial tail.
+- **Replay of a real week** (`tools/standby/`: 53,954 flood copies tank recorded, 21 to 28 Dec 2026, with
+  NH-MANCH as the primary). Tank is no standby site for NH-MANCH (since 23 Dec 99 % of the floods tank
+  hears come through it, and with it gone tank hears almost nothing), so this shows stability more than
+  detection. The first rule (fixed ratio over 20 floods) took over twice with nothing wrong while the
+  baseline was about 0.3; the rule above stood by all week (98.8 % of the time, held back 98.6 % of floods),
+  and caught a simulated 6 h outage in 2.9 h (26 floods heard in those 6 h). The recording keeps about one
+  copy per flood (openhop stores few duplicates), where the firmware sees every copy.
+- **Monte Carlo on real timing** (`tools/standby/montecarlo.py`): tank's 53,000 flood times (day and night
+  density as recorded), a co-sited standby hearing each first from its sender, the primary relaying each
+  with probability p0 + 0.1 sin(day) (the mix drifting through the day), and a 6 h outage on day 3 to 6,
+  either dead (relays nothing) or deaf (relays p0 / 3). 30 simulated weeks per row, defaults:
+
+  | Baseline p0 | False takeovers | Dead: caught after (median / max) | Deaf: caught after (median / max), missed |
+  |---|---|---|---|
+  | 0.3 | 0 | 16.5 / 26.5 min | 182 / 340 min, 16 of 30 missed |
+  | 0.5 | 0 | 8.9 / 13.7 min | 73 / 333 min, 2 of 30 missed |
+  | 0.8 | 0 | 5.0 / 8.4 min | 33 / 197 min |
+
+  The first rule gave 54 to 121 false takeovers in 10 weeks per row (and so missed most outages, being
+  active already); testing against the baseline instead of half of it, 54 at p0 0.3. A chance of 1e-6
+  instead of 1e-4 gave no fewer false takeovers and caught a dead primary about half as fast. With a drift
+  of +-0.15 (dips to half the baseline at p0 0.3), 2 false takeovers in 30 weeks at p0 0.3, none above.
+  `ratio 0.7`: deaf caught in 10 to 39 min (median), none missed, no false takeovers from p0 0.5, but
+  17 to 18 in 30 weeks at p0 0.3.
+  Every standing down came 2.0 to 2.4 h after the primary returned (`recover` 120 min).
+- **On air**, with the owner's go-ahead: a standby beside a primary, then the primary unplugged, its antenna
   removed, and plugged back in, checking each change of state and its time.
