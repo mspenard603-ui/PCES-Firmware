@@ -305,7 +305,7 @@ The setting takes effect at once and is kept across restarts. The counters (`pas
   repeater on air. Reports of what works are welcome.
 
 <!-- translations -->
-<!-- Machine translations of the English above, last run at 7f81fd3e by tools/release/translate_docs.py. Edit the English, not these. -->
+<!-- Machine translations of the English above, last run at 29010024 by tools/release/translate_docs.py. Edit the English, not these. -->
 
 ---
 
@@ -455,7 +455,7 @@ Con ella activada hay un límite flexible por fuente además del límite estrict
 | Carga (con `pces.reserve 80`) | Limitación | Floods sin ámbito |
 |---|---|---|
 | por debajo del 10 % | ninguna | todos repetidos |
-| del 10 al 20 % | primero las fuentes intensivas | los emisores más activos se retienen; el resto se repite |
+| del 10 al 20 % | primero las fuentes intensivas | los emisores más activos, y los emisores constantes de toda la hora, se retienen; el resto se repite |
 | por encima del 20 % | total | todos descartados |
 
 <a id="es-what-a-source-is"></a>
@@ -506,12 +506,49 @@ Dos cosas a tener en cuenta:
 
 Dos reglas de seguridad:
 
-- **Un mínimo.** Cada fuente puede usar siempre 1,5 s de tiempo de aire por minuto, unos 6 floods cortos. Si las
-  demás estuvieran casi en silencio (1 flood cada una), el doble de su media sería solo 2 floods; A sigue obteniendo 6.
+- **Un mínimo.** Cada fuente puede usar siempre 1,5 s de tiempo de aire por minuto (es decir, un piso de 1500 ms), unos 6 floods cortos. Si las
+  demás estuvieran casi en silencio, el doble de su media sería prácticamente 0. Por eso hace falta un piso. Así A sigue obteniendo 6
+  de los 40 floods que pidió.
 - **Sola, sin límite flexible.** Una fuente sin otras con las que compararse nunca se retiene. Hasta que se alcanza el límite estricto.
 
 Los límites flexibles se cuentan en tiempo de aire y no en floods, porque un paquete largo cuesta varias veces lo que uno
 corto. Y el minuto es deslizante: los floods de A vuelven a pasar a medida que los más antiguos salen de los últimos 60 segundos.
+
+<a id="es-steady-senders-the-last-hour"></a>
+
+### Emisores constantes: la última hora
+
+Algunas fuentes nunca parecen intensivas en un minuto dado, pero hacen flooding toda la hora: un companion que se anuncia cada 95
+segundos, o un bot que publica en un canal cada 50 segundos. Uno o dos floods por minuto quedan por debajo del límite
+flexible, pero a lo largo de una hora suman una gran parte del canal. Por eso el repetidor también mira hacia atrás en
+la **última hora**, en doce franjas de 5 minutos.
+
+Una fuente es **persistente** cuando se cumplen ambas condiciones en la última hora:
+
+- envió en al menos **9 de las 12** franjas (está presente casi todo el tiempo), y
+- pidió al menos el **3 %** de todo el tiempo de aire sin ámbito que el repetidor oyó en esa hora.
+
+En la etapa de fuentes intensivas primero, una fuente persistente queda limitada al **2 %** del tiempo de aire sin ámbito de la hora:
+cuando lo que se le repitió en la hora llega a eso, sus floods se descartan hasta que las franjas más antiguas caducan.
+Su límite flexible por minuto también sigue aplicándose.
+
+Por qué ambas pruebas: un nodo activo que hace flooding durante diez minutos no está presente en 9 franjas, y un nodo que se reporta
+una vez cada pocos minutos todo el día está presente pero muy lejos del 3 %. Solo se marcan los constantes e intensivos.
+En una malla con unos 330 floods sin ámbito por hora, el 3 % son unos 10 floods por hora; el companion que
+motivó esto se oyó 24 veces por hora.
+
+La marca cuenta lo que la fuente **pidió**; el 2 % cuenta lo que se **repitió**. Así que retener una fuente
+no le quita la marca: sigue siendo persistente mientras siga enviando.
+
+El 2 % cuenta todo lo repetido en la hora, incluso mientras el canal estaba tranquilo y no se retenía nada.
+Así que cuando sube la carga, una fuente persistente normalmente ya ha tenido más del 2 %, y sus floods se
+descartan durante el resto del tramo concurrido, hasta que caducan sus franjas más antiguas. Ya tuvo su parte de la hora.
+
+Está activado por defecto y solo actúa mientras la reserva está por encima de 0 y `pces.reserve.fair` está activado. Para desactivarlo:
+
+```
+set pces.reserve.throttle off
+```
 
 <a id="es-6-an-example"></a>
 
@@ -547,6 +584,20 @@ el doble, 2,75 s. Se le reenviaron exactamente 2,75 s: se está reteniendo. `Key
 pidieron mucho menos que sus límites flexibles (las medias de las demás incluyen los 10 s de AA), así que obtuvieron todo
 lo que pidieron.
 
+**Quién hace flooding toda la hora.** `get pces.reserve.hour` lista las fuentes persistentes (hasta tres, primero la de mayor
+parte). Como `top`, funciona incluso con la reserva en 0, así que puedes ver a quién se retendría:
+
+```
+get pces.reserve.hour
+> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms
+```
+
+Cada una como **franjas activas de 12, parte del tiempo de aire sin ámbito de la hora, demanda / reenviado en la hora**
+en ms. `Key:F0C9E7F4` envió en 11 de las últimas 12 franjas y pidió el 10.1 % de la hora; se repitieron 1.8 s de sus 9.3 s:
+su 2 % de los 92 s de la hora. `held=212` cuenta los floods descartados por superar su parte de la hora desde el último
+reinicio o `clear stats`. Una fuente solo aparece tras unos 45 minutos (9 franjas), así que dale una hora después
+de un reinicio. `> held=0 none persistent in the last hour` significa que ninguna fuente cumple las condiciones.
+
 **Qué se descartó.** `get pces.reserve.stats` cuenta desde el último reinicio o `clear stats`:
 
 ```
@@ -554,7 +605,8 @@ lo que pidieron.
 ```
 
 - `pass_scoped` / `pass_unscoped`: floods que dejó pasar
-- `drop_heavy=37`: floods sin ámbito descartados en la etapa del límite flexible de fuentes intensivas primero
+- `drop_heavy=37`: floods sin ámbito descartados en la etapa del límite flexible de fuentes intensivas primero (los
+  floods `held` de las fuentes persistentes también se cuentan aquí)
 - `drop_tx` / `drop_ch`: floods sin ámbito descartados pasado el límite estricto, según qué cifra lo superó (`tx` la transmisión
   propia, `ch` el canal)
 - `airtime_saved`: el tiempo de aire que todo eso le ahorró a este repetidor
@@ -570,6 +622,8 @@ lo que pidieron.
   floods. Déjalo desactivado, o usa un valor bajo como `50` (fuentes intensivas desde el 25 %, todo lo sin ámbito pasado el 50 %)
   para que actúe principalmente la etapa del límite flexible de fuentes intensivas.
 - **Quieres solo el límite estricto, como en PCES v1.1.1:** `set pces.reserve.fair off`.
+- **Un emisor constante que quieres dejar en paz** (una baliza de la que todos dependen): `set pces.reserve.throttle off`
+  mantiene el límite flexible por minuto y quita solo la comprobación de la hora.
 - **No estás seguro:** observa primero `get pces.reserve.load` y `get pces.reserve.top` durante una tarde-noche concurrida.
 
 Para deshacerlo:
@@ -593,7 +647,8 @@ El ajuste entra en vigor de inmediato y se conserva entre reinicios. Los contado
 - **Ver todo el canal.** La carga cuenta lo que este repetidor decodifica. Un emplazamiento ruidoso, o las colisiones,
   hacen que el canal real esté más ocupado de lo que indican las cifras.
 - **Ajustes medidos.** Los números de esta guía son aritmética, todavía no resultados de una malla concurrida.
-  Se agradecen los informes sobre lo que funciona.
+  Las 9 de 12 franjas, el 3 % y el 2 % de la hora salen de reproducir 48 horas de tráfico de una estación, no de un
+  repetidor en el aire. Se agradecen los informes sobre lo que funciona.
 
 </details>
 
@@ -740,7 +795,7 @@ Lorsqu'elle est activée, il y a une limite souple par source en plus de la limi
 | Charge (avec `pces.reserve 80`) | Limitation | Flood sans portée |
 |---|---|---|
 | moins de 10 % | aucune | tous répétés |
-| 10 à 20 % | gros émetteurs d'abord | les émetteurs les plus actifs retenus ; le reste répété |
+| 10 à 20 % | gros émetteurs d'abord | les émetteurs les plus actifs, et les émetteurs réguliers de toute l'heure, retenus ; le reste répété |
 | plus de 20 % | totale | tous abandonnés |
 
 <a id="fr-what-a-source-is"></a>
@@ -791,12 +846,49 @@ Deux choses à remarquer :
 
 Deux règles de sécurité :
 
-- **Un minimum.** Chaque source peut toujours utiliser 1,5 s de temps d'antenne par minute, soit environ 6 flood courts. Si les
-  autres étaient presque silencieuses (1 flood chacune), le double de leur moyenne ne serait que de 2 flood ; A en obtient tout de même 6.
+- **Un minimum.** Chaque source peut toujours utiliser 1,5 s de temps d'antenne par minute (c'est-à-dire un plancher de 1500 ms), soit environ 6 flood courts. Si les
+  autres étaient presque silencieuses, le double de leur moyenne serait pratiquement 0. Il faut donc un plancher. Ainsi A obtient tout de même 6
+  des 40 flood qu'il a demandés.
 - **Seule, pas de limite souple.** Une source sans autre source à laquelle se comparer n'est jamais retenue. Jusqu'à ce que la limite stricte soit atteinte.
 
 Les limites souples se comptent en temps d'antenne plutôt qu'en flood, car un paquet long coûte plusieurs fois un paquet
 court. Et la minute est glissante : les flood de A passent de nouveau à mesure que les plus anciens sortent des 60 dernières secondes.
+
+<a id="fr-steady-senders-the-last-hour"></a>
+
+### Émetteurs réguliers : la dernière heure
+
+Certaines sources ne paraissent jamais grosses sur une minute donnée, mais font du flood toute l'heure : un companion qui s'annonce toutes
+les 95 secondes, ou un bot qui publie sur un canal toutes les 50 secondes. Un ou deux flood par minute restent sous la limite
+souple, mais sur une heure ils finissent par représenter une grande part du canal. Le répéteur regarde donc aussi la
+**dernière heure**, en douze créneaux de 5 minutes.
+
+Une source est **persistante** quand les deux conditions sont vraies sur la dernière heure :
+
+- elle a émis dans au moins **9 des 12** créneaux (elle est là presque tout le temps), et
+- elle a demandé au moins **3 %** de tout le temps d'antenne sans portée que le répéteur a entendu dans cette heure.
+
+À l'étape « gros émetteurs d'abord », une source persistante est limitée à **2 %** du temps d'antenne sans portée de l'heure :
+dès que ce qui a été répété pour elle sur l'heure atteint ce seuil, ses flood sont abandonnés jusqu'à ce que les créneaux plus anciens expirent.
+Sa limite souple par minute s'applique toujours aussi.
+
+Pourquoi les deux tests : un nœud actif qui fait du flood pendant dix minutes n'est pas présent dans 9 créneaux, et un nœud qui se signale
+une fois toutes les quelques minutes toute la journée est présent mais loin des 3 %. Seuls les réguliers et gros sont signalés.
+Sur un maillage d'environ 330 flood sans portée par heure, 3 % font environ 10 flood par heure ; le companion qui
+a motivé cela était entendu 24 fois par heure.
+
+Le signalement compte ce que la source a **demandé** ; les 2 % comptent ce qui a été **répété**. Retenir une source
+ne la désignale donc pas : elle reste persistante tant qu'elle continue d'émettre.
+
+Les 2 % comptent tout ce qui a été répété dans l'heure, y compris quand le canal était calme et que rien n'était retenu.
+Donc quand la charge monte, une source persistante a généralement déjà eu plus de 2 %, et ses flood sont
+abandonnés pour le reste de la période chargée, jusqu'à ce que ses créneaux plus anciens expirent. Elle a eu sa part de l'heure.
+
+C'est activé par défaut et n'agit que lorsque la réserve est au-dessus de 0 et que `pces.reserve.fair` est activé. Pour le désactiver :
+
+```
+set pces.reserve.throttle off
+```
 
 <a id="fr-6-an-example"></a>
 
@@ -832,6 +924,20 @@ le double, 2,75 s. Elle a été transmise exactement 2,75 s : elle est retenue. 
 ont demandé bien moins que leurs limites souples (les moyennes des autres incluent les 10 s de AA), elles ont donc obtenu tout
 ce qu'elles demandaient.
 
+**Qui fait du flood toute l'heure.** `get pces.reserve.hour` liste les sources persistantes (jusqu'à trois, la plus grande
+part d'abord). Comme `top`, il fonctionne même avec la réserve à 0, ce qui permet de voir qui serait retenu :
+
+```
+get pces.reserve.hour
+> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms
+```
+
+Chacune sous la forme **créneaux actifs sur 12, part du temps d'antenne sans portée de l'heure, demande / transmis sur l'heure**
+en ms. `Key:F0C9E7F4` a émis dans 11 des 12 derniers créneaux et a demandé 10.1 % de l'heure ; 1.8 s de ses 9.3 s
+ont été répétées : ses 2 % des 92 s de l'heure. `held=212` compte les flood abandonnés pour dépassement de leur part de l'heure depuis le dernier
+redémarrage ou `clear stats`. Une source n'apparaît qu'après environ 45 minutes (9 créneaux), donc laissez passer une heure après
+un redémarrage. `> held=0 none persistent in the last hour` signifie qu'aucune source ne remplit les conditions.
+
 **Ce qui a été abandonné.** `get pces.reserve.stats` compte depuis le dernier redémarrage ou `clear stats` :
 
 ```
@@ -839,7 +945,8 @@ ce qu'elles demandaient.
 ```
 
 - `pass_scoped` / `pass_unscoped` : les flood qu'il a laissés passer
-- `drop_heavy=37` : flood sans portée abandonnés à l'étape de limite souple « gros émetteurs d'abord »
+- `drop_heavy=37` : flood sans portée abandonnés à l'étape de limite souple « gros émetteurs d'abord » (les
+  flood `held` des sources persistantes sont aussi comptés ici)
 - `drop_tx` / `drop_ch` : flood sans portée abandonnés au-delà de la limite stricte, selon le chiffre qui l'a franchie (`tx` sa propre
   émission, `ch` le canal)
 - `airtime_saved` : le temps d'antenne que tout cela a économisé à ce répéteur
@@ -855,6 +962,8 @@ ce qu'elles demandaient.
   flood. Laissez-le désactivé, ou utilisez une valeur basse comme `50` (gros émetteurs à partir de 25 %, tout flood sans portée au-delà de 50 %)
   pour que ce soit surtout l'étape de limite souple des gros émetteurs qui agisse.
 - **Vous ne voulez que la limite stricte, comme dans PCES v1.1.1 :** `set pces.reserve.fair off`.
+- **Un émetteur régulier que vous voulez laisser tranquille** (une balise dont tout le monde dépend) : `set pces.reserve.throttle off`
+  garde la limite souple par minute et supprime seulement le contrôle sur l'heure.
 - **En cas de doute :** observez d'abord `get pces.reserve.load` et `get pces.reserve.top` pendant une soirée chargée.
 
 Pour annuler :
@@ -878,7 +987,8 @@ Le réglage prend effet immédiatement et est conservé après les redémarrages
 - **Voir l'ensemble du canal.** La charge compte ce que ce répéteur décode. Un site bruyant, ou des collisions,
   rendent le canal réel plus chargé que ne l'indiquent les chiffres.
 - **Des réglages mesurés.** Les chiffres de ce guide sont de l'arithmétique, pas encore des résultats issus d'un maillage chargé.
-  Les retours sur ce qui fonctionne sont les bienvenus.
+  Les 9 créneaux sur 12, les 3 % et les 2 % de l'heure viennent de la relecture de 48 heures de trafic d'une station, pas d'un
+  répéteur en service. Les retours sur ce qui fonctionne sont les bienvenus.
 
 </details>
 
@@ -1025,7 +1135,7 @@ Ist sie an, gibt es zusätzlich zur harten Grenze eine weiche Grenze pro Quelle.
 | Last (bei `pces.reserve 80`) | Drosselung | Floods ohne Scope |
 |---|---|---|
 | unter 10 % | keine | alle wiederholt |
-| 10 bis 20 % | aktive Quellen zuerst | die aktivsten Absender zurückgehalten; der Rest wiederholt |
+| 10 bis 20 % | aktive Quellen zuerst | die aktivsten Absender und stetige Absender der ganzen Stunde zurückgehalten; der Rest wiederholt |
 | über 20 % | vollständig | alle verworfen |
 
 <a id="de-what-a-source-is"></a>
@@ -1076,12 +1186,49 @@ Zwei Dinge fallen auf:
 
 Zwei Sicherheitsregeln:
 
-- **Ein Minimum.** Jede Quelle darf immer 1,5 s Sendezeit pro Minute nutzen, etwa 6 kurze Floods. Wären die
-  anderen fast still (je 1 Flood), läge das Doppelte ihres Durchschnitts bei nur 2 Floods; A bekommt trotzdem 6.
+- **Ein Minimum.** Jede Quelle darf immer 1,5 s Sendezeit pro Minute nutzen (also eine Untergrenze von 1500 ms), etwa 6 kurze Floods. Wären die
+  anderen fast still, läge das Doppelte ihres Durchschnitts praktisch bei 0. Deshalb braucht es eine Untergrenze. So bekommt A trotzdem 6
+  der 40 Floods, die es angefordert hat.
 - **Allein, keine weiche Grenze.** Eine Quelle ohne andere zum Vergleich wird nie zurückgehalten. Bis die harte Grenze erreicht ist.
 
 Die weichen Grenzen werden in Sendezeit statt in Floods gezählt, weil ein langes Paket ein Mehrfaches eines kurzen
 kostet. Und die Minute gleitet: As Floods kommen wieder durch, sobald seine älteren aus den letzten 60 Sekunden herausfallen.
+
+<a id="de-steady-senders-the-last-hour"></a>
+
+### Stetige Absender: die letzte Stunde
+
+Manche Quellen wirken in keiner einzelnen Minute aktiv, fluten aber die ganze Stunde: ein Companion, der alle 95
+Sekunden ein Advert sendet, oder ein Bot, der alle 50 Sekunden in einen Kanal postet. Ein oder zwei Floods pro Minute bleiben unter der weichen
+Grenze, ergeben über eine Stunde aber einen großen Anteil des Kanals. Deshalb schaut der Repeater auch auf die
+**letzte Stunde**, in zwölf 5-Minuten-Slots.
+
+Eine Quelle ist **beständig**, wenn über die letzte Stunde beides zutrifft:
+
+- sie hat in mindestens **9 der 12** Slots gesendet (sie ist fast die ganze Zeit da), und
+- sie hat mindestens **3 %** der gesamten Sendezeit ohne Scope angefordert, die der Repeater in dieser Stunde gehört hat.
+
+In der Stufe „aktive Quellen zuerst“ wird eine beständige Quelle auf **2 %** der Sendezeit ohne Scope der Stunde begrenzt:
+Sobald das, was für sie über die Stunde wiederholt wurde, das erreicht, werden ihre Floods verworfen, bis ältere Slots herausfallen.
+Ihre weiche Grenze pro Minute gilt weiterhin auch.
+
+Warum beide Tests: Ein aktiver Knoten, der zehn Minuten lang flutet, ist nicht in 9 Slots vertreten, und ein Knoten, der sich den ganzen Tag
+alle paar Minuten meldet, ist zwar vertreten, aber weit unter 3 %. Nur die stetigen, aktiven werden markiert.
+In einem Mesh mit etwa 330 Floods ohne Scope pro Stunde sind 3 % etwa 10 Floods pro Stunde; der Companion, der
+der Anlass dafür war, wurde 24-mal pro Stunde gehört.
+
+Die Markierung zählt, was die Quelle **angefordert** hat; die 2 % zählen, was **wiederholt** wurde. Eine Quelle zurückzuhalten
+hebt die Markierung also nicht auf: Sie bleibt beständig, solange sie weiter sendet.
+
+Die 2 % zählen alles, was in der Stunde wiederholt wurde, auch während der Kanal ruhig war und nichts zurückgehalten wurde.
+Steigt die Last, hatte eine beständige Quelle daher meist schon mehr als 2 %, und ihre Floods werden für den Rest
+der ausgelasteten Phase verworfen, bis ihre älteren Slots herausfallen. Sie hatte ihren Anteil an der Stunde.
+
+Das ist standardmäßig an und wirkt nur, solange die Reserve über 0 liegt und `pces.reserve.fair` an ist. Zum Ausschalten:
+
+```
+set pces.reserve.throttle off
+```
 
 <a id="de-6-an-example"></a>
 
@@ -1118,6 +1265,20 @@ Doppelten davon, 2,75 s. Es wurden genau 2,75 s weitergeleitet: Die Quelle wird 
 forderten weit weniger als ihre weichen Grenzen an (die Durchschnitte der anderen enthalten die 10 s von AA), daher bekamen sie alles,
 was sie angefordert hatten.
 
+**Wer die ganze Stunde flutet.** `get pces.reserve.hour` listet die beständigen Quellen (bis zu drei, größter
+Anteil zuerst). Wie `top` funktioniert es auch mit der Reserve auf 0, sodass du sehen kannst, wer zurückgehalten würde:
+
+```
+get pces.reserve.hour
+> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms
+```
+
+Jeweils als **aktive Slots von 12, Anteil an der Sendezeit ohne Scope der Stunde, Bedarf / weitergeleitet über die Stunde**
+in ms. `Key:F0C9E7F4` hat in 11 der letzten 12 Slots gesendet und 10.1 % der Stunde angefordert; 1.8 s seiner 9.3 s
+wurden wiederholt: seine 2 % der 92 s der Stunde. `held=212` zählt die Floods, die seit dem letzten Neustart oder `clear stats`
+verworfen wurden, weil sie über ihrem Anteil an der Stunde lagen. Eine Quelle erscheint erst nach etwa 45 Minuten (9 Slots), also gib ihr nach
+einem Neustart eine Stunde. `> held=0 none persistent in the last hour` bedeutet, dass keine Quelle die Bedingungen erfüllt.
+
 **Was verworfen wurde.** `get pces.reserve.stats` zählt seit dem letzten Neustart oder `clear stats`:
 
 ```
@@ -1125,7 +1286,8 @@ was sie angefordert hatten.
 ```
 
 - `pass_scoped` / `pass_unscoped`: Floods, die durchgelassen wurden
-- `drop_heavy=37`: Floods ohne Scope, die in der Stufe der weichen Grenze „aktive Quellen zuerst“ verworfen wurden
+- `drop_heavy=37`: Floods ohne Scope, die in der Stufe der weichen Grenze „aktive Quellen zuerst“ verworfen wurden (die
+  `held`-Floods der beständigen Quellen werden ebenfalls hier gezählt)
 - `drop_tx` / `drop_ch`: Floods ohne Scope, die jenseits der harten Grenze verworfen wurden, nach dem Wert, der sie überschritten hat (`tx` eigenes
   Senden, `ch` der Kanal)
 - `airtime_saved`: die Sendezeit, die all das diesem Repeater erspart hat
@@ -1141,6 +1303,8 @@ was sie angefordert hatten.
   Flood verwerfen. Lass es aus oder nimm einen niedrigen Wert wie `50` (aktive Quellen ab 25 %, alle ohne Scope jenseits von 50 %),
   sodass hauptsächlich die Stufe der weichen Grenze für aktive Quellen greift.
 - **Du willst nur die harte Grenze, wie in PCES v1.1.1:** `set pces.reserve.fair off`.
+- **Ein stetiger Absender, den du in Ruhe lassen willst** (eine Bake, auf die sich alle verlassen): `set pces.reserve.throttle off`
+  behält die weiche Grenze pro Minute und entfernt nur die Prüfung über die Stunde.
 - **Unsicher:** Beobachte zuerst `get pces.reserve.load` und `get pces.reserve.top` über einen geschäftigen Abend.
 
 Zum Rückgängigmachen:
@@ -1164,7 +1328,8 @@ Die Einstellung wirkt sofort und bleibt über Neustarts erhalten. Die Zähler (`
 - **Den ganzen Kanal sehen.** Die Last zählt, was dieser Repeater dekodiert. Ein verrauschter Standort oder Kollisionen
   machen den echten Kanal stärker ausgelastet, als die Werte angeben.
 - **Gemessene Einstellungen.** Die Zahlen in dieser Anleitung sind Rechenwerte, noch keine Ergebnisse aus einem ausgelasteten Mesh.
-  Berichte darüber, was funktioniert, sind willkommen.
+  Die 9 von 12 Slots, 3 % und 2 % der Stunde stammen aus dem Nachspielen von 48 Stunden Verkehr einer Station, nicht von einem
+  Repeater im Betrieb. Berichte darüber, was funktioniert, sind willkommen.
 
 </details>
 
@@ -1311,7 +1476,7 @@ set pces.reserve.fair off
 | 負荷（`pces.reserve 80` の場合） | スロットリング | スコープなしの flood |
 |---|---|---|
 | 10 % 未満 | なし | すべて中継 |
-| 10〜20 % | 大量送信元から先に | 最も多く送る送信元は抑制、それ以外は中継 |
+| 10〜20 % | 大量送信元から先に | 最も多く送る送信元と、1 時間を通して送り続ける送信元は抑制、それ以外は中継 |
 | 20 % 超 | 全面 | すべて破棄 |
 
 <a id="ja-what-a-source-is"></a>
@@ -1362,12 +1527,49 @@ E を見てみます。他は 40、6、4、2 を送信しており、平均は 1
 
 安全のための規則が二つあります：
 
-- **最低保証。** どの送信元も、1 分あたり 1.5 秒（短い flood で約 6 個）のエアタイムは常に使えます。他の送信元が
-  ほぼ無音（各 1 flood）なら、その平均の 2 倍はわずか 2 flood ですが、A はそれでも 6 を得ます。
+- **最低保証。** どの送信元も、1 分あたり 1.5 秒（つまり 1500 ms の下限、短い flood で約 6 個）のエアタイムは常に使えます。他の送信元が
+  ほぼ無音なら、その平均の 2 倍は実質 0 になります。そのため下限が必要です。こうして A は要求した 40 の flood のうち
+  6 を得ます。
 - **単独ならソフトリミットなし。** 比較対象となる他の送信元がない送信元は決して抑制されません。ハードリミットに達するまでは。
 
 ソフトリミットは flood 数ではなくエアタイムで数えます。長いパケットは短いパケットの数倍のコストがかかるからです。
 また、1 分間の窓はスライドします。A の古い flood が直近 60 秒から外れるにつれて、A の flood は再び通るようになります。
+
+<a id="ja-steady-senders-the-last-hour"></a>
+
+### 送り続ける送信元：直近 1 時間
+
+どの 1 分を見ても大量には見えないのに、1 時間ずっと flood する送信元があります。95 秒ごとに advert を送る
+companion や、50 秒ごとにチャネルへ投稿する bot です。1 分に 1〜2 個の flood はソフトリミットを下回りますが、
+1 時間ではチャネルの大きな割合になります。そこでリピーターは**直近 1 時間**も、5 分単位の 12 スロットで
+振り返ります。
+
+直近 1 時間で次の両方を満たす送信元は**持続的**とみなされます。
+
+- 12 スロットのうち少なくとも **9** で送信した（ほぼ常にいる）、かつ
+- その 1 時間にリピーターが受信したスコープなしのエアタイム全体の少なくとも **3 %** を要求した。
+
+大量送信元優先の段階では、持続的な送信元は 1 時間のスコープなしエアタイムの **2 %** に制限されます。
+1 時間でその送信元のために中継した量がそれに達すると、古いスロットが期限切れになるまでその flood は破棄されます。
+1 分単位のソフトリミットも引き続き適用されます。
+
+両方の条件を使う理由：10 分間だけ flood する活発なノードは 9 スロットに現れず、一日中数分おきに
+チェックインするノードは現れていても 3 % にはほど遠いからです。継続的で大量のものだけが対象になります。
+1 時間に約 330 のスコープなし flood があるメッシュでは、3 % は 1 時間に約 10 flood です。この機能の
+きっかけとなった companion は 1 時間に 24 回受信されていました。
+
+判定は送信元が**要求した**量で数え、2 % は**中継された**量で数えます。そのため送信元を抑制しても判定は
+外れません。送信を続ける限り持続的なままです。
+
+2 % は、チャネルが静かで何も抑制していなかった間も含め、その 1 時間に中継したすべてを数えます。
+そのため負荷が上がったとき、持続的な送信元はたいていすでに 2 % を超えており、混雑した時間帯の残りは
+古いスロットが期限切れになるまでその flood が破棄されます。その 1 時間の取り分はすでに使ったということです。
+
+これはデフォルトで有効で、リザーブが 0 より大きく `pces.reserve.fair` が有効なときだけ働きます。無効にするには：
+
+```
+set pces.reserve.throttle off
+```
 
 <a id="ja-6-an-example"></a>
 
@@ -1403,6 +1605,20 @@ get pces.reserve.top
 はソフトリミットをはるかに下回る量しか要求しなかったので（他の送信元の平均には AA の 10 秒が含まれます）、要求した
 分をすべて得ました。
 
+**1 時間ずっと flood しているのは誰か。** `get pces.reserve.hour` は持続的な送信元を（最大 3 つ、割合の大きい
+順に）一覧表示します。`top` と同様にリザーブが 0 でも動くので、誰が抑制されるかを確認できます：
+
+```
+get pces.reserve.hour
+> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms
+```
+
+それぞれ **12 のうち活動したスロット数、1 時間のスコープなしエアタイムに占める割合、1 時間の要求 / 転送量**
+（ms）です。`Key:F0C9E7F4` は直近 12 スロットのうち 11 で送信し、1 時間の 10.1 % を要求しました。9.3 秒のうち
+1.8 秒が中継されました。これが 1 時間の 92 秒の 2 % です。`held=212` は、前回の再起動または `clear stats` 以降に
+1 時間の取り分を超えたため破棄された flood の数です。送信元が表示されるのは約 45 分（9 スロット）後からなので、
+再起動後は 1 時間待ってください。`> held=0 none persistent in the last hour` は条件を満たす送信元がないことを示します。
+
 **何が破棄されたか。** `get pces.reserve.stats` は前回の再起動または `clear stats` 以降の件数を数えます：
 
 ```
@@ -1410,7 +1626,8 @@ get pces.reserve.top
 ```
 
 - `pass_scoped` / `pass_unscoped`：通過させた flood
-- `drop_heavy=37`：大量送信元優先のソフトリミット段階で破棄されたスコープなしの flood
+- `drop_heavy=37`：大量送信元優先のソフトリミット段階で破棄されたスコープなしの flood（持続的な送信元の
+  `held` の flood もここに数えます）
 - `drop_tx` / `drop_ch`：ハードリミット超過で破棄されたスコープなしの flood。どちらの数値が超えたかで分けます（`tx` は自身の
   送信、`ch` はチャネル）
 - `airtime_saved`：それらすべてによってこのリピーターが節約したエアタイム
@@ -1426,6 +1643,8 @@ get pces.reserve.top
   flood が破棄されます。オフのままにするか、`50` のような低い値（大量送信元は 25 % から、スコープなしはすべて 50 % 超で破棄）
   にして、主に大量送信元のソフトリミット段階が働くようにしてください。
 - **PCES v1.1.1 のようにハードリミットだけにしたい：** `set pces.reserve.fair off`。
+- **そのままにしておきたい、送り続ける送信元**（皆が頼りにしているビーコンなど）：`set pces.reserve.throttle off`
+  は 1 分単位のソフトリミットを残し、1 時間のチェックだけを外します。
 - **よく分からない：** まず混雑する夜の時間帯に `get pces.reserve.load` と `get pces.reserve.top` を観察してください。
 
 元に戻すには：
@@ -1449,7 +1668,8 @@ set pces.reserve 0
 - **チャネル全体を見ること。** 負荷はこのリピーターがデコードしたものを数えます。ノイズの多い設置場所や衝突があると、
   実際のチャネルは数値よりも混雑しています。
 - **実測に基づく設定値。** 本ガイドの数値は計算によるもので、まだ混雑したメッシュでの結果ではありません。
-  何がうまくいったかの報告を歓迎します。
+  1 時間の 12 スロット中 9、3 %、2 % は、1 局の 48 時間分のトラフィックを再生して得たもので、実際に運用中の
+  リピーターによるものではありません。何がうまくいったかの報告を歓迎します。
 
 </details>
 
@@ -1588,7 +1808,7 @@ set pces.reserve.fair off
 | 负载（`pces.reserve 80` 时） | 限流 | 无作用域的 flood |
 |---|---|---|
 | 低于 10 % | 无 | 全部转发 |
-| 10 到 20 % | 先限制重度来源 | 最繁忙的发送者被压住；其余的转发 |
+| 10 到 20 % | 先限制重度来源 | 最繁忙的发送者，以及整小时持续发送的发送者，被压住；其余的转发 |
 | 高于 20 % | 全部 | 全部丢弃 |
 
 <a id="zh-what-a-source-is"></a>
@@ -1639,12 +1859,48 @@ advert 按发送者的密钥分组，其他则按 1 字节的发送者或频道�
 
 两条安全规则：
 
-- **下限。**每个来源每分钟始终可以使用 1.5 s 的空口时间，约合 6 个短 flood。如果
-  其他来源几乎都不发送（各 1 个 flood），其平均值的两倍只有 2 个 flood；A 仍能获得 6 个。
+- **下限。**每个来源每分钟始终可以使用 1.5 s 的空口时间（即 1500 ms 的下限），约合 6 个短 flood。如果
+  其他来源几乎都不发送，其平均值的两倍实际上为 0。因此需要一个下限。这样 A 仍能在它请求的 40 个 flood 中
+  获得 6 个。
 - **单独一个来源时没有软上限。**没有其他来源可供比较的来源永远不会被压住。直到达到硬上限为止。
 
 软上限按空口时间而不是 flood 数量计算，因为一个长数据包的开销是短数据包的数倍。
 而且这一分钟是滑动的：随着 A 较早的 flood 移出最近 60 秒，A 的 flood 又会重新被转发。
+
+<a id="zh-steady-senders-the-last-hour"></a>
+
+### 持续发送者：最近一小时
+
+有些来源在任何一分钟内都不显得繁重，却整小时都在 flood：每 95 秒发一次 advert 的 companion，
+或每 50 秒向频道发帖的 bot。每分钟一两个 flood 低于软上限，但一小时累计下来就占了信道的很大一部分。
+因此中继器还会回看**最近一小时**，分为十二个 5 分钟时段。
+
+当最近一小时内以下两条都成立时，来源被视为**持续的**：
+
+- 它在 12 个时段中至少 **9** 个里发送过（几乎一直都在），并且
+- 它请求的空口时间至少占中继器在这一小时内听到的全部无作用域空口时间的 **3 %**。
+
+在“先限制重度来源”阶段，持续来源被限制在这一小时无作用域空口时间的 **2 %**：
+一旦这一小时内为它转发的量达到这个值，它的 flood 就会被丢弃，直到较早的时段过期。
+它的每分钟软上限也仍然适用。
+
+为什么要两个条件：一个只 flood 十分钟的繁忙节点不会出现在 9 个时段中，而一个全天每隔几分钟报到一次的节点
+虽然一直出现，却远达不到 3 %。只有持续且繁重的来源会被标记。
+在每小时约 330 个无作用域 flood 的网络上，3 % 约为每小时 10 个 flood；促成这一功能的那个 companion
+每小时被听到 24 次。
+
+标记依据的是来源**请求**的量；2 % 计算的是**转发**的量。所以压住一个来源并不会取消标记：只要它继续发送，
+就一直是持续的。
+
+2 % 计算的是这一小时内转发的全部，包括信道安静、没有压住任何东西的时候。
+所以当负载上升时，持续来源通常已经用了超过 2 %，在繁忙时段的剩余时间里它的 flood 都会被丢弃，
+直到它较早的时段过期。它已经用完了这一小时的份额。
+
+此功能默认开启，并且只在保留值大于 0 且 `pces.reserve.fair` 开启时起作用。要关闭它：
+
+```
+set pces.reserve.throttle off
+```
 
 <a id="zh-6-an-example"></a>
 
@@ -1681,6 +1937,20 @@ get pces.reserve.top
 请求的量远低于各自的软上限（其他来源的平均值包含了 AA 的 10 s），所以它们请求的
 全部都得到了转发。
 
+**谁整小时都在 flood。**`get pces.reserve.hour` 列出持续来源（最多三个，占比最大的在前）。
+与 `top` 一样，即使保留值为 0 也能使用，这样你可以看到谁会被压住：
+
+```
+get pces.reserve.hour
+> held=212 Key:F0C9E7F4 11/12 10.1% 9300/1800ms Chan:D1>B5 10/12 6.9% 6300/1800ms
+```
+
+每项依次为 **12 个时段中活跃的时段数、占这一小时无作用域空口时间的比例、这一小时的需求 / 已转发**
+（ms）。`Key:F0C9E7F4` 在最近 12 个时段中的 11 个里发送过，请求了这一小时的 10.1 %；它的 9.3 s 中有 1.8 s
+被转发：即这一小时 92 s 的 2 %。`held=212` 统计自上次重启或 `clear stats` 以来因超出其小时份额而被丢弃的
+flood。来源大约 45 分钟（9 个时段）后才会出现，所以重启后请等一小时。`> held=0 none persistent in the last hour`
+表示没有来源符合条件。
+
 **丢弃了什么。**`get pces.reserve.stats` 统计自上次重启或 `clear stats` 以来的数据：
 
 ```
@@ -1688,7 +1958,8 @@ get pces.reserve.top
 ```
 
 - `pass_scoped` / `pass_unscoped`：它放行的 flood
-- `drop_heavy=37`：在“先限制重度来源”软上限阶段被丢弃的无作用域 flood
+- `drop_heavy=37`：在“先限制重度来源”软上限阶段被丢弃的无作用域 flood（持续来源的
+  `held` flood 也计入这里）
 - `drop_tx` / `drop_ch`：超过硬上限后被丢弃的无作用域 flood，按哪个数字越过了上限区分（`tx` 为自身
   发射，`ch` 为信道）
 - `airtime_saved`：以上所有丢弃为这台中继器节省的空口时间
@@ -1704,6 +1975,8 @@ get pces.reserve.top
   flood。保持关闭，或使用较低的值，例如 `50`（从 25 % 起限制重度来源，超过 50 % 丢弃所有无作用域的 flood），
   这样主要起作用的是重度来源软上限阶段。
 - **你只想要硬上限，如同 PCES v1.1.1 中那样：**`set pces.reserve.fair off`。
+- **你想放过的持续发送者**（大家都依赖的信标）：`set pces.reserve.throttle off`
+  保留每分钟软上限，只去掉小时检查。
 - **不确定：**先在一个繁忙的晚上观察 `get pces.reserve.load` 和 `get pces.reserve.top`。
 
 撤销设置：
@@ -1727,6 +2000,7 @@ set pces.reserve 0
 - **看到整个信道。**负载统计的是这台中继器解码到的内容。噪声大的站点或碰撞
   会使真实信道比数字显示的更忙。
 - **经过实测的设置。**本指南中的数字是算术推算，尚不是在繁忙 mesh 上得到的结果。
-  欢迎报告实际有效的做法。
+  小时检查中的 12 个时段取 9 个、3 % 和 2 %，来自回放一个站点 48 小时的流量，而不是来自实际在空中运行的
+  中继器。欢迎报告实际有效的做法。
 
 </details>
