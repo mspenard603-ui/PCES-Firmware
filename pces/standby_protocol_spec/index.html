@@ -1390,9 +1390,11 @@
 
 
 <h1 id="standby-repeaters-a-backup-that-relays-floods-only-when-its-primary-fails">Standby repeaters: a backup that relays floods only when its primary fails</h1>
-<p>Status: proposal, 2026-12-28. Not built. Written so it could go to MeshCore upstream unchanged, since
-nothing in it depends on PCES. Figures marked <em>example</em> are starting points to tune on real traffic,
-not measurements.</p>
+<p>Status: built 2026-12-28 in PCES-Firmware (<code>src/helpers/StandbyWatch.{h,cpp}</code>, hooks in
+<code>examples/simple_repeater/MyMesh.cpp</code>, host test <code>test/pces/test_standby.cpp</code>, replay tool <code>tools/standby/</code>),
+not yet replayed on recorded traffic, on a device or in a release. Off by default. Written so it could go to
+MeshCore upstream unchanged, since nothing in it depends on PCES. Figures marked <em>example</em> are starting points
+to tune on real traffic, not measurements.</p>
 <h2 id="the-problem">The problem</h2>
 <p>A site that matters (a hilltop, a hub between two meshes) is a single point of failure. A second
 repeater next to it is the obvious backup, but two repeaters relaying the same floods from the same
@@ -1577,13 +1579,20 @@ the same second.</p>
 <tr>
 <td><code>get pces.standby</code></td>
 <td></td>
-<td><code>standby</code> or <code>active</code>, why, since when; R_now / R_base, margin, last advert's age; changes since boot</td>
+<td><code>standby</code> or <code>active</code>, minutes in it and why; R_now / R_base, margin, last advert's age; floods relayed / missed by the primary, held here, changes (since boot or <code>clear stats</code>)</td>
+</tr>
+<tr>
+<td><code>get pces.standby.cfg</code></td>
+<td></td>
+<td>the settings</td>
 </tr>
 </tbody>
 </table>
 <p>Example <code>get pces.standby</code> reply (<em>illustrative</em>):</p>
-<pre><code>standby since 12-28 14:02 primary=F7C3A1B2 ratio=0.71/0.78 margin=+9.5dB advert=1.2h changes=3
+<pre><code>&gt; standby 184m (healthy) primary=F7C3A1B2 ratio=0.75/0.81 margin=+9.5dB advert=1.2h relayed=2036 missed=899 held=2011 changes=3
 </code></pre>
+<p>The settings are saved in <code>/pces_ls</code> (bytes 13 to 24; a shorter file reads as off). Floods are matched
+by <code>calcPacketHash</code>; TRACE packets are left out of the ratio.</p>
 <p>With <code>pces.standby</code> set, the standby's adverts carry marker bit <code>0x0020</code> (feature 1, PCES family
 <code>0xC5xx</code>, <code>link-stats_protocol_spec.md</code>) while in <code>standby</code>, so Commsol and PCES can show it and can
 leave it out of their flood-path statistics (a standby relays no floods, so it collects none). The
@@ -1616,10 +1625,15 @@ link-stats and load answers are unchanged.</p>
 </ol>
 <h2 id="validation-before-a-release">Validation before a release</h2>
 <ul>
-<li>Host tests: the state machine with recorded and synthetic traffic (primary healthy, silent, fading,
-  dropping in and out, a quiet night, a hash collision).</li>
-<li>Replay: tank's recorded flood paths, with one real repeater taken as the primary and a virtual standby at
-  tank, to see how often it would have changed state, and why.</li>
+<li>Host tests (<code>test/pces/test_standby.cpp</code>, done): start and stand down, unscoped-only, primary silent
+  (takes over after 13 misses at a 0.8 baseline, then the random delay), a quiet night, a weak primary's
+  baseline, a primary never heard, flapping, margin (sustained, brief, unknown), adverts (replayed, silent),
+  copies and 1- / 2-byte hash collisions, a full table, settings, millis() wrapping.</li>
+<li>Replay (<code>tools/standby/</code>, built; to be run on tank's packet database): with one real repeater taken as the
+  primary and a virtual standby at tank, how often it would have changed state, and why. On a synthetic day
+  (a flood every 30 s, the primary relaying 80 %, dead from 8 h to 11 h) it stood down at 2.2 h, took over
+  3.6 min after the primary died and stood down 2.1 h after it came back. A recording made by a repeater
+  that transmits misses copies sent while it transmits; tank is in monitor mode and hears them all.</li>
 <li>On air, with the owner's go-ahead: a standby beside a primary, then the primary unplugged, its antenna
   removed, and plugged back in, checking each change of state and its time.</li>
 </ul>

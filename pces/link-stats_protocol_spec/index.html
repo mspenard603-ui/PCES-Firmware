@@ -1525,6 +1525,14 @@ skips it. The PCES marker family is <code>0xC5xx</code>:</p>
 <td><code>f &amp; 0x0008</code></td>
 <td>answers the channel-load request (<code>load_protocol_spec.md</code>)</td>
 </tr>
+<tr>
+<td><code>f &amp; 0x0010</code></td>
+<td>answers firmware-update requests (<code>ota_protocol_spec.md</code>)</td>
+</tr>
+<tr>
+<td><code>f &amp; 0x0020</code></td>
+<td>a standby repeater, now standing by: relaying no floods (<code>standby_protocol_spec.md</code>)</td>
+</tr>
 </tbody>
 </table>
 <p>This firmware sets <code>0xC504</code> (link stats), <code>0xC508</code> (load) or <code>0xC50C</code> (both).</p>
