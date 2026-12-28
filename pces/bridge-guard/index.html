@@ -1,0 +1,1581 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the open source MeshCore firmware">
+      
+      
+      
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/bridge-guard/">
+      
+      
+        <link rel="prev" href="../airtime-reserve_using/">
+      
+      
+        <link rel="next" href="../link-stats_protocol_spec/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Bridge guard: repeaters that stop relaying floods bridged in from far away - MeshCore Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../_stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#bridge-guard-repeaters-that-stop-relaying-floods-bridged-in-from-far-away" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MeshCore Docs" class="md-header__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MeshCore Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Bridge guard: repeaters that stop relaying floods bridged in from far away
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MeshCore Docs" class="md-nav__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    MeshCore Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli_commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../companion_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kiss_modem_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MeshCore KISS Modem Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nrf52_power_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    nRF52 Power Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../number_allocations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Number Allocations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../packet_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../payloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Payload Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../qr_codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QR Codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../radio_presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radio Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stats_binary_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stats Binary Frame Structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terminal_chat_cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Chat CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path Computation Element Service (PCES)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../airtime-reserve_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airtime reserve for region-scoped floods (pces.reserve)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../airtime-reserve_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Airtime Reserve for Regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bridge guard: repeaters that stop relaying floods bridged in from far away
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bridge guard: repeaters that stop relaying floods bridged in from far away
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-exists-today-and-why-it-isnt-enough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What exists today, and why it isn't enough
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The guard
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The guard">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rule-1-a-far-advert-is-not-relayed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rule 1: a far advert is not relayed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rule-2-the-hops-that-carry-far-adverts-are-learned-and-floods-through-them-are-not-relayed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rule 2: the hops that carry far adverts are learned, and floods through them are not relayed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings-and-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings and CLI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it does not stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open questions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-before-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation before a release
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Link Statistics: Protocol Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Understanding Link Statistics on a Repeater
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Channel Load (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Understanding Channel Load on a Repeater
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LoRa-OTA: Updating repeater firmware over the mesh
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh: protocol specification (draft v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-exists-today-and-why-it-isnt-enough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What exists today, and why it isn't enough
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The guard
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The guard">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rule-1-a-far-advert-is-not-relayed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rule 1: a far advert is not relayed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rule-2-the-hops-that-carry-far-adverts-are-learned-and-floods-through-them-are-not-relayed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rule 2: the hops that carry far adverts are learned, and floods through them are not relayed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings-and-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings and CLI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it does not stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open questions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-before-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation before a release
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/bridge-guard.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="bridge-guard-repeaters-that-stop-relaying-floods-bridged-in-from-far-away">Bridge guard: repeaters that stop relaying floods bridged in from far away</h1>
+<p>Status: built 2026-12-28 in PCES-Firmware (<code>src/helpers/BridgeGuard.{h,cpp}</code>, hooks in
+<code>examples/simple_repeater/MyMesh.cpp</code>, host test <code>test/pces/test_bridgeguard.cpp</code>), not yet on a device
+or in a release (replayed on four days of recorded traffic). Off by default. Written so it could go to MeshCore upstream unchanged, since nothing
+in it depends on PCES.</p>
+<h2 id="the-problem">The problem</h2>
+<p>On 2026-12-26 and 27 someone bridged a Florida mesh into the New Hampshire Seacoast over the
+Internet. A transmitter near Stratham played Florida packets onto the air. NH-STRATHAMHILL (BB8D)
+heard them and, as any repeater would, flooded them into the local mesh. Every repeater after it did
+the same.</p>
+<p>What one station (tank, Manchester) recorded:</p>
+<ul>
+<li><strong>Volume:</strong> 866 bridged floods, every path with the same pair FBC9 → BB8D, from 12-26 09:45 to the
+  end of the record (12-27 22:53). At the peak, 12-27 11:00 – 14:00, they were 8 – 14 % of all floods
+  heard. Around Stratham the share was certainly higher, because every Seacoast repeater re-floods each one.</li>
+<li><strong>What they were:</strong> mostly channel chat (370 of 698 distinct packets in one count), then requests (144),
+  direct messages (80), path returns (54), anonymous requests (28) and adverts (9). Median path 11 hops,
+  longest 32, 73 with a repeated hop (loops).</li>
+<li><strong>Where they came from:</strong> the hops before FBC9 are Florida nodes. KN4EHC DeLand Airport is
+  29.06 N 81.29 W and HaliMesh is near Daytona Beach, about 1,800 km from Stratham in 2 – 6 links.</li>
+<li><strong>What it did:</strong> in the same hours NH-PWAY stopped answering this station's logins and requests. NH-PWAY
+  sits next to StrathamHill. Floods it relayed fell from the usual 50 – 230 per 3 h to 13 – 25.
+  NH-MANCH's busy share rose from 11 – 13 % to 15 – 25 %.
+  (CAD was turned on at NH-PWAY and StrathamHill during the event too, so not all of NH-PWAY's
+  silence can be pinned on the bridge.)</li>
+</ul>
+<p>The transmitter added no hop of its own. To StrathamHill the packets looked like FBC9's own
+transmissions, heard directly.</p>
+<h2 id="what-exists-today-and-why-it-isnt-enough">What exists today, and why it isn't enough</h2>
+<ul>
+<li><strong>Hop limits</strong> (<code>flood.max</code>, <code>flood.max.unscoped</code>, <code>flood.max.advert</code>): bridged paths are long, but so
+  are local ones. Half of the local floods tank heard (49.6 % of 29,631) had 8 or more hops, so a
+  limit that stops the bridge stops the mesh too.</li>
+<li><strong>Loop detection</strong> (<code>loop.detect</code>): catches the paths with a repeated hop (73 of 698), not the rest.</li>
+<li><strong>Regions</strong> (transport codes, <code>region</code>): a repeater that doesn't allow the wildcard drops every
+  unscoped flood. Florida's scoped floods would be dropped by a New England repeater that doesn't
+  allow Florida's region, and that is the clean fix where a mesh scopes its traffic. But most traffic
+  here is unscoped, and refusing unscoped floods is a mesh-wide policy change, not something one
+  repeater owner can do alone.</li>
+<li><strong>The airtime reserve</strong> (PCES <code>pces.reserve</code>): treats the bridged traffic as just more unscoped load.
+  It keeps scoped traffic alive under load, but doesn't remove the bridge's share.</li>
+<li><strong>Signatures:</strong> a bridged advert is a real, correctly signed advert. Nothing about it is forged.</li>
+</ul>
+<p>What does give a bridge away: <strong>an advert carries its origin's position and the number of hops it
+travelled.</strong> A Florida advert arriving at Stratham after 5 hops has covered 1,800 km in 6 radio
+links. No radio path does that.</p>
+<h2 id="the-guard">The guard</h2>
+<p>Two rules, both in the repeater, both off by default (<code>pces.bridge off</code>).</p>
+<h3 id="rule-1-a-far-advert-is-not-relayed">Rule 1: a far advert is not relayed</h3>
+<p>When a flood advert arrives (<code>onAdvertRecv</code>, and the forward decision in <code>allowPacketForward</code>):</p>
+<ul>
+<li>It needs a position (not 0,0), and this repeater needs its own position (<code>node_lat</code> / <code>node_lon</code> set).</li>
+<li><code>links</code> = the advert's hop count + 1 (the links from the origin to here).</li>
+<li>If distance(here, origin) &gt; <code>reach_km</code> + (<code>links</code> − 1) × <code>link_km</code>, the advert is <strong>far</strong>. It is
+  not forwarded, and it is counted.</li>
+</ul>
+<p>The limit allows one long link in a path (<code>reach_km</code>, default 400 km), then <code>link_km</code> (default 150 km)
+for each further link. A flat per-link limit doesn't work. Real single links here run to about 175 km
+(Stinson Mountain, NH-Carr, Winslow, and an airborne "VT South ✈️"). Yet the bridge averaged 300 – 370 km
+per link, which a flat 300 km limit just misses.</p>
+<p>Checked against tank's 4,419 adverts of 2026-12-23 – 27 (2,041 of them from nodes with a known position):</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Far at tank</th>
+<th>Of those, local</th>
+<th>At StrathamHill, via FBC9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>flat 300 km/link</td>
+<td>0</td>
+<td>0</td>
+<td>6 of 7</td>
+</tr>
+<tr>
+<td>400 + 150 km/link</td>
+<td>11</td>
+<td><strong>0</strong></td>
+<td><strong>7 of 7</strong></td>
+</tr>
+<tr>
+<td>400 + 200 km/link</td>
+<td>5</td>
+<td>0</td>
+<td>7 of 7</td>
+</tr>
+</tbody>
+</table>
+<p>Local adverts average 11 km per link (99th percentile 35 km).</p>
+<h3 id="rule-2-the-hops-that-carry-far-adverts-are-learned-and-floods-through-them-are-not-relayed">Rule 2: the hops that carry far adverts are learned, and floods through them are not relayed</h3>
+<p>Far adverts are a small part of a bridge's traffic (9 of 698 here). The chat, requests and messages
+carry no position. But they travel the same hops, and those hops can be learned from the far adverts:</p>
+<ul>
+<li>For every far advert, each hop in its path of <strong>2 bytes or more</strong> is noted with the advert's origin
+  (4-byte key prefix) and the time.</li>
+<li>For every advert whose origin is within <code>reach_km</code> of this repeater (clearly local), each hop in its
+  path is noted as <strong>local</strong> (time only). An advert farther away that still fits the allowance (a long
+  path) counts neither way: it may be bridged too. Found by the host test: an 11-hop Florida advert
+  fits the allowance (2,200 km) and, counted as local, cleared the very hops it came through.</li>
+<li>A hop is <strong>marked</strong> once far adverts from <strong>2 different origins</strong> have come through it within 24 h,
+  and it hasn't been in a local advert's path for 24 h. It stays marked for 24 h after the last far
+  advert through it. A local advert through a marked hop unmarks it at once.</li>
+<li>The local-hop table must hold every local hop of the last day: one forgotten too early could be
+  marked. Tank heard up to 215 distinct local 2-byte hops in a day (305 in four days), so the table
+  holds 384. If it still has to forget a hop seen within the day, no new hop is marked until that one
+  would have lapsed (<code>get pces.bridge</code> says <code>(local table full: not marking)</code>); marks already made stay.
+  Found by the replay below: with 128 entries BB8D (StrathamHill) was forgotten at tank, marked by
+  two Florida adverts that came through it, and 4 local floods were dropped (16:45 – 16:52) before a
+  local advert through it unmarked it.</li>
+<li>Adverts without a position are no evidence either way.</li>
+<li>A flood whose path has a marked hop is not forwarded, and it is counted. Direct packets are never
+  touched: a direct route names its relays explicitly.</li>
+</ul>
+<p>Why it works away from the entry point too: repeaters further in see <code>… FBC9 BB8D C606</code>. BB8D and C606
+also relay local adverts, so they never get marked. FBC9 and the Florida relays behind it relay
+nothing local, so they do.</p>
+<p>Why 2 origins: a local node advertising a wrong position (a GPS fix of 0,0 is already ignored; a typo
+isn't) makes only its own adverts far. Its neighbors also relay local adverts, so they are never
+marked. The bridge here brought in dozens of distinct origins.</p>
+<p>Replayed over the same four days, as if tank ran the guard (400 + 150 km/link): every flood tank
+heard (first copy, 30,497), with the adverts' own positions, fed in time order through the compiled
+<code>BridgeGuard.cpp</code> as <code>MyMesh</code> calls it (a Python simulation before it gave the same counts):</p>
+<ul>
+<li>Marked: FBC9 and 6B03 on 12-26 at 16:43, D10F and 5F9F at 17:00, 0A83 and E643 at 17:23. The first
+  bridged flood was at 09:45; adverts only come every few hours, so learning took 7 hours.</li>
+<li>Of 866 bridged floods, <strong>759 would not have been relayed</strong> (10 far adverts, 749 through a marked hop):
+  every one heard after the first mark. The 107 relayed all came before it.
+  By type: chat 369 / 426, requests 215 / 234, direct messages 70 / 82, path returns 54 / 61, anonymous
+  requests 28 / 35, adverts 12 / 12, responses 8 / 9, ACKs 3 / 7.</li>
+<li>3 more Florida floods were stopped that didn't come through FBC9: two chat floods (STUART TRON's
+  B252, D10F, 6B03) that entered through FB89 and 4BB0, and a HaliMesh advert over 1-byte hops.</li>
+<li>Local floods dropped: <strong>0</strong>. One advert outside the bridge was far: N4SRN MeshTop advertises
+  downtown Chicago (41.88, −87.62) and was heard one hop from tank, so its position is wrong. A node with
+  a wrong position loses the flooding of its own adverts beyond guard repeaters, nothing else.</li>
+</ul>
+<p>1-byte paths: a 1-byte hop is shared by hundreds of nodes, so rule 2 never marks one (the same reason
+Commsol's far-apart hop alert ignores them). On a mesh that uses 1-byte path hashes only rule 1 works.
+That stops a bridge's adverts, which is still worth having: nodes then don't learn far contacts and
+start messaging them.</p>
+<h2 id="settings-and-cli">Settings and CLI</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set pces.bridge on\|off</code></td>
+<td>off</td>
+<td>both rules</td>
+</tr>
+<tr>
+<td><code>set pces.bridge.reach &lt;km&gt;</code></td>
+<td>400</td>
+<td>one long link</td>
+</tr>
+<tr>
+<td><code>set pces.bridge.link &lt;km&gt;</code></td>
+<td>150</td>
+<td>each further link</td>
+</tr>
+<tr>
+<td><code>get pces.bridge</code></td>
+<td></td>
+<td><code>&gt; on reach=400 link=150 far_adverts=N dropped=N marked=N</code> (counts since the restart or <code>pces.bridge.clear</code>); <code>(no position set: inactive)</code> without a position, <code>(local table full: not marking)</code> while that holds</td>
+</tr>
+<tr>
+<td><code>pces.bridge.list</code></td>
+<td></td>
+<td>the marked hops, newest first: <code>HHHH o=N d=N 3h</code> (far origins, floods dropped, hours since the last far advert)</td>
+</tr>
+<tr>
+<td><code>pces.bridge.clear</code></td>
+<td></td>
+<td>forget every marked hop and the counts</td>
+</tr>
+</tbody>
+</table>
+<p>Persisted with the other PCES settings (<code>/pces_ls</code>, bytes 8 – 12: on, then reach and link as 16-bit
+little-endian; a shorter file from an older build reads as off, 400, 150). With no position set on the
+repeater, the guard stays inactive and <code>get pces.bridge</code> says so. The marks and counts are RAM only:
+a reboot forgets them, as it does the reserve's counters.</p>
+<h2 id="cost">Cost</h2>
+<ul>
+<li><strong>RAM:</strong> a far-hop table of 32 entries (hop 2 B, 2 origins × 4 B, their times 8 B, the mark 4 B,
+  a drop count 2 B: 24 B each) and a local-hop table of 384 entries (hop 2 B + time 4 B: 8 B each).
+  About 3.8 KB (SenseCAP Solar build: RAM 24.7 % of 230 KB). A full far table drops the hop seen longest ago, never a marked one.</li>
+<li><strong>CPU:</strong> one distance per flood advert (an equirectangular approximation is plenty at these
+  thresholds), and a lookup per 2-byte-or-wider hop per flood forwarded. Comparable to loop detection.</li>
+<li><strong>Air:</strong> saves it. Nothing is sent.</li>
+</ul>
+<h2 id="what-it-does-not-stop">What it does not stop</h2>
+<ul>
+<li><strong>A bridge that rewrites paths:</strong> stripping the path, or sending the packets as its own zero-hop
+  traffic. A bridge built to evade this can. This stops the plain kind, which is what was seen here.</li>
+<li><strong>Bridged traffic with no far adverts at all:</strong> if the bridge passes only chat, nothing is learned.</li>
+<li><strong>Nearby bridges:</strong> under the limits, a bridge across 300 km looks like a long radio path. That is
+  harmless to the airtime question, and also undetectable this way.</li>
+<li><strong>The first hours:</strong> learning waits for adverts (here 7 h). Commsol's far-apart hop alert sees
+  the first flood with a 2-byte gap, and a later version could tell repeaters to mark a hop
+  (see open questions).</li>
+</ul>
+<h2 id="open-questions">Open questions</h2>
+<ol>
+<li><strong>Upstream or PCES only?</strong> Nothing here needs PCES; it would serve the whole mesh best as stock
+   MeshCore, next to <code>loop.detect</code>. Proposed to MeshCore first, carried in PCES-Firmware meanwhile?</li>
+<li><strong>Drop or deprioritize?</strong> Dropping is simplest. An alternative is to send bridged floods only
+   when the channel is idle (the reserve's heavy stage). This proposal drops.</li>
+<li><strong>Mark by hand:</strong> <code>pces.bridge.mark &lt;hop&gt;</code> (24 h) would let an admin act on Commsol's alert straight
+   away, without waiting for adverts. It's cheap to add, but it puts a filter in human hands; worth it?</li>
+<li><strong>Reporting:</strong> add <code>far_adverts</code> / <code>bridge_dropped</code> to the load answer (0x1D), so Commsol can chart
+   them in Repeaters &gt; PCES? That needs a load answer version 3.</li>
+<li><strong>Learning from 1-byte paths:</strong> never, as proposed, or only for a hop whose far adverts outnumber
+   its local ones 10 : 1?</li>
+</ol>
+<h2 id="validation-before-a-release">Validation before a release</h2>
+<ul>
+<li>Host test (<code>test/pces/test_bridgeguard.cpp</code>, passes): the rules on the 2026-12-26/27 positions,
+  marking, unmarking, 3-byte and 1-byte paths, lapsing marks, full far and local tables.</li>
+<li>Builds: <code>heltec_v4_repeater_pces_ota</code> and <code>SenseCap_Solar_repeater_pces_ota</code>, no warnings.</li>
+<li>Replay of tank's four days through the compiled guard (2026-12-28): the counts above; it found the
+  local table too small (now 384, with the full-table rule).</li>
+<li>On one repeater, with <code>pces.bridge on</code> and <code>pces.bridge.list</code> checked daily for a week: no marked
+  hop that a local node uses.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.action.edit", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
