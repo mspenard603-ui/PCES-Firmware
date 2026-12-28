@@ -1534,7 +1534,18 @@ failing = margin &lt; pces.standby.margin (default 0 dB, example) for 15 min, wi
 <p>A primary fading into the noise (antenna, cable, water, ice) shows up here before it goes silent. Link
 stats need to be on (<code>pces.linkstats on</code>); without them this signal is left out.</p>
 <p><strong>3. Advert silence (the backstop).</strong> The time since the primary's last advert, checked by its signature
-and timestamp, as every advert is: a replayed old advert has an old timestamp and doesn't count.</p>
+and timestamp, as every advert is. An advert counts only when:</p>
+<ul>
+<li>it comes from the primary's <strong>pinned full key</strong>. <code>set pces.standby</code> takes 4 bytes of the key (8 hex
+  digits), which someone could grind a key to match; the first advert counted pins the sender's full
+  32-byte key, saved in <code>/pces_ls</code>, and only that key counts after it. All 64 hex digits pin it at once.
+  <code>get pces.standby.key</code> shows it;</li>
+<li>it was <strong>heard directly</strong> (path length 0). A relayed copy proves the primary exists somewhere, not
+  that it is on air here, and may come through a bridge;</li>
+<li>its timestamp is <strong>newer</strong> than the last one counted. The first after a start (nothing to compare
+  with) must be no older by the standby's clock than <code>pces.standby.advert</code> hours (24 h when that is 0),
+  when the clock is set (2025 or later): a replayed old advert doesn't count.</li>
+</ul>
 <pre><code>failing = no advert from the primary for pces.standby.advert hours (default 0 = off)
 </code></pre>
 <p>A standby at the same site hears the primary's zero-hop adverts (<code>advert.interval</code>), which can be set
@@ -1587,7 +1598,12 @@ the same second.</p>
 <tr>
 <td><code>set pces.standby &lt;key prefix&gt;</code> / <code>off</code></td>
 <td>off</td>
-<td>the primary, by 4 or more bytes of its public key (8 hex digits or more)</td>
+<td>the primary, by 4 or more bytes of its public key (8 hex digits or more); 32 bytes (64 hex digits) pin the full key at once</td>
+</tr>
+<tr>
+<td><code>get pces.standby.key</code></td>
+<td></td>
+<td>the pinned full key, or the prefix and "not pinned yet"</td>
 </tr>
 <tr>
 <td><code>set pces.standby.floods all</code> / <code>unscoped</code></td>
@@ -1655,7 +1671,10 @@ link-stats and load answers are unchanged.</p>
   misses it. (A per-flood variant, below, would cover that.)</li>
 <li><strong>Spoofed relays.</strong> Path hashes aren't signed. Someone transmitting copies with the primary's hash as
   sender could keep the standby quiet while the primary is down. Only the advert signal resists that;
-  set it where this matters.</li>
+  set it where this matters. Its own limits: the key is pinned on first use unless given in full (an
+  impostor heard first gets pinned: check <code>get pces.standby.key</code>), and a fresh advert can still be
+  relayed by hand onto the air within seconds (a live relay attack), which nothing short of a
+  challenge to the primary would catch.</li>
 </ul>
 <h2 id="open-questions">Open questions</h2>
 <ol>
@@ -1680,7 +1699,7 @@ link-stats and load answers are unchanged.</p>
 <li><strong>Host tests</strong> (<code>test/pces/test_standby.cpp</code>, done): start and stand down; unscoped only; primary silent
   (at a 0.8 baseline: 20 misses, then the random delay); a quiet night; a weak primary's baseline; a week at
   a drifting 0.3 baseline (0.2 to 0.4 through the day) without a takeover, then its failure caught within
-  20 min; a primary never heard; flapping; margin (sustained, brief, unknown); adverts (replayed, silent);
+  20 min; a primary never heard; flapping; margin (sustained, brief, unknown); adverts (replayed, silent, relayed, an impostor's with the same prefix, stale after a start);
   copies and 1- / 2-byte hash collisions; a full table; settings; millis() wrapping; the binomial tail.</li>
 <li><strong>Replay of a real week</strong> (<code>tools/standby/</code>: 53,954 flood copies tank recorded, 21 to 28 Dec 2026, with
   NH-MANCH as the primary). Tank is no standby site for NH-MANCH (since 23 Dec 99 % of the floods tank
