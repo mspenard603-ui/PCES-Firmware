@@ -194,6 +194,8 @@ For a V4 already running a MeshCore repeater:
 | `get pces.reserve.load` | the reserve's inputs over the last minute: `1min_load_tx` (own TX / duty-cycle allowance) and `1min_load_ch` (own TX + decoded packets / 60 s) |
 | `get pces.reserve.top` | the three busiest sources of unscoped floods in the last minute: demand / forwarded / soft limit in ms (counted even when the reserve is 0) |
 | `get pces.reserve.throttle` / `set pces.reserve.throttle on\|off` | persistent sources: one active in at least 9 of the last twelve 5-minute slots with at least 3 % of the hour's unscoped airtime is held to 2 % of it, in the heavy-sources-first stage only. Default **on**; acts only with the reserve above 0 and `pces.reserve.fair` on. Saved in `/pces_ls` (7th byte; a shorter file reads as on) |
+| `get pces.bridge` / `set pces.bridge on\|off` / `set pces.bridge.reach <km>` / `set pces.bridge.link <km>` | bridge guard (docs/pces/bridge-guard.md): a flood advert from farther than reach + (links - 1) x link km (defaults 400, 150) is not relayed, and the 2-byte-or-wider hops that far adverts from 2 origins came through (and no advert from within reach km) are learned: floods through them are not relayed for a day. Needs the repeater's position. Default **off**. Saved in `/pces_ls` (bytes 8 to 12; a shorter file reads as off, 400, 150) |
+| `pces.bridge.list` / `pces.bridge.clear` | the marked hops (`HHHH o=origins d=dropped Nh`), newest first; forget them and the counts (RAM only, a reboot does too) |
 | `get pces.reserve.hour` | the persistent sources (up to three): slots active of 12, share of the hour's unscoped airtime, demand / forwarded over the hour in ms; `held` = floods dropped for being over their share since the restart or `clear stats` (also in `drop_heavy`). Worked out whatever the switches say |
 | `get txled` / `set txled on\|off` | the blue TX LED (SenseCAP Solar; other boards answer `n/a`); default on, off: dark while transmitting. Saved in `/pces_ls` (4th byte; the 3rd is `pces.ota`) |
 | `get pces.ota` / `set pces.ota on\|off` | `*_pces_ota` builds only: firmware updates over the mesh. Default **off**; on: answers `0x1E` from an admin, marker bit `0x0010`. Saved in `/pces_ls` (3rd byte) |
@@ -275,4 +277,5 @@ host test, check on a bench node, then a new release (`v<MeshCore version>-pces_
 ```
 g++ -std=c++17 -I src/helpers -o /tmp/t test/pces/test_linkstats.cpp src/helpers/LinkStats.cpp && /tmp/t
 g++ -std=c++17 -I src/helpers -o /tmp/tl test/pces/test_loadstats.cpp src/helpers/LoadStats.cpp && /tmp/tl
+g++ -std=c++17 -I src/helpers -o /tmp/tb test/pces/test_bridgeguard.cpp src/helpers/BridgeGuard.cpp && /tmp/tb
 ```

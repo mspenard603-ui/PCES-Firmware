@@ -65,7 +65,7 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            7      // see loadLinkStatsPref
+#define PCES_PREF_BYTES            12     // see loadLinkStatsPref
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
 #define LOAD_BUSY_SAMPLE_MS        50     // one RSSI reading every 50 ms while receiving
@@ -432,7 +432,9 @@ void MyMesh::formatLinkStats(char* reply, int offset, bool serial) {
 // between builds doesn't change it. (The TX LED came after firmware updates: on pces-linkstats it
 // briefly sat in the third byte, in builds that were never released.)
 void MyMesh::loadLinkStatsPref() {
-  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1 };
+  // Bytes 8 to 12: the bridge guard (on, then reach_km and link_km, little-endian 16-bit).
+  uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
+                                 0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
   if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
     File f = _fs->open(PCES_PREF_FILE, "r");
@@ -457,6 +459,16 @@ void MyMesh::loadLinkStatsPref() {
   }
   reserve_fair_on = v[5] != 0;
   reserve_persist_on = v[6] != 0;
+  bridge_on = v[7] != 0;
+  uint16_t reach_km = v[8] | (v[9] << 8);
+  uint16_t link_km = v[10] | (v[11] << 8);
+  if (reach_km == 0 || reach_km > BRIDGE_KM_MAX) {
+    reach_km = BRIDGE_REACH_KM;
+  }
+  if (link_km == 0 || link_km > BRIDGE_KM_MAX) {
+    link_km = BRIDGE_LINK_KM;
+  }
+  bridge_guard.setLimits(reach_km, link_km);
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
@@ -481,6 +493,11 @@ void MyMesh::saveLinkStatsPref() {
     v[4] = reserve_pct;
     v[5] = reserve_fair_on ? 1 : 0;
     v[6] = reserve_persist_on ? 1 : 0;
+    v[7] = bridge_on ? 1 : 0;
+    v[8] = bridge_guard.reachKm() & 0xFF;
+    v[9] = bridge_guard.reachKm() >> 8;
+    v[10] = bridge_guard.linkKm() & 0xFF;
+    v[11] = bridge_guard.linkKm() >> 8;
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -987,6 +1004,21 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
+  // Bridge guard (pces.bridge): a far advert, or a flood through a hop that far adverts came through,
+  // is not relayed. Direct packets name their relays and are never touched.
+  if (packet->isRouteFlood() && bridge_on) {
+    bool far_advert = packet == bridge_far_advert;
+    bridge_far_advert = NULL;
+    if (far_advert) {
+      MESH_DEBUG_PRINTLN("allowPacketForward: advert from too far away for its path (bridged)");
+      return false;
+    }
+    if (bridge_guard.blocks(packet->path, packet->getPathHashCount(), packet->getPathHashSize(),
+                            getRTCClock()->getCurrentTime())) {
+      MESH_DEBUG_PRINTLN("allowPacketForward: FLOOD through a hop that bridged traffic comes through");
+      return false;
+    }
+  }
   // Airtime reserve (pces.reserve): under load, unscoped floods (the wildcard region: no region code,
   // or code 0) are dropped so scoped ones keep their airtime, the busiest unscoped sources first.
   // Scoped floods and direct packets pass. (A flood with no region known here was refused above.)
@@ -1335,6 +1367,21 @@ void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32
                           const uint8_t *app_data, size_t app_data_len) {
   mesh::Mesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len); // chain to super impl
 
+  // Bridge guard: learns from every flood advert (its position against the hops it travelled), and
+  // notes one that came from too far away, for allowPacketForward, which is asked next.
+  bridge_far_advert = NULL;
+  if (bridge_on && packet->isRouteFlood()) {
+    AdvertDataParser position(app_data, app_data_len);
+    bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);   // `set lat` / `set lon` may have changed it
+    bool has_pos = position.isValid() && position.hasLatLon();
+    bool far = bridge_guard.onAdvert(id.pub_key, has_pos, position.getLat(), position.getLon(), packet->path,
+                                     packet->getPathHashCount(), packet->getPathHashSize(),
+                                     getRTCClock()->getCurrentTime());
+    if (far) {
+      bridge_far_advert = packet;
+    }
+  }
+
   // if this a zero hop advert (and not via 'Share'), add it to neighbours
   if (packet->getPathHashCount() == 0 && !isShare(packet)) {
     AdvertDataParser parser(app_data, app_data_len);
@@ -1571,6 +1618,8 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       reserve_fair_on(true),
       reserve_persist_on(true),
       reserve_hour_held(0),
+      bridge_on(false),
+      bridge_far_advert(NULL),
       tx_led_switchable(false),
       ota_pref_byte(0),
       next_busy_sample(0),
@@ -2093,6 +2142,51 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
+  } else if (strcmp(command, "get pces.bridge") == 0) {
+    uint32_t now = getRTCClock()->getCurrentTime();
+    bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);
+    const char* note = "";
+    if (!bridge_guard.hasHome()) {
+      note = " (no position set: inactive)";
+    } else if (bridge_guard.localFull(now)) {
+      note = " (local table full: not marking)";
+    }
+    sprintf(reply, "> %s reach=%u link=%u far_adverts=%lu dropped=%lu marked=%d%s", bridge_on ? "on" : "off",
+            (unsigned)bridge_guard.reachKm(), (unsigned)bridge_guard.linkKm(), (unsigned long)bridge_guard.farAdverts(),
+            (unsigned long)bridge_guard.dropped(), bridge_guard.markedCount(now), note);
+  } else if (memcmp(command, "set pces.bridge ", 16) == 0) {
+    bool on;
+    if (parseOnOff(&command[16], &on)) {
+      bridge_on = on;
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - on or off");
+    }
+  } else if (memcmp(command, "set pces.bridge.reach ", 22) == 0 || memcmp(command, "set pces.bridge.link ", 21) == 0) {
+    bool is_reach = command[16] == 'r';
+    const char* arg = &command[is_reach ? 22 : 21];
+    int km = atoi(arg);
+    if (*arg < '0' || *arg > '9' || km < 1 || km > BRIDGE_KM_MAX) {
+      sprintf(reply, "Err - 1 to %d km", BRIDGE_KM_MAX);
+    } else {
+      if (is_reach) {
+        bridge_guard.setLimits((uint16_t)km, bridge_guard.linkKm());
+      } else {
+        bridge_guard.setLimits(bridge_guard.reachKm(), (uint16_t)km);
+      }
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    }
+  } else if (strcmp(command, "pces.bridge.list") == 0) {
+    // The marked hops, newest first: hop, far origins, floods dropped, hours since the last far advert.
+    strcpy(reply, "> ");
+    if (bridge_guard.list(&reply[2], PCES_CLI_REPLY_MAX - 2, getRTCClock()->getCurrentTime()) == 0) {
+      strcpy(reply, "> none marked");
+    }
+  } else if (strcmp(command, "pces.bridge.clear") == 0) {
+    bridge_guard.clear();
+    strcpy(reply, "OK - marked hops and counts forgotten");
   } else if (strcmp(command, "get pces.reserve.hour") == 0) {
     // The persistent sources (up to three, the largest first): slots active of 12, share of the
     // hour's unscoped airtime, and airtime asked / forwarded over the hour. held: floods dropped for

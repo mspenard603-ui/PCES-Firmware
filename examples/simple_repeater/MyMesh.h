@@ -40,6 +40,7 @@
 #include <helpers/LoadStats.h>
 #include <helpers/AirtimeReserve.h>
 #include <helpers/SourceFairness.h>
+#include <helpers/BridgeGuard.h>
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>
@@ -128,6 +129,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool reserve_fair_on;      // pces.reserve.fair: the heavy-sources-first stage (default on)
   bool reserve_persist_on;   // pces.reserve.throttle: persistent sources held to a share of the hour (default on)
   uint32_t reserve_hour_held;   // floods dropped for being over their share of the hour, since the restart or `clear stats`
+  BridgeGuard bridge_guard;  // pces.bridge: floods bridged in from far away are not relayed (docs/pces/bridge-guard.md)
+  bool bridge_on;            // default off
+  const mesh::Packet* bridge_far_advert;   // the advert onAdvertRecv just found far: not forwarded
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
   uint8_t ota_pref_byte;     // the prefs file's firmware-updates byte, kept as read (loadLinkStatsPref)
   unsigned long next_busy_sample;   // millis of the next busy-share reading
