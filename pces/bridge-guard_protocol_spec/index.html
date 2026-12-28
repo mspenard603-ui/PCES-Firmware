@@ -10,13 +10,13 @@
       
       
       
-        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/bridge-guard/">
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/bridge-guard_protocol_spec/">
       
       
         <link rel="prev" href="../airtime-reserve_using/">
       
       
-        <link rel="next" href="../link-stats_protocol_spec/">
+        <link rel="next" href="../bridge-guard_using/">
       
       
         
@@ -956,6 +956,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../bridge-guard_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stopping Bridged Floods on a Repeater (Bridge Guard)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../link-stats_protocol_spec/" class="md-nav__link">
         
   
@@ -1283,7 +1311,7 @@
 
 
   
-    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/bridge-guard.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/bridge-guard_protocol_spec.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
       
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
     </a>
@@ -1296,6 +1324,7 @@
 <code>examples/simple_repeater/MyMesh.cpp</code>, host test <code>test/pces/test_bridgeguard.cpp</code>), not yet on a device
 or in a release (replayed on four days of recorded traffic). Off by default. Written so it could go to MeshCore upstream unchanged, since nothing
 in it depends on PCES.</p>
+<p>For operators: <a href="../bridge-guard_using/"><code>bridge-guard_using.md</code></a> (turning it on, checking it, choosing the limits).</p>
 <h2 id="the-problem">The problem</h2>
 <p>On 2026-12-26 and 27 someone bridged a Florida mesh into the New Hampshire Seacoast over the
 Internet. A transmitter near Stratham played Florida packets onto the air. NH-STRATHAMHILL (BB8D)
