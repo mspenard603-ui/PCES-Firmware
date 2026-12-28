@@ -9,7 +9,9 @@ static const uint8_t FLOOD_SETTLED = 2;
 
 StandbyWatch::StandbyWatch() {
   memset(_primary, 0, sizeof(_primary));
+  memset(_primary_key, 0, sizeof(_primary_key));
   _set = false;
+  _pinned = false;
   _floods = STANDBY_FLOODS_ALL;
   _window_s = STANDBY_WINDOW_S_DEF;
   _ratio_pct = STANDBY_RATIO_PCT_DEF;
@@ -60,7 +62,25 @@ void StandbyWatch::setPrimary(const uint8_t* key4, uint32_t now_ms) {
     memcpy(_primary, key4, STANDBY_KEY_BYTES);
     _set = true;
   }
+  memset(_primary_key, 0, sizeof(_primary_key));
+  _pinned = false;
   resetState(now_ms);
+}
+
+bool StandbyWatch::pinPrimary(const uint8_t* full_key) {
+  if (!_set) return false;
+  if (memcmp(full_key, _primary, STANDBY_KEY_BYTES) != 0) return false;
+  memcpy(_primary_key, full_key, STANDBY_FULL_KEY_BYTES);
+  _pinned = true;
+  return true;
+}
+
+bool StandbyWatch::isPrimaryKey(const uint8_t* pub_key) const {
+  if (!_set) return false;
+  if (_pinned) {
+    return memcmp(pub_key, _primary_key, STANDBY_FULL_KEY_BYTES) == 0;
+  }
+  return memcmp(pub_key, _primary, STANDBY_KEY_BYTES) == 0;
 }
 
 bool StandbyWatch::setWindow(int s) {
@@ -222,12 +242,30 @@ void StandbyWatch::expire(uint32_t now_ms) {
   }
 }
 
-void StandbyWatch::onAdvert(uint32_t timestamp, uint32_t now_ms) {
-  if (!_set) return;
-  if (_advert_heard && timestamp <= _advert_ts) return;   // an old one again (replayed or a late copy)
+uint8_t StandbyWatch::onAdvert(const uint8_t* pub_key, bool direct, uint32_t timestamp, uint32_t clock_now,
+                               uint32_t now_ms) {
+  if (!isPrimaryKey(pub_key)) return STANDBY_ADVERT_IGNORED;
+  if (!direct) return STANDBY_ADVERT_IGNORED;
+  if (_advert_heard) {
+    if (timestamp <= _advert_ts) return STANDBY_ADVERT_IGNORED;   // an old one again (replayed or a late copy)
+  } else if (clock_now >= STANDBY_CLOCK_SET_MIN) {
+    // The first since a start: with nothing to be newer than, it must at least be recent.
+    uint32_t fresh_h = _advert_h;
+    if (fresh_h == 0) {
+      fresh_h = STANDBY_ADVERT_FRESH_H_DEF;
+    }
+    if (timestamp < clock_now && clock_now - timestamp > fresh_h * 3600UL) {
+      return STANDBY_ADVERT_IGNORED;
+    }
+  }
   _advert_heard = true;
   _advert_ts = timestamp;
   _advert_ms = now_ms;
+  if (!_pinned) {
+    pinPrimary(pub_key);
+    return STANDBY_ADVERT_PINNED;
+  }
+  return STANDBY_ADVERT_COUNTED;
 }
 
 void StandbyWatch::setMargin(bool has, float margin_db, uint32_t now_ms) {

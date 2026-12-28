@@ -12,6 +12,26 @@ static const uint8_t PRIMARY[4] = {0xF7, 0xC3, 0xA1, 0xB2};
 static const uint8_t OTHER_HOP[2] = {0x6E, 0x01};     // a repeater that is not the primary
 static const uint8_t FAKE_HOP[2] = {0xF7, 0x99};      // shares the primary's first byte only
 
+// Full public keys: the primary's, and an impostor's ground to the same 4-byte prefix.
+static uint8_t PRIMARY_KEY[STANDBY_FULL_KEY_BYTES];
+static uint8_t IMPOSTOR_KEY[STANDBY_FULL_KEY_BYTES];
+static const uint32_t CLOCK_NOW = 1767000000UL;   // late 2025: a set clock
+static const uint32_t CLOCK_UNSET = 1715000000UL; // 2024: MeshCore's start date
+
+static void makeKeys() {
+  for (int i = 0; i < STANDBY_FULL_KEY_BYTES; i++) {
+    PRIMARY_KEY[i] = (uint8_t)(0x10 + i);
+    IMPOSTOR_KEY[i] = (uint8_t)(0x80 + i);
+  }
+  memcpy(PRIMARY_KEY, PRIMARY, sizeof(PRIMARY));
+  memcpy(IMPOSTOR_KEY, PRIMARY, sizeof(PRIMARY));
+}
+
+// A directly heard advert from the primary, with our clock set to CLOCK_NOW.
+static uint8_t advertFromPrimary(StandbyWatch& w, uint32_t timestamp, uint32_t t) {
+  return w.onAdvert(PRIMARY_KEY, true, timestamp, CLOCK_NOW, t);
+}
+
 static const uint32_t SECOND = 1000;
 static const uint32_t MINUTE = 60 * SECOND;
 static const uint32_t HOUR = 60 * MINUTE;
@@ -229,16 +249,77 @@ static void testAdvert() {
   // With the advert check on, it can't stand down before an advert is heard.
   traffic(w, t, 3 * HOUR, 5);
   CHECK(w.active());
-  w.onAdvert(1000, t);
+  CHECK(advertFromPrimary(w, CLOCK_NOW - 60, t) == STANDBY_ADVERT_PINNED);
   traffic(w, t, 2 * HOUR + 30 * MINUTE, 5);
   CHECK(!w.active());
 
   // A replay of the same advert doesn't refresh it; silence past 3 h takes over (traffic still relayed).
   traffic(w, t, 1 * HOUR, 5);
-  w.onAdvert(1000, t);
+  CHECK(advertFromPrimary(w, CLOCK_NOW - 60, t) == STANDBY_ADVERT_IGNORED);
   traffic(w, t, 1 * HOUR, 5);
   CHECK(w.active());
   CHECK(w.reason() == STANDBY_WHY_ADVERT);
+}
+
+static void testAdvertKeyPinning() {
+  uint32_t t = 1000;
+
+  // Set by prefix: the first matching advert heard directly pins the full key; then only that key counts.
+  StandbyWatch w;
+  w.setPrimary(PRIMARY, t);
+  CHECK(!w.isPinned());
+  CHECK(w.isPrimaryKey(IMPOSTOR_KEY));
+  CHECK(w.onAdvert(PRIMARY_KEY, false, CLOCK_NOW, CLOCK_NOW, t) == STANDBY_ADVERT_IGNORED);   // relayed
+  CHECK(!w.isPinned());
+  CHECK(w.advertAgeS(t) < 0);
+  CHECK(advertFromPrimary(w, CLOCK_NOW, t) == STANDBY_ADVERT_PINNED);
+  CHECK(w.isPinned());
+  CHECK(memcmp(w.primaryKey(), PRIMARY_KEY, STANDBY_FULL_KEY_BYTES) == 0);
+  CHECK(!w.isPrimaryKey(IMPOSTOR_KEY));
+  CHECK(w.onAdvert(IMPOSTOR_KEY, true, CLOCK_NOW + 10, CLOCK_NOW, t) == STANDBY_ADVERT_IGNORED);
+  CHECK(advertFromPrimary(w, CLOCK_NOW + 10, t) == STANDBY_ADVERT_COUNTED);
+
+  // Setting the primary again forgets the pinned key.
+  w.setPrimary(PRIMARY, t);
+  CHECK(!w.isPinned());
+
+  // Given in full: pinned from the start, so an impostor's advert never counts.
+  StandbyWatch f;
+  f.setPrimary(PRIMARY, t);
+  CHECK(f.pinPrimary(PRIMARY_KEY));
+  CHECK(f.onAdvert(IMPOSTOR_KEY, true, CLOCK_NOW, CLOCK_NOW, t) == STANDBY_ADVERT_IGNORED);
+  CHECK(f.advertAgeS(t) < 0);
+  CHECK(advertFromPrimary(f, CLOCK_NOW, t) == STANDBY_ADVERT_COUNTED);
+  uint8_t wrong[STANDBY_FULL_KEY_BYTES];
+  memcpy(wrong, PRIMARY_KEY, sizeof(wrong));
+  wrong[0] ^= 1;
+  CHECK(!f.pinPrimary(wrong));   // doesn't start with the prefix set
+
+  // The first advert after a start must be recent by our clock: an old one replayed isn't taken.
+  StandbyWatch r;
+  r.setPrimary(PRIMARY, t);
+  r.pinPrimary(PRIMARY_KEY);
+  uint32_t day_old = CLOCK_NOW - (STANDBY_ADVERT_FRESH_H_DEF * 3600UL + 60);
+  CHECK(advertFromPrimary(r, day_old, t) == STANDBY_ADVERT_IGNORED);
+  CHECK(advertFromPrimary(r, CLOCK_NOW - 3600, t) == STANDBY_ADVERT_COUNTED);
+  // With the advert check on, its hours are the limit.
+  StandbyWatch h;
+  h.setPrimary(PRIMARY, t);
+  h.setAdvertHours(3);
+  CHECK(advertFromPrimary(h, CLOCK_NOW - 4 * 3600UL, t) == STANDBY_ADVERT_IGNORED);
+  CHECK(advertFromPrimary(h, CLOCK_NOW - 2 * 3600UL, t) == STANDBY_ADVERT_PINNED);
+  // A primary's clock ahead of ours is fine.
+  StandbyWatch a;
+  a.setPrimary(PRIMARY, t);
+  CHECK(advertFromPrimary(a, CLOCK_NOW + 7 * 86400UL, t) == STANDBY_ADVERT_PINNED);
+  // Our clock not set: nothing to judge by, so it is taken.
+  StandbyWatch u;
+  u.setPrimary(PRIMARY, t);
+  CHECK(u.onAdvert(PRIMARY_KEY, true, day_old, CLOCK_UNSET, t) == STANDBY_ADVERT_PINNED);
+
+  // Off: nothing counts.
+  StandbyWatch off;
+  CHECK(off.onAdvert(PRIMARY_KEY, true, CLOCK_NOW, CLOCK_NOW, t) == STANDBY_ADVERT_IGNORED);
 }
 
 static void testCopiesAndCollisions() {
@@ -381,6 +462,7 @@ static void testClockWrap() {
 }
 
 int main() {
+  makeKeys();
   testOffDoesNothing();
   testStartsActiveThenStandsDown();
   testUnscopedOnly();
@@ -391,6 +473,7 @@ int main() {
   testFlapDoesNotFlap();
   testMargin();
   testAdvert();
+  testAdvertKeyPinning();
   testCopiesAndCollisions();
   testTableFull();
   testSettings();

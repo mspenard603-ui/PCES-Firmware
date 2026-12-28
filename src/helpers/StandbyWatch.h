@@ -8,7 +8,9 @@
 //   against the primary's own baseline (learned while it is healthy): failing when so few were relayed
 //   that a primary relaying at ratio x its baseline would do that badly less than STANDBY_FAIL_P of the time;
 // - link margin: the primary's SNR mean - sd over the SF's decode limit (from link stats);
-// - advert silence: no new signed advert from the primary for a set time (off by default).
+// - advert silence: no new signed advert from the primary for a set time (off by default). Only
+//   adverts heard directly count, and only from the primary's full key once it is pinned: given in full
+//   with the setting, or else taken from the first matching advert heard directly (see onAdvert).
 // The standby starts active (fails open) and stands down only once the primary has been proven
 // healthy for a while; it takes over again soon after any signal fails.
 //
@@ -19,7 +21,12 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define STANDBY_KEY_BYTES        4        // the primary is kept by its 4-byte key prefix
+#define STANDBY_KEY_BYTES        4        // the primary is set by its 4-byte key prefix
+#define STANDBY_FULL_KEY_BYTES   32       // and its full public key, once pinned
+// A clock earlier than this (2025-01-01) is taken as not set: MeshCore starts at a 2024 date.
+#define STANDBY_CLOCK_SET_MIN    1735689600UL
+// With the advert check off, the first advert after a start may be this old by our clock.
+#define STANDBY_ADVERT_FRESH_H_DEF 24
 #define STANDBY_HASH_BYTES       8        // packet hashes (MeshCore's MAX_HASH_SIZE)
 #define STANDBY_PENDING          32       // floods remembered, waiting for or past the primary's copy
 #define STANDBY_RING_MAX         200      // outcomes kept: the significance test looks back up to this many
@@ -57,6 +64,13 @@ enum StandbyFloods : uint8_t {
   STANDBY_FLOODS_UNSCOPED = 1,
 };
 
+// What onAdvert made of an advert.
+enum StandbyAdvert : uint8_t {
+  STANDBY_ADVERT_IGNORED = 0,   // not the primary's, relayed, or not newer
+  STANDBY_ADVERT_COUNTED = 1,
+  STANDBY_ADVERT_PINNED = 2,    // counted, and the full key pinned from it now (to be saved)
+};
+
 // Why the standby is in its state (the last change).
 enum StandbyReason : uint8_t {
   STANDBY_WHY_START = 0,     // just started or set: active until the primary is proven healthy
@@ -75,7 +89,9 @@ struct StandbyFlood {
 class StandbyWatch {
   // Settings
   uint8_t _primary[STANDBY_KEY_BYTES];
+  uint8_t _primary_key[STANDBY_FULL_KEY_BYTES];   // all zero until pinned
   bool _set;
+  bool _pinned;
   uint8_t _floods;
   uint8_t _window_s, _ratio_pct, _n;
   int8_t _margin_db;
@@ -127,10 +143,17 @@ class StandbyWatch {
 public:
   StandbyWatch();
 
-  // The primary by its 4-byte key prefix, or NULL for off. Setting it (again) starts over, active.
+  // The primary by its 4-byte key prefix, or NULL for off. Setting it (again) starts over, active,
+  // with no key pinned.
   void setPrimary(const uint8_t* key4, uint32_t now_ms);
+  // Pins the primary's full public key (when it starts with the prefix set). False if it doesn't.
+  bool pinPrimary(const uint8_t* full_key);
   bool isSet() const { return _set; }
+  bool isPinned() const { return _pinned; }
   const uint8_t* primary() const { return _primary; }
+  const uint8_t* primaryKey() const { return _primary_key; }   // all zero until pinned
+  // Whether a public key is the primary's: the full key once pinned, else the prefix.
+  bool isPrimaryKey(const uint8_t* pub_key) const;
 
   void setFloods(uint8_t floods) { _floods = (floods == STANDBY_FLOODS_UNSCOPED) ? (uint8_t)STANDBY_FLOODS_UNSCOPED : (uint8_t)STANDBY_FLOODS_ALL; }
   uint8_t floods() const { return _floods; }
@@ -155,9 +178,13 @@ public:
   // *path*: hop_count hashes of hash_size bytes, the last one the repeater that sent this copy.
   void onFlood(const uint8_t* hash, const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now_ms);
 
-  // An advert from the primary with a good signature. Counted when its timestamp is newer than the
-  // last one counted (a replayed old advert isn't).
-  void onAdvert(uint32_t timestamp, uint32_t now_ms);
+  // An advert with a good signature. Counted when it is the primary's (isPrimaryKey), heard directly
+  // (*direct*: no hops in its path; a relayed copy may come from anywhere, a bridge included) and newer
+  // than the last one counted (a replayed old advert isn't). The first one after a start has nothing to
+  // be newer than: it counts only if no older by *clock_now* (our clock, seconds) than the advert
+  // check's hours (STANDBY_ADVERT_FRESH_H_DEF when off), unless our clock isn't set.
+  // With no key pinned, the first one counted pins the sender's full key (STANDBY_ADVERT_PINNED).
+  uint8_t onAdvert(const uint8_t* pub_key, bool direct, uint32_t timestamp, uint32_t clock_now, uint32_t now_ms);
 
   // The primary's link margin in dB, or has = false when not known (link stats off or too few samples).
   void setMargin(bool has, float margin_db, uint32_t now_ms);

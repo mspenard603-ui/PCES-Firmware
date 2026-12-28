@@ -122,7 +122,17 @@ A primary fading into the noise (antenna, cable, water, ice) shows up here befor
 stats need to be on (`pces.linkstats on`); without them this signal is left out.
 
 **3. Advert silence (the backstop).** The time since the primary's last advert, checked by its signature
-and timestamp, as every advert is: a replayed old advert has an old timestamp and doesn't count.
+and timestamp, as every advert is. An advert counts only when:
+
+- it comes from the primary's **pinned full key**. `set pces.standby` takes 4 bytes of the key (8 hex
+  digits), which someone could grind a key to match; the first advert counted pins the sender's full
+  32-byte key, saved in `/pces_ls`, and only that key counts after it. All 64 hex digits pin it at once.
+  `get pces.standby.key` shows it;
+- it was **heard directly** (path length 0). A relayed copy proves the primary exists somewhere, not
+  that it is on air here, and may come through a bridge;
+- its timestamp is **newer** than the last one counted. The first after a start (nothing to compare
+  with) must be no older by the standby's clock than `pces.standby.advert` hours (24 h when that is 0),
+  when the clock is set (2025 or later): a replayed old advert doesn't count.
 
 ```
 failing = no advert from the primary for pces.standby.advert hours (default 0 = off)
@@ -157,7 +167,8 @@ the same second.
 
 | Command | Default | |
 |---|---|---|
-| `set pces.standby <key prefix>` / `off` | off | the primary, by 4 or more bytes of its public key (8 hex digits or more) |
+| `set pces.standby <key prefix>` / `off` | off | the primary, by 4 or more bytes of its public key (8 hex digits or more); 32 bytes (64 hex digits) pin the full key at once |
+| `get pces.standby.key` | | the pinned full key, or the prefix and "not pinned yet" |
 | `set pces.standby.floods all` / `unscoped` | all | what standby holds back |
 | `set pces.standby.window <s>` | 4 | how long a flood waits for the primary's copy, 1 to 15 s |
 | `set pces.standby.ratio <0.1 .. 0.9>` | 0.5 | the share of the baseline a failed primary is taken to relay at (p_fail). Higher catches a partly failed primary sooner, but needs a steady baseline: 0.7 was safe from a baseline of 0.5 in the replays, not at 0.3 |
@@ -192,7 +203,10 @@ link-stats and load answers are unchanged.
   misses it. (A per-flood variant, below, would cover that.)
 - **Spoofed relays.** Path hashes aren't signed. Someone transmitting copies with the primary's hash as
   sender could keep the standby quiet while the primary is down. Only the advert signal resists that;
-  set it where this matters.
+  set it where this matters. Its own limits: the key is pinned on first use unless given in full (an
+  impostor heard first gets pinned: check `get pces.standby.key`), and a fresh advert can still be
+  relayed by hand onto the air within seconds (a live relay attack), which nothing short of a
+  challenge to the primary would catch.
 
 ## Open questions
 
@@ -217,7 +231,7 @@ link-stats and load answers are unchanged.
 - **Host tests** (`test/pces/test_standby.cpp`, done): start and stand down; unscoped only; primary silent
   (at a 0.8 baseline: 20 misses, then the random delay); a quiet night; a weak primary's baseline; a week at
   a drifting 0.3 baseline (0.2 to 0.4 through the day) without a takeover, then its failure caught within
-  20 min; a primary never heard; flapping; margin (sustained, brief, unknown); adverts (replayed, silent);
+  20 min; a primary never heard; flapping; margin (sustained, brief, unknown); adverts (replayed, silent, relayed, an impostor's with the same prefix, stale after a start);
   copies and 1- / 2-byte hash collisions; a full table; settings; millis() wrapping; the binomial tail.
 - **Replay of a real week** (`tools/standby/`: 53,954 flood copies tank recorded, 21 to 28 Dec 2026, with
   NH-MANCH as the primary). Tank is no standby site for NH-MANCH (since 23 Dec 99 % of the floods tank

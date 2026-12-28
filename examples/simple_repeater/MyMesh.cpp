@@ -66,7 +66,7 @@
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_FEAT1_STANDBY         0x0020 // a standby repeater, now standing by (relaying no floods)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            24     // see loadLinkStatsPref
+#define PCES_PREF_BYTES            56     // see loadLinkStatsPref
 #define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
@@ -438,6 +438,7 @@ void MyMesh::loadLinkStatsPref() {
   // Bytes 13 to 24: the standby (pces.standby): the primary's 4-byte key prefix (all zero: off), what
   // it holds back, window s, ratio %, N, margin dB + 100, advert hours, recovery minutes (16-bit).
   // A 0 in window, ratio, N, margin or recovery reads as its default.
+  // Bytes 25 to 56: the primary's full public key once pinned (all zero, or a shorter file: not pinned).
   uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
                                  0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
   if (_fs->exists(PCES_PREF_FILE)) {
@@ -480,6 +481,10 @@ void MyMesh::loadLinkStatsPref() {
     standby.setPrimary(NULL, millis());
   } else {
     standby.setPrimary(&v[12], millis());
+    static const uint8_t NOT_PINNED[STANDBY_FULL_KEY_BYTES] = { 0 };
+    if (memcmp(&v[24], NOT_PINNED, STANDBY_FULL_KEY_BYTES) != 0) {
+      standby.pinPrimary(&v[24]);   // refused if it doesn't start with the prefix
+    }
   }
   standby.setFloods(v[16]);
   if (!standby.setWindow(v[17])) standby.setWindow(STANDBY_WINDOW_S_DEF);
@@ -526,6 +531,7 @@ void MyMesh::saveLinkStatsPref() {
     v[21] = standby.advertHours();
     v[22] = standby.recoverMin() & 0xFF;
     v[23] = standby.recoverMin() >> 8;
+    memcpy(&v[24], standby.primaryKey(), STANDBY_FULL_KEY_BYTES);   // all zero until pinned
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -1446,9 +1452,14 @@ void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32
                           const uint8_t *app_data, size_t app_data_len) {
   mesh::Mesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len); // chain to super impl
 
-  // Standby: an advert from the primary (its signature already checked) keeps the advert signal fresh.
-  if (standby.isSet() && memcmp(id.pub_key, standby.primary(), STANDBY_KEY_BYTES) == 0) {
-    standby.onAdvert(timestamp, millis());
+  // Standby: an advert from the primary (its signature already checked), heard directly, keeps the
+  // advert signal fresh. The first one pins the primary's full key, which is then saved.
+  if (standby.isSet()) {
+    bool direct = packet->getPathHashCount() == 0;
+    uint32_t clock_now = getRTCClock()->getCurrentTime();
+    if (standby.onAdvert(id.pub_key, direct, timestamp, clock_now, millis()) == STANDBY_ADVERT_PINNED) {
+      saveLinkStatsPref();
+    }
   }
 
   // Bridge guard: learns from every flood advert (its position against the hops it travelled), and
@@ -2313,6 +2324,18 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     strcpy(reply, "OK - marked hops and counts forgotten");
   } else if (strcmp(command, "get pces.standby") == 0) {
     formatStandby(reply);
+  } else if (strcmp(command, "get pces.standby.key") == 0) {
+    if (!standby.isSet()) {
+      strcpy(reply, "> off");
+    } else if (standby.isPinned()) {
+      char key[STANDBY_FULL_KEY_BYTES * 2 + 1];
+      mesh::Utils::toHex(key, standby.primaryKey(), STANDBY_FULL_KEY_BYTES);
+      sprintf(reply, "> %s pinned", key);
+    } else {
+      char key[STANDBY_KEY_BYTES * 2 + 1];
+      mesh::Utils::toHex(key, standby.primary(), STANDBY_KEY_BYTES);
+      sprintf(reply, "> %s not pinned yet (pinned from its first advert heard directly)", key);
+    }
   } else if (strcmp(command, "get pces.standby.cfg") == 0) {
     sprintf(reply, "> floods=%s window=%u ratio=0.%02u floods_n=%u margin=%d advert=%u recover=%u",
             standby.floods() == STANDBY_FLOODS_UNSCOPED ? "unscoped" : "all", (unsigned)standby.windowS(),
@@ -2325,25 +2348,38 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       saveLinkStatsPref();
       strcpy(reply, "OK - standby off");
     } else {
-      // The primary by 8 or more hex digits of its public key; the first 8 are kept.
+      // The primary by 8 or more hex digits of its public key: the first 8 are kept, and the full key is
+      // pinned from its first advert heard directly. All 64 pin it now.
       char hex[STANDBY_KEY_BYTES * 2 + 1];
       uint8_t key[STANDBY_KEY_BYTES];
+      uint8_t full_key[STANDBY_FULL_KEY_BYTES];
       size_t arg_len = strlen(arg);
+      bool full = arg_len == STANDBY_FULL_KEY_BYTES * 2;
       bool ok = arg_len >= sizeof(hex) - 1;
       if (ok) {
         memcpy(hex, arg, sizeof(hex) - 1);
         hex[sizeof(hex) - 1] = 0;
         ok = mesh::Utils::fromHex(key, STANDBY_KEY_BYTES, hex);
       }
+      if (ok && full) {
+        ok = mesh::Utils::fromHex(full_key, STANDBY_FULL_KEY_BYTES, arg);
+      }
       if (!ok) {
-        strcpy(reply, "Err - the primary's public key, 8 hex digits or more, or off");
+        strcpy(reply, "Err - the primary's public key, 8 hex digits or more (64 pin it now), or off");
       } else if (memcmp(key, self_id.pub_key, STANDBY_KEY_BYTES) == 0) {
         strcpy(reply, "Err - that is this repeater");
       } else {
         standby.setPrimary(key, millis());
+        if (full) {
+          standby.pinPrimary(full_key);
+        }
         next_standby_margin = 0;
         saveLinkStatsPref();
-        strcpy(reply, "OK - active until the primary is proven healthy");
+        if (full) {
+          strcpy(reply, "OK - key pinned; active until the primary is proven healthy");
+        } else {
+          strcpy(reply, "OK - active until the primary is proven healthy; its key is pinned from its first advert heard directly");
+        }
       }
     }
   } else if (memcmp(command, "set pces.standby.", 17) == 0) {

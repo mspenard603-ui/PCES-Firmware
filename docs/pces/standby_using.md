@@ -44,10 +44,16 @@ first 8 hex digits of its key. Then:
 
 ```
 set pces.standby F7C3A1B2
-OK - active until the primary is proven healthy
+OK - active until the primary is proven healthy; its key is pinned from its first advert heard directly
 ```
 
 (Illustrative key.) The setting is saved and survives a reboot. `set pces.standby off` turns it off.
+
+8 hex digits name the primary, but another key could start with the same 8. So the standby pins the
+primary's full key from the first advert it hears directly from a repeater with that start, saves it,
+and from then on counts adverts from that key only. `get pces.standby.key` shows the key it pinned;
+check it against the primary's own key. If you'd rather not rely on the first advert, give all 64 hex
+digits of the key: it is pinned at once. Setting the primary again forgets the pinned key.
 
 The standby starts **active**, relaying as before. It stands down only after the primary has relayed
 normally for 2 hours (`recover`). After every reboot it starts active again. If it is unsure, it relays:
@@ -99,8 +105,16 @@ decode limit of your spreading factor. When it stays under `margin` dB (default 
 standby takes over. This catches a fading antenna or cable before the primary goes silent.
 
 **Advert silence (off by default).** `set pces.standby.advert 6` makes the standby take over when no new
-advert from the primary has come for 6 hours. Adverts are signed, so this is the one signal nobody can
-fake. Set it above the primary's advert interval.
+advert from the primary has come for 6 hours. Set it above the primary's advert interval. Adverts are
+signed, so this is the hardest signal to fake, with three limits on what counts:
+
+- only adverts from the pinned key (above);
+- only adverts heard directly: a relayed copy could come from anywhere, through a bridge to another mesh
+  included;
+- only adverts newer than the last one counted. After a reboot the standby has no last one, so the first
+  must be recent by its own clock (no older than `advert` hours, or 24 h with `advert` off), unless its
+  clock isn't set. A replayed old advert doesn't count. A primary whose clock is far behind isn't
+  counted either; the standby then stays active (it fails open).
 
 Taking over waits a random 0 to 60 seconds, so two standbys of one primary don't switch at the same moment.
 
@@ -141,7 +155,8 @@ through the primary, set `advert` as well.
 |---|---|
 | `get pces.standby` | the state, why, the ratio, margin, advert age and the counts |
 | `get pces.standby.cfg` | the settings |
-| `set pces.standby <key>\|off` | the primary (8 hex digits or more of its key), or off. Default **off** |
+| `get pces.standby.key` | the primary's full key once pinned, or its 8 hex digits and "not pinned yet" |
+| `set pces.standby <key>\|off` | the primary (8 hex digits or more of its key; all 64 pin it at once), or off. Default **off** |
 | `set pces.standby.floods all\|unscoped` | what it holds back while standing by (default all) |
 | `set pces.standby.ratio <0.1-0.9>` | the share of its baseline a failed primary is taken to relay at (default 0.5) |
 | `set pces.standby.margin <dB>` | the link margin under which the primary is failing (default 0) |
