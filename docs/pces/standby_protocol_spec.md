@@ -6,6 +6,8 @@ not yet replayed on recorded traffic, on a device or in a release. Off by defaul
 MeshCore upstream unchanged, since nothing in it depends on PCES. Figures marked *example* are starting points
 to tune on real traffic, not measurements.
 
+For operators: [`standby_using.md`](standby_using.md) (choosing a site, turning it on, checking it, tuning).
+
 ## The problem
 
 A site that matters (a hilltop, a hub between two meshes) is a single point of failure. A second
