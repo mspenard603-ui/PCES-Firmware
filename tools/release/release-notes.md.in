@@ -97,14 +97,16 @@ Specification documents: [docs/pces/airtime-reserve_protocol_spec.md](https://gi
 
 ## Bridge Guard
 
-An Internet bridge that hears packets in one place and transmits them in another pours a far-away mesh's floods into the local one; every repeater that hears them floods them on. With `set pces.bridge on` (off by default) the repeater stops relaying them:
+An Internet bridge that hears packets in one place and transmits them in another injects a far-away mesh's floods into the local one; every repeater that hears them floods them on. With `set pces.bridge on` (off by default) the repeater stops relaying them using two rules:
 
-1. A flood advert carries its origin's position and the hops it travelled. One that came farther than 400 km + 150 km per further link is not relayed.
-2. The hops (2-byte path hashes or wider) such adverts came through are learned: a hop that far adverts from 2 different origins came through within a day, and no advert from within 400 km, is marked for a day. Floods through a marked hop (chat, messages, requests: anything) are not relayed. A local advert through a hop unmarks it at once.
+1. A flood advert carries its origin's position and the hops it travelled. An advert that is over 400 km (default) when heard directly (0 hops) is not relayed. And advert heard indirectly via + 150 km (default) per hop is not relayed (e.g., 550 km for 1 hop, 700 km for 2 hops).
+2. Bridge-guard learns which repeaters the far adverts came through. A repeater gets marked when, within 24 hours:
+- far adverts from at least 2 different senders came through it, and
+- no advert from a sender within 400 km came through it.
+
+While a repeater is marked, any flood that came through it (chat, messages, requests, anything) is not relayed. The mark lasts 24 hours after the last far advert through it. An advert from a sender within 400 km coming through it clears the mark at once.
 
 Direct packets are never touched. It needs the repeater's position (`set lat` / `set lon`). 1-byte path hashes are shared by too many nodes to learn from, so on a 1-byte mesh only rule 1 works.
-
-Replayed on four days recorded near Manchester NH during a Florida bridge (2026-12-26/27): 759 of 866 bridged floods stopped, every one after the first mark; no local flood dropped.
 
 | Commands | |
 |---|---|
