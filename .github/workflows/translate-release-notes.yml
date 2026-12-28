@@ -1,0 +1,76 @@
+name: Translate Release Notes
+
+# Translates a release page again, from the English it shows now: Spanish, French, German, Japanese and
+# Mandarin (Simplified Chinese), laid out as the release Action lays them out (a language line at the
+# top, each translation as a section that opens on a click at the end). Use it after editing the
+# English on a release page, or for a release made without "Translate the release notes".
+#
+# Actions > Translate Release Notes > Run workflow: give the tag, or leave it empty for the newest PCES
+# release (drafts included). One Claude API call per language (repository secret ANTHROPIC_API_KEY, as
+# for the release notes and the docs). Only the page's text changes; the files and the tag stay. A
+# language whose translation fails its check keeps the section the page had for it (a warning in the
+# log); when none comes through the page is left as it was. Edit only the English on the page: the
+# translations are made again from it each run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, vX.Y.Z-pces_vA.B.C (empty: the newest PCES release, drafts included)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Check the Translation Key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::This workflow sees no ANTHROPIC_API_KEY. Add it under Settings > Secrets and variables > Actions > Repository secrets."
+            exit 1
+          fi
+
+      - name: Find the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt \
+                  --jq '[.[] | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-pces_v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::No PCES release found (tags vX.Y.Z-pces_vA.B.C)."
+            exit 1
+          fi
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > page.md; then
+            echo "::error::No release with the tag $TAG."
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "Release $TAG: $(wc -c < page.md) characters of text now."
+
+      - name: Translate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 -m pip install --quiet anthropic==2.19.0
+          python3 tools/release/retranslate_release.py --body-in page.md --body-out new-page.md --work work
+
+      - name: Update the Release Page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file new-page.md
+          echo "Release $TAG: text updated ($(wc -c < new-page.md) characters)."
