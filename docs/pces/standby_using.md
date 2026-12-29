@@ -18,7 +18,7 @@ stop. It stands down again once the primary has worked for a while.
 
 The full specification, with the replays behind the defaults: [`standby_protocol_spec.md`](standby_protocol_spec.md).
 
-## 1. Is This a Standby Site?
+## 1. Is a Repeater a Suitable Standby?
 
 **The standby must hear the primary well and serve the same area.** The best place is the same site, or
 close by. A repeater that covers ground the primary doesn't reach is coverage, not a standby: holding
