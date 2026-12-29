@@ -449,10 +449,21 @@ MyMeshPcesOta.cpp` (request gate, CLI, rollback).
 ### A.1 ESP32: Station G3 (first update over the mesh 2026-12-08)
 
 Env `Station_G3_ESP32_repeater_pces_ota` (`variants/station_g3_esp32`, hardware id `Station_G3_ESP32`).
-It keeps the board's stock partition table, so updating a G3 that runs MeshCore keeps its identity
-and settings (SPIFFS): two app slots of 0x140000 (1,310,720 bytes), SPIFFS at 0x290000.
+Up to v1.18.0-pces_v1.1.7 it kept the board's stock partition table (`default.csv`): two app slots of
+0x140000 (1,310,720 bytes), SPIFFS at 0x290000. The image grew to 1,273,696 bytes (v1.1.7, 97 % of a
+slot), leaving 36,864 bytes to stage a delta, and every delta of v1.1.6 and v1.1.7 was larger (62 to
+80 KB). From v1.1.8 the build has its own table (`variants/station_g3_esp32/pces_ota_partitions.csv`):
+app0 0x10000 and app1 0x400000, 0x280000 (2,621,440 bytes) each; nvs, otadata, SPIFFS (0x290000) and
+coredump stay where `default.csv` has them. app0 grows into the old app1, and app1 moves above the old
+table's end. The `-merged.bin` ends at about 0x147000, so flashing it at 0x0 without erase keeps the
+identity and settings. An update over the mesh writes only an app slot, so a G3 keeps the table it
+was flashed with: the build carries `PCES_OTA_SLOT=0x280000` as text (`-D PCES_OTA_SLOT`), `ota
+status` shows `slots: A/B <KB>` and `old table (USB -merged.bin: 2560 KB)` when the spare slot is
+smaller, and `make_delta` sizes a delta by the slot the *old* image was built for (the marker, else
+the stock table). Room on the new table: about 1.3 MB beside a 1.27 MB image. Measured: v1.1.7 to a
+v1.1.8 test build is 30,457 bytes (LZMA), which still fits the old table (32,768).
 
-- The image is about 1,251,000 bytes with EndF (95.4 % of a slot with the display pages and the
+- (Stock table, up to v1.1.7.) The image is about 1,251,000 bytes with EndF (95.4 % of a slot with the display pages and the
   LZMA decoder). A delta `.mota` is staged sector-aligned at the top of the spare slot and decoded
   into its bottom (`OtaStoreFlashEsp32::layout`), so the room for a `.mota` is the slot less the new
   image, rounded up to a 4 KB sector: **about 56 KB**. `make_delta` checks the same rule and exits 2

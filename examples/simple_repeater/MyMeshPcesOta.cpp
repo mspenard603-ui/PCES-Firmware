@@ -130,9 +130,36 @@ static const char* installerNote() {
 
 #if defined(PCES_OTA_ESP32)
 
-// For `ota status`: the A/B slots need no special bootloader.
+#include "esp_ota_ops.h"
+
+#if defined(PCES_OTA_SLOT)
+// The app slot size this build's partition table gives (PCES_OTA_SLOT), kept in the image as text:
+// make_delta reads it to size the deltas made from this image.
+#define PCES_OTA_SLOT_TEXT2(x) #x
+#define PCES_OTA_SLOT_TEXT(x) PCES_OTA_SLOT_TEXT2(x)
+static const char PCES_OTA_SLOT_MARKER[] = "PCES_OTA_SLOT=" PCES_OTA_SLOT_TEXT(PCES_OTA_SLOT);
+static const size_t PCES_OTA_SLOT_PREFIX = 14;     // strlen("PCES_OTA_SLOT=")
+#endif
+
+// For `ota status`: the A/B slots need no special bootloader. The size of the slot an update is staged
+// in, and a warning when the node runs a smaller partition table than this build is made for (it was
+// updated without the -merged.bin: deltas made for the new table don't fit).
 static const char* installerNote() {
-  return "slots: A/B";
+  static char note[96];
+  const esp_partition_t* spare = esp_ota_get_next_update_partition(nullptr);
+  unsigned spare_kb = 0;
+  if (spare != nullptr) {
+    spare_kb = (unsigned)(spare->size / 1024);
+  }
+  snprintf(note, sizeof(note), "slots: A/B %u KB", spare_kb);
+#if defined(PCES_OTA_SLOT)
+  unsigned long built_for = strtoul(PCES_OTA_SLOT_MARKER + PCES_OTA_SLOT_PREFIX, nullptr, 0);
+  if (spare != nullptr && spare->size < built_for) {
+    size_t used = strlen(note);
+    snprintf(note + used, sizeof(note) - used, ", old table (USB -merged.bin: %lu KB)", built_for / 1024);
+  }
+#endif
+  return note;
 }
 
 #endif

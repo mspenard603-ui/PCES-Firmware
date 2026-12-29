@@ -86,6 +86,7 @@
       "defaults": "869.618 MHz / 62.5 kHz / SF8, 7 dBm, name \"Station G3 ESP32 Repeater\"",
       "notes": [
         "The Station G3 (not the G2: that has its own build).",
+        "From v1.18.0-pces_v1.1.8 this build has its own partition table: two 2.5 MB app slots (the stock table's are 1.25 MB, too small to stage updates over the mesh). Flash the -merged.bin over USB once, at 0x0 without erase: the identity and settings stay, as the filesystem doesn't move. An update over the mesh or Wi-Fi keeps the old table; `ota status` then shows `old table`.",
         "Its power amplifier follows the radio: the 7 dBm setting is the PA's input, and what it puts out depends on the PA level (PL1 / PL2) chosen on the board. MeshCore caps the setting at 22 dBm. Never power it up without an antenna connected."
       ]
     },

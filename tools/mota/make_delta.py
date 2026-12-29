@@ -65,7 +65,8 @@ EXIT_TOO_BIG = 2
 @dataclass(frozen=True)
 class Board:
     """A board with a PCES OTA build. nRF52: where its application starts in flash. ESP32: the size of
-    its app slots in the board's stock partition table (4 MB layout: two of 0x140000; 8 MB: 0x330000)."""
+    its app slots in the board's stock partition table (4 MB layout: two of 0x140000; 8 MB: 0x330000).
+    An ESP32 image built for another table says so itself (Image.slot_size)."""
     env: str
     app_base: int
     title: str
@@ -79,7 +80,7 @@ class Board:
 
 # Boards with an OTA build.
 ESP32_APP_BASE = 0x10000      # app0 in the stock partition table (the image itself is position-free)
-ESP32_DEFAULT_SLOT = 0x140000   # default.csv (Station G3)
+ESP32_DEFAULT_SLOT = 0x140000   # default.csv (Station G3 up to v1.18.0-pces_v1.1.7)
 ESP32_8MB_SLOT = 0x330000       # default_8MB.csv (Heltec V3)
 ESP32_16MB_SLOT = 0x640000      # default_16MB.csv (Heltec V4)
 
@@ -124,6 +125,30 @@ class Image:
     @property
     def version(self) -> str:
         return motalib.version_name(self.ident.fw_version)
+
+    @property
+    def slot_size(self) -> int:
+        """The ESP32 app slot this image was built to run in: the PCES_OTA_SLOT marker it carries (the
+        Station G3's own table from v1.18.0-pces_v1.1.8), else the board's stock table."""
+        return image_slot_size(self.data, self.board.slot_size)
+
+
+# An ESP32 build with its own partition table keeps its slot size in the image: "PCES_OTA_SLOT=0x280000".
+SLOT_MARKER = b"PCES_OTA_SLOT="
+SLOT_MARKER_DIGITS = 10   # "0x" and up to 8 hex digits
+
+
+def image_slot_size(data: bytes, stock: int) -> int:
+    """The slot size named by the image's PCES_OTA_SLOT marker, or `stock` when it has none."""
+    at = data.find(SLOT_MARKER)
+    if at < 0:
+        return stock
+    start = at + len(SLOT_MARKER)
+    text = data[start:start + SLOT_MARKER_DIGITS].split(b"\0")[0]
+    try:
+        return int(text.decode("ascii"), 0)
+    except (UnicodeDecodeError, ValueError):
+        raise DeltaError(f"the image's slot marker is unreadable: {text!r}")
 
 
 def board_for_target(target_id: int) -> Board:
@@ -241,22 +266,22 @@ def apply_sequential_patch(old: bytes, patch: bytes) -> bytes:
     return out.getvalue()
 
 
-def esp32_fits(board: Board, new_size: int, container_size: int, meta_bytes: int) -> bool:
+def esp32_fits(slot_size: int, new_size: int, container_size: int, meta_bytes: int) -> bool:
     """Whether the ESP32 firmware stages this .mota (OtaStoreFlashEsp32::layout for a delta): the whole
     container sector-aligned at the top of the spare slot, the new image decoded below it, and the
     header, manifest and leaves within the RAM it holds them in."""
     if meta_bytes + ESP32_SECTOR > ESP32_META_CAP:
         return False
-    if container_size > board.slot_size:
+    if container_size > slot_size:
         return False
-    write_start = (board.slot_size - container_size) & ~(ESP32_SECTOR - 1)
+    write_start = (slot_size - container_size) & ~(ESP32_SECTOR - 1)
     return new_size <= write_start
 
 
-def esp32_room(board: Board, new_size: int) -> int:
-    """The largest .mota the ESP32 board can stage beside a new image of this size."""
+def esp32_room(slot_size: int, new_size: int) -> int:
+    """The largest .mota an ESP32 app slot of this size can stage beside a new image of this size."""
     image_end = (new_size + ESP32_SECTOR - 1) & ~(ESP32_SECTOR - 1)
-    return board.slot_size - image_end
+    return slot_size - image_end
 
 
 def apply_patch(old: bytes, patch: bytes) -> bytes:
@@ -290,10 +315,12 @@ def staging_room(board: Board) -> int:
 
 def make_esp32_delta(old: Image, new: Image, allow_lzma: bool = True) -> bytes:
     """The sequential .mota for an ESP32 board, checked by applying it: LZMA (codec 3) when the old
-    image's firmware decodes it and allow_lzma, else crle (codec 1)."""
+    image's firmware decodes it and allow_lzma, else crle (codec 1). It must fit the slot the old image
+    runs in (the node's partition table is the one the old image came with)."""
     board = new.board
-    if len(new.data) > board.slot_size:
-        raise DeltaError(f"{new.name}: {len(new.data)} bytes, more than the app slot ({board.slot_size})")
+    slot_size = old.slot_size
+    if len(new.data) > slot_size:
+        raise DeltaError(f"{new.name}: {len(new.data)} bytes, more than the app slot ({slot_size})")
     use_lzma = allow_lzma and motalib.CODEC_DETOOLS_SEQUENTIAL_LZMA in image_codecs(old.data)
     if use_lzma:
         patch = make_sequential_patch(old.data, new.data, compression="none")
@@ -319,9 +346,9 @@ def make_esp32_delta(old: Image, new: Image, allow_lzma: bool = True) -> bytes:
     if problems:
         raise DeltaError("the container does not check: " + "; ".join(problems))
     meta_bytes = len(container) - len(payload) - len(motalib.TRAILER)
-    if not esp32_fits(board, len(new.data), len(container), meta_bytes):
-        raise TooBigError(f"the delta is {len(container)} bytes; {board.title} can stage at most "
-                          f"{esp32_room(board, len(new.data))} beside the new image: update over USB or Wi-Fi")
+    if not esp32_fits(slot_size, len(new.data), len(container), meta_bytes):
+        raise TooBigError(f"the delta is {len(container)} bytes; {board.title} ({old.version}) can stage at most "
+                          f"{esp32_room(slot_size, len(new.data))} beside the new image: update over USB or Wi-Fi")
     return container
 
 

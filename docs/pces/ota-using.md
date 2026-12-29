@@ -22,7 +22,7 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 | RAK WisBlock RAK4631 | nRF52 | OTA bootloader (`wiscore_rak4631_board`), no rollback | 88 KB |
 | RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | the RAK4631's OTA bootloader, no rollback | 88 KB |
 | Heltec T114 (with / without display) | nRF52 | OTA bootloader (`heltec_t114`), no rollback | 88 KB |
-| B&Q Station G3 | ESP32 | A/B app slots, rollback | about 56 KB |
+| B&Q Station G3 | ESP32 | A/B app slots, rollback | about 1.3 MB; 32 KB on the stock table (below) |
 | Heltec WiFi LoRa 32 V3 | ESP32 | A/B app slots, rollback | about 2 MB |
 | Heltec V4 | ESP32 | A/B app slots, rollback | about 5 MB |
 
@@ -35,6 +35,7 @@ receiver, is in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 - **Room for a `.mota`:** the largest delta the board can stage. A version-only change is 1 or 2
   blocks; a larger code change can be tens of KB (on ESP32, LZMA compression keeps it small). A delta
   too big to stage is USB only.
+- **Station G3 partition table:** from v1.18.0-pces_v1.1.8 the G3 build has two 2.5 MB app slots in place of the stock table's 1.25 MB. An update over the mesh doesn't change the table: flash the `-merged.bin` over USB once (at 0x0, without erase). Identity and settings stay, as the filesystem doesn't move. Until then `ota status` shows `old table` and only deltas up to about 32 KB fit.
 - The details of each board (flash layout, bootloader pins, what was tested) are in the spec's
   appendix A.
 
@@ -250,7 +251,7 @@ Bluetooth or Wi-Fi images. `tools/release/release.py` assembles it all. The rele
   and publish. Tests: `pytest tools/mota tools/release`.
 
 <!-- translations -->
-<!-- Machine translations of the English above, last run at 70d6f1af by tools/release/translate_docs.py. Edit the English, not these. -->
+<!-- Machine translations of the English above, last run at a2d93416 by tools/release/translate_docs.py. Edit the English, not these. -->
 
 ---
 
@@ -291,7 +292,7 @@ receptor, está en [`ota_protocol_spec.md`](ota_protocol_spec.md).
 | RAK WisBlock RAK4631 | nRF52 | Bootloader OTA (`wiscore_rak4631_board`), sin rollback | 88 KB |
 | RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | el bootloader OTA de la RAK4631, sin rollback | 88 KB |
 | Heltec T114 (con / sin pantalla) | nRF52 | Bootloader OTA (`heltec_t114`), sin rollback | 88 KB |
-| B&Q Station G3 | ESP32 | Ranuras de aplicación A/B, rollback | unos 56 KB |
+| B&Q Station G3 | ESP32 | Ranuras de aplicación A/B, rollback | unos 1,3 MB; 32 KB con la tabla de serie (abajo) |
 | Heltec WiFi LoRa 32 V3 | ESP32 | Ranuras de aplicación A/B, rollback | unos 2 MB |
 | Heltec V4 | ESP32 | Ranuras de aplicación A/B, rollback | unos 5 MB |
 
@@ -304,6 +305,7 @@ receptor, está en [`ota_protocol_spec.md`](ota_protocol_spec.md).
 - **Espacio para un `.mota`:** el delta más grande que la placa puede preparar. Un cambio solo de versión ocupa 1 o 2
   bloques; un cambio de código mayor puede ocupar decenas de KB (en ESP32, la compresión LZMA lo mantiene pequeño). Un delta
   demasiado grande para prepararse es solo por USB.
+- **Tabla de particiones de la Station G3:** desde v1.18.0-pces_v1.1.8 la compilación para G3 tiene dos ranuras de aplicación de 2,5 MB en lugar de las de 1,25 MB de la tabla de serie. Una actualización por la malla no cambia la tabla: grabe el `-merged.bin` por USB una vez (en 0x0, sin borrar). La identidad y los ajustes se conservan, porque el sistema de archivos no se mueve. Hasta entonces `ota status` muestra `old table` y solo caben deltas de hasta unos 32 KB.
 - Los detalles de cada placa (distribución de la flash, pines del bootloader, qué se probó) están en el
   apéndice A de la especificación.
 
@@ -573,7 +575,7 @@ récepteur, se trouve dans [`ota_protocol_spec.md`](ota_protocol_spec.md).
 | RAK WisBlock RAK4631 | nRF52 | bootloader OTA (`wiscore_rak4631_board`), sans rollback | 88 Ko |
 | RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | le bootloader OTA du RAK4631, sans rollback | 88 Ko |
 | Heltec T114 (avec / sans écran) | nRF52 | bootloader OTA (`heltec_t114`), sans rollback | 88 Ko |
-| B&Q Station G3 | ESP32 | emplacements d'application A/B, rollback | environ 56 Ko |
+| B&Q Station G3 | ESP32 | emplacements d'application A/B, rollback | environ 1,3 Mo ; 32 Ko avec la table d'origine (ci-dessous) |
 | Heltec WiFi LoRa 32 V3 | ESP32 | emplacements d'application A/B, rollback | environ 2 Mo |
 | Heltec V4 | ESP32 | emplacements d'application A/B, rollback | environ 5 Mo |
 
@@ -586,6 +588,7 @@ récepteur, se trouve dans [`ota_protocol_spec.md`](ota_protocol_spec.md).
 - **Place pour un `.mota` :** le plus gros delta que la carte peut mettre en attente. Un simple changement de version tient en 1 ou 2
   blocs ; une modification de code plus importante peut atteindre des dizaines de Ko (sur ESP32, la compression LZMA le garde petit). Un delta
   trop gros pour être mis en attente ne peut passer que par USB.
+- **Table de partitions de la Station G3 :** depuis v1.18.0-pces_v1.1.8, la version G3 a deux emplacements d'application de 2,5 Mo au lieu des 1,25 Mo de la table d'origine. Une mise à jour par le maillage ne change pas la table : flashez le `-merged.bin` par USB une fois (à 0x0, sans effacement). L'identité et les réglages restent, car le système de fichiers ne bouge pas. D'ici là, `ota status` affiche `old table` et seuls les deltas jusqu'à environ 32 Ko tiennent.
 - Les détails de chaque carte (organisation de la flash, broches du bootloader, ce qui a été testé) figurent dans l'annexe A
   de la spécification.
 
@@ -855,7 +858,7 @@ Empfänger schreiben, steht in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 | RAK WisBlock RAK4631 | nRF52 | OTA-Bootloader (`wiscore_rak4631_board`), kein Rollback | 88 KB |
 | RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | der OTA-Bootloader des RAK4631, kein Rollback | 88 KB |
 | Heltec T114 (mit / ohne Display) | nRF52 | OTA-Bootloader (`heltec_t114`), kein Rollback | 88 KB |
-| B&Q Station G3 | ESP32 | A/B-App-Slots, Rollback | etwa 56 KB |
+| B&Q Station G3 | ESP32 | A/B-App-Slots, Rollback | etwa 1,3 MB; 32 KB mit der Standardtabelle (unten) |
 | Heltec WiFi LoRa 32 V3 | ESP32 | A/B-App-Slots, Rollback | etwa 2 MB |
 | Heltec V4 | ESP32 | A/B-App-Slots, Rollback | etwa 5 MB |
 
@@ -868,6 +871,7 @@ Empfänger schreiben, steht in [`ota_protocol_spec.md`](ota_protocol_spec.md).
 - **Platz für eine `.mota`:** das größte delta, das das Board zwischenspeichern kann. Eine reine Versionsänderung sind 1 oder 2
   Blöcke; eine größere Codeänderung kann einige zehn KB groß sein (auf ESP32 hält LZMA-Kompression sie klein). Ein delta,
   das zu groß zum Zwischenspeichern ist, geht nur über USB.
+- **Partitionstabelle der Station G3:** Ab v1.18.0-pces_v1.1.8 hat der G3-Build zwei App-Slots von 2,5 MB statt der 1,25 MB der Standardtabelle. Ein Update über das Mesh ändert die Tabelle nicht: Flashen Sie die `-merged.bin` einmal über USB (bei 0x0, ohne Löschen). Identität und Einstellungen bleiben erhalten, da das Dateisystem nicht verschoben wird. Bis dahin zeigt `ota status` `old table`, und nur deltas bis etwa 32 KB passen.
 - Die Details zu jedem Board (Flash-Aufteilung, Bootloader-Pins, was getestet wurde) stehen in Anhang A
   der Spezifikation.
 
@@ -1137,7 +1141,7 @@ admin が `ota install` と入力したときにのみインストールしま�
 | RAK WisBlock RAK4631 | nRF52 | OTA ブートローダー（`wiscore_rak4631_board`）、ロールバックなし | 88 KB |
 | RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | RAK4631 の OTA ブートローダー、ロールバックなし | 88 KB |
 | Heltec T114（ディスプレイあり / なし） | nRF52 | OTA ブートローダー（`heltec_t114`）、ロールバックなし | 88 KB |
-| B&Q Station G3 | ESP32 | A/B アプリスロット、ロールバックあり | 約 56 KB |
+| B&Q Station G3 | ESP32 | A/B アプリスロット、ロールバックあり | 約 1.3 MB（標準テーブルでは 32 KB、下記参照） |
 | Heltec WiFi LoRa 32 V3 | ESP32 | A/B アプリスロット、ロールバックあり | 約 2 MB |
 | Heltec V4 | ESP32 | A/B アプリスロット、ロールバックあり | 約 5 MB |
 
@@ -1150,6 +1154,7 @@ admin が `ota install` と入力したときにのみインストールしま�
 - **`.mota` の格納容量:** そのボードがステージできる最大の delta です。バージョンのみの変更は 1〜2
   ブロック、より大きなコード変更は数十 KB になることがあります（ESP32 では LZMA 圧縮により小さく抑えられます）。
   ステージするには大きすぎる delta は USB のみとなります。
+- **Station G3 のパーティションテーブル:** v1.18.0-pces_v1.1.8 以降、G3 ビルドのアプリスロットは標準テーブルの 1.25 MB ではなく 2.5 MB が 2 つです。メッシュ経由の更新ではテーブルは変わりません。`-merged.bin` を USB で一度書き込んでください（0x0 に、消去なしで）。ファイルシステムは移動しないので、ID と設定は残ります。それまでは `ota status` に `old table` と表示され、約 32 KB までの delta しか収まりません。
 - 各ボードの詳細（フラッシュレイアウト、ブートローダーのピン、テスト内容）は仕様書の
   付録 A にあります。
 
@@ -1418,7 +1423,7 @@ Bluetooth または Wi-Fi 用イメージを含む `<env>_NO_OTA-<tag>.zip` が�
 | RAK WisBlock RAK4631 | nRF52 | OTA bootloader（`wiscore_rak4631_board`），无回滚 | 88 KB |
 | RAK WisBlock RAK3401 + RAK13302 1 W | nRF52 | RAK4631 的 OTA bootloader，无回滚 | 88 KB |
 | Heltec T114（带 / 不带显示屏） | nRF52 | OTA bootloader（`heltec_t114`），无回滚 | 88 KB |
-| B&Q Station G3 | ESP32 | A/B 应用分区，可回滚 | 约 56 KB |
+| B&Q Station G3 | ESP32 | A/B 应用分区，可回滚 | 约 1.3 MB；使用原厂分区表时为 32 KB（见下文） |
 | Heltec WiFi LoRa 32 V3 | ESP32 | A/B 应用分区，可回滚 | 约 2 MB |
 | Heltec V4 | ESP32 | A/B 应用分区，可回滚 | 约 5 MB |
 
@@ -1431,6 +1436,7 @@ Bluetooth または Wi-Fi 用イメージを含む `<env>_NO_OTA-<tag>.zip` が�
 - **`.mota` 可用空间：**板子能够暂存的最大 delta。仅改版本号的变更为 1 或 2
   块；较大的代码变更可能有几十 KB（在 ESP32 上，LZMA 压缩可使其保持较小）。
   大到无法暂存的 delta 只能通过 USB 安装。
+- **Station G3 分区表：**从 v1.18.0-pces_v1.1.8 起，G3 固件有两个 2.5 MB 的应用分区，取代原厂分区表的 1.25 MB。通过网状网络更新不会改变分区表：请通过 USB 刷写一次 `-merged.bin`（写入 0x0，不擦除）。文件系统位置不变，因此身份和设置会保留。在此之前，`ota status` 会显示 `old table`，只能容纳约 32 KB 以内的 delta。
 - 各板子的详细信息（闪存布局、bootloader 引脚、已测试内容）见规范的
   附录 A。
 

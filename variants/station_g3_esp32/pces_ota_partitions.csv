@@ -1,0 +1,11 @@
+# Station G3 PCES OTA build: two 2.5 MB app slots in its 16 MB flash (the stock default.csv has
+# two of 1.25 MB, too small to stage a delta beside the image). nvs, otadata, spiffs and coredump stay
+# where default.csv puts them, so flashing the -merged.bin over a G3 keeps its identity and settings.
+# app0 grows into the old app1; app1 moves above the old table's end (4 MB).
+# Name,   Type, SubType, Offset,   Size,
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x280000,
+spiffs,   data, spiffs,  0x290000, 0x160000,
+coredump, data, coredump,0x3F0000, 0x10000,
+app1,     app,  ota_1,   0x400000, 0x280000,

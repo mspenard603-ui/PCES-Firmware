@@ -268,10 +268,48 @@ def test_esp32_fit_follows_the_firmware_layout():
     # The container is staged sector-aligned at the slot's top; the new image must end below it.
     slot = STATION_G3.slot_size
     image = 1_240_504
-    room = make_delta.esp32_room(STATION_G3, image)
+    room = make_delta.esp32_room(STATION_G3.slot_size, image)
     assert room == slot - 1_241_088
-    assert make_delta.esp32_fits(STATION_G3, image, room, 1_000)
-    assert not make_delta.esp32_fits(STATION_G3, image, room + 1, 1_000)
+    assert make_delta.esp32_fits(STATION_G3.slot_size, image, room, 1_000)
+    assert not make_delta.esp32_fits(STATION_G3.slot_size, image, room + 1, 1_000)
+
+
+G3_SLOT_MARKER = b"\x00PCES_OTA_SLOT=0x280000\x00"
+
+
+def test_the_slot_marker_is_read():
+    assert make_delta.image_slot_size(b"abc" + G3_SLOT_MARKER + b"def", 0x140000) == 0x280000
+    assert make_delta.image_slot_size(b"no marker here", 0x140000) == 0x140000
+
+
+def g3_images(old_marked: bool):
+    """A Station G3 pair of 1.2 MB images sharing their first 1 MB and differing in the last 200 KB, so
+    the delta is about 200 KB: more than the old table leaves beside the image (about 108 KB), well
+    within the 2.5 MB slot. The new image carries the marker; the old one when old_marked."""
+    common = random.Random(20).randbytes(1_000_000)
+    old_body = bytearray(common + random.Random(21).randbytes(200_000))
+    new_body = bytearray(common + random.Random(22).randbytes(200_000))
+    new_body[500:500 + len(G3_SLOT_MARKER)] = G3_SLOT_MARKER
+    if old_marked:
+        old_body[500:500 + len(G3_SLOT_MARKER)] = G3_SLOT_MARKER
+    old = image_bytes(old_body, STATION_G3, "v1.18.0-pces_v1.1.8")
+    new = image_bytes(new_body, STATION_G3, "v1.18.0-pces_v1.1.9")
+    return make_delta.image_from_bin("old", old), make_delta.image_from_bin("new", new)
+
+
+def test_a_g3_delta_from_an_image_on_the_new_table_gets_its_room():
+    old, new = g3_images(old_marked=True)
+    assert old.slot_size == 0x280000
+    container = make_delta.make_esp32_delta(old, new, allow_lzma=False)
+    assert len(container) > make_delta.esp32_room(make_delta.ESP32_DEFAULT_SLOT, len(new.data))
+
+
+def test_a_g3_delta_from_an_image_on_the_old_table_is_sized_for_it():
+    # The node runs the old image's table (1.25 MB slots), whatever the new image is built for.
+    old, new = g3_images(old_marked=False)
+    assert old.slot_size == make_delta.ESP32_DEFAULT_SLOT
+    with pytest.raises(make_delta.TooBigError):
+        make_delta.make_esp32_delta(old, new, allow_lzma=False)
 
 
 # ---- ESP32 LZMA deltas (codec 3) -----------------------------------------------------------------
@@ -358,9 +396,9 @@ def test_heltec_v3_has_the_8mb_slots_and_room_for_a_large_delta():
     # default_8MB.csv: app0 and app1 of 3264 KB. A 1.22 MB image leaves about 2 MB to stage a .mota.
     assert HELTEC_V3.slot_size == 0x330000
     image = 1_218_312
-    room = make_delta.esp32_room(HELTEC_V3, image)
+    room = make_delta.esp32_room(HELTEC_V3.slot_size, image)
     assert room > 2_000_000
-    assert make_delta.esp32_fits(HELTEC_V3, image, 200_000, 1_000)
+    assert make_delta.esp32_fits(HELTEC_V3.slot_size, image, 200_000, 1_000)
 
 
 def test_heltec_v3_delta_applies(tmp_path):
@@ -382,7 +420,7 @@ HELTEC_V4 = next(b for b in make_delta.BOARDS if b.env == "heltec_v4_repeater_pc
 def test_heltec_v4_has_the_16mb_slots():
     # default_16MB.csv: app0 and app1 of 6400 KB each.
     assert HELTEC_V4.slot_size == 0x640000
-    assert make_delta.esp32_room(HELTEC_V4, 1_216_608) > 5_000_000
+    assert make_delta.esp32_room(HELTEC_V4.slot_size, 1_216_608) > 5_000_000
 
 
 def test_heltec_v4_delta_applies(tmp_path):
