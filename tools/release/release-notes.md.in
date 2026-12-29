@@ -140,9 +140,8 @@ How to use it: [docs/pces/standby_using.md](https://github.com/mspenard603-ui/PC
 
 ## New For This Release
 
-- Standby repeater (`pces.standby`, off by default)
-- Channel load: the **RX failed** share, the airtime of packets the repeater started to receive that then failed their check (collisions, damage on the way). With it, TX + RX + RX failed is the LoRa airtime it sent or started to receive. In the load answer to PCES servers (version 3) and over USB serial (`load`, as `rxfail`); the remote `load` text is unchanged
-- The channel load guide corrected: busy counts only signals 6 dB over the noise floor, so a weak packet the repeater decodes is in RX but not in busy, and busy − RX is not the undecoded traffic
+- **Station G3: new partition table, one USB flash needed.** The G3 build now has two 2.5 MB app slots in place of the stock table's 1.25 MB. The image had grown to 97 % of a slot, so updates over the mesh no longer fit beside it (every G3 delta of v1.1.6 and v1.1.7 was skipped as too big); now about 1.3 MB is free. Flash this release's `-merged.bin` over USB once on every G3, at 0x0 **without erase**: the identity and settings stay, as the filesystem doesn't move. An update over the mesh or Wi-Fi keeps the table a G3 already has, so until that USB flash only small deltas fit (about 32 KB).
+- `ota status` (ESP32) shows the size of the slot an update is staged in, `slots: A/B <KB>`, and on a G3 still running the old table, `old table (USB -merged.bin: 2560 KB)`.
 
 ## Versions
 
