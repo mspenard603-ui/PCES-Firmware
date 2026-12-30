@@ -122,6 +122,7 @@ Direct packets are never touched. It needs the repeater's position (`set lat` / 
 | `pces.bridge.list` | The marked hops, newest first: `FBC9 o=2 d=37 3h` (far origins, floods dropped, hours since the last far advert) |
 | `pces.bridge.clear` | Forget the marks and counts |
 
+Using: [docs/pces/bridge-guard_using.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/bridge-guard_using.md)
 Specification: [docs/pces/bridge-guard_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/bridge-guard_protocol_spec.md).
 
 ## Standby Repeater
