@@ -1703,10 +1703,10 @@ repeated. B, C and D are under theirs too.</p>
 <p>The soft limits are counted in airtime rather than floods, because a long packet costs several times a short
 one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.</p>
 <h3 id="throttling-steady-senders-the-last-hour">Throttling steady senders (the last hour)</h3>
-<p>Some sources never look heavy in any one minute, yet flood all hour: a companion advertising every 95
-seconds, or a bot posting to a channel every 50 seconds. One or two floods a minute stays under the soft
-limit, but over an hour they add up to a large share of the channel. So the repeater also looks back over
-the <strong>last hour</strong>, in twelve 5-minute slots.</p>
+<p>Some sources never look heavy in any one minute, yet flood all hour: a companion advertising every minute, or
+a bot posting to a channel every 30 seconds. One or two floods a minute stays under the soft limit, but over
+an hour they add up to a large share of the channel. So the repeater also looks back over the <strong>last hour</strong>,
+in twelve 5-minute slots.</p>
 <p>A source is <strong>persistent</strong> when both are true over the last hour:</p>
 <ul>
 <li>it sent in at least <strong>9 of the 12</strong> slots (it is there nearly all the time), and</li>
