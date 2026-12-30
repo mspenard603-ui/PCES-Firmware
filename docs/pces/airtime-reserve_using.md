@@ -192,7 +192,8 @@ A source is flagged as **persistent** when both are true over the last hour:
 
 In the heavy-sources-first stage, a persistent source is held to **2 %** of the hour's unscoped airtime:
 once what was repeated for it over the hour reaches that, its floods are dropped until older slots age out.
-Additionally, it must still fall within the above mentioned minute "soft limit" (2x sum of other's averages).
+2 % was chosen so as to ensure a persistent sender has its traffic cut by at least 1/3rd. Additionally, it
+must still fall within the above mentioned minute "soft limit" (2x sum of other's averages).
 
 Why both tests: a busy node that floods for ten minutes isn't present in 9 slots, and a node that checks in
 once every few minutes all day is present but nowhere near 3 %. Only the steady, heavy ones are flagged.
