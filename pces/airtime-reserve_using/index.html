@@ -1717,7 +1717,7 @@ once what was repeated for it over the hour reaches that, its floods are dropped
 Additionally, it must still fall within the above mentioned minute "soft limit" (2x sum of other's averages).</p>
 <p>Why both tests: a busy node that floods for ten minutes isn't present in 9 slots, and a node that checks in
 once every few minutes all day is present but nowhere near 3 %. Only the steady, heavy ones are flagged.
-On a mesh with about 330 unscoped floods an hour, 3 % is about 10 floods an hour; the companion that
+On a mesh with about 330 unscoped floods an hour, 3 % is about 10 floods an hour; whereas, the companion that
 prompted this was heard 24 times an hour.</p>
 <p>Flagging counts what the source <strong>asked for</strong>; the 2 % counts what was <strong>repeated</strong>. So holding a source back
 doesn't unflag it: it stays persistent as long as it keeps sending.</p>
