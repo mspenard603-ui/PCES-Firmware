@@ -1714,7 +1714,8 @@ in twelve 5-minute slots.</p>
 </ul>
 <p>In the heavy-sources-first stage, a persistent source is held to <strong>2 %</strong> of the hour's unscoped airtime:
 once what was repeated for it over the hour reaches that, its floods are dropped until older slots age out.
-Additionally, it must still fall within the above mentioned minute "soft limit" (2x sum of other's averages).</p>
+2 % was chosen so as to ensure a persistent sender has its traffic cut by at least 1/3rd. Additionally, it
+must still fall within the above mentioned minute "soft limit" (2x sum of other's averages).</p>
 <p>Why both tests: a busy node that floods for ten minutes isn't present in 9 slots, and a node that checks in
 once every few minutes all day is present but nowhere near 3 %. Only the steady, heavy ones are flagged.
 On a mesh with about 330 unscoped floods an hour, 3 % is about 10 floods an hour; whereas, the companion that
