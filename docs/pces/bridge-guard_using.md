@@ -6,8 +6,7 @@
 
 An Internet bridge hears packets in one place and transmits them somewhere else. When it plays a
 far-away mesh onto your air, the first repeater that hears those packets floods them into your mesh,
-and every repeater after it does the same. On 2026-12-26 a bridge brought a Florida mesh into the New
-Hampshire Seacoast this way: hundreds of floods a day, and nearby repeaters that stopped answering.
+and every repeater after it does the same. 
 
 With the bridge guard on, a repeater stops relaying that traffic. It uses two rules:
 
