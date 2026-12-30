@@ -20,7 +20,7 @@ It sends nothing on air and never touches direct packets. It is **off by default
 
 The full specification, with the data behind the limits: [`bridge-guard_protocol_spec.md`](bridge-guard_protocol_spec.md).
 
-## 1. Before You Turn It On
+## 1. Requisits
 
 **The repeater needs its own position.** Without one the guard can't measure distances and does nothing.
 Check it with `get lat` and `get lon`; set it with `set lat <degrees>` and `set lon <degrees>`.
@@ -29,8 +29,6 @@ It doesn't have to be exact: the limits are hundreds of kilometres.
 **Rule 2 needs paths with 2-byte hops (or wider).** A 1-byte hop is shared by hundreds of nodes, so the
 guard never learns one. On a mesh where nodes use 1-byte path hashes only rule 1 works. That still
 stops a bridge's adverts, so your nodes don't learn far-away contacts and start messaging them.
-
-**What it costs:** about 3.8 KB of RAM and a little work per flood. Nothing is transmitted.
 
 ## 2. Turn It On
 
