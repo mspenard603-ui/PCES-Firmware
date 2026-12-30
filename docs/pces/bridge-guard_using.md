@@ -1,4 +1,4 @@
-# Stopping Bridged Floods on a Repeater (Bridge Guard)
+# Bridge Guard - Stopping MQTT Bridged Floods on a Repeater 
 
 🌐 [Español](#translation-es) · [Français](#translation-fr) · [Deutsch](#translation-de) · [日本語](#translation-ja) · [简体中文](#translation-zh) (machine translations, at the end of this page)
 
