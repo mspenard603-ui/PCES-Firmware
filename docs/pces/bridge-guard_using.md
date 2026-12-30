@@ -39,19 +39,18 @@ OK
 
 The setting is saved and survives a reboot. `set pces.bridge off` turns it off again.
 
-## 3. Check It Is Working
+## 3. Confirm Operation
 
 ```
 get pces.bridge
 > on reach=400 link=150 far_adverts=10 dropped=759 marked=6
 ```
 
-(Illustrative figures.)
 
 | Field | Meaning |
 |---|---|
 | `on` / `off` | the switch |
-| `reach`, `link` | the distance limits in km (section 4) |
+| `reach`, `link` | the distance limits in km (see section 4) |
 | `far_adverts` | adverts not relayed because they came from too far for their path (rule 1) |
 | `dropped` | floods not relayed because their path had a marked hop (rule 2) |
 | `marked` | hops marked now |
