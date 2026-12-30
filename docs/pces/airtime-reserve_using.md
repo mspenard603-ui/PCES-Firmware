@@ -178,7 +178,7 @@ Two safety rules:
 The soft limits are counted in airtime rather than floods, because a long packet costs several times a short
 one. And the minute slides: A's floods pass again as its older ones age out of the last 60 seconds.
 
-### Throttling steady senders (the last hour)
+### Throttling Persistent Senders
 
 Some sources never look heavy in any one minute, yet flood all hour: a companion advertising every minute, or
 a bot posting to a channel every 30 seconds. One or two floods a minute stays under the soft limit, but over
@@ -192,7 +192,7 @@ A source is **persistent** when both are true over the last hour:
 
 In the heavy-sources-first stage, a persistent source is held to **2 %** of the hour's unscoped airtime:
 once what was repeated for it over the hour reaches that, its floods are dropped until older slots age out.
-Its minute soft limit still applies too.
+Additionally, it must still fall within the above mentioned minute "soft limit" (2x sum of other's averages).
 
 Why both tests: a busy node that floods for ten minutes isn't present in 9 slots, and a node that checks in
 once every few minutes all day is present but nowhere near 3 %. Only the steady, heavy ones are flagged.
