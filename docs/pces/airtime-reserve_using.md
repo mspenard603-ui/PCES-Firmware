@@ -180,10 +180,10 @@ one. And the minute slides: A's floods pass again as its older ones age out of t
 
 ### Throttling steady senders (the last hour)
 
-Some sources never look heavy in any one minute, yet flood all hour: a companion advertising every 95
-seconds, or a bot posting to a channel every 50 seconds. One or two floods a minute stays under the soft
-limit, but over an hour they add up to a large share of the channel. So the repeater also looks back over
-the **last hour**, in twelve 5-minute slots.
+Some sources never look heavy in any one minute, yet flood all hour: a companion advertising every minute, or
+a bot posting to a channel every 30 seconds. One or two floods a minute stays under the soft limit, but over
+an hour they add up to a large share of the channel. So the repeater also looks back over the **last hour**,
+in twelve 5-minute slots.
 
 A source is **persistent** when both are true over the last hour:
 
