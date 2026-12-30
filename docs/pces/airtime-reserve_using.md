@@ -185,7 +185,7 @@ a bot posting to a channel every 30 seconds. One or two floods a minute stays un
 an hour they add up to a large share of the channel. So the repeater also looks back over the **last hour**,
 in twelve 5-minute slots.
 
-A source is **persistent** when both are true over the last hour:
+A source is flagged as **persistent** when both are true over the last hour:
 
 - it sent in at least **9 of the 12** slots (it is there nearly all the time), and
 - it asked for at least **3 %** of all the unscoped airtime the repeater heard in that hour.
