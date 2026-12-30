@@ -864,10 +864,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#1-before-you-turn-it-on" class="md-nav__link">
+  <a href="#1-requisits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Before You Turn It On
+        1. Requisits
       
     </span>
   </a>
@@ -1218,10 +1218,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#1-before-you-turn-it-on" class="md-nav__link">
+  <a href="#1-requisits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Before You Turn It On
+        1. Requisits
       
     </span>
   </a>
@@ -1335,14 +1335,13 @@ and every repeater after it does the same. </p>
 </ol>
 <p>It sends nothing on air and never touches direct packets. It is <strong>off by default</strong>.</p>
 <p>The full specification, with the data behind the limits: <a href="../bridge-guard_protocol_spec/"><code>bridge-guard_protocol_spec.md</code></a>.</p>
-<h2 id="1-before-you-turn-it-on">1. Before You Turn It On</h2>
+<h2 id="1-requisits">1. Requisits</h2>
 <p><strong>The repeater needs its own position.</strong> Without one the guard can't measure distances and does nothing.
 Check it with <code>get lat</code> and <code>get lon</code>; set it with <code>set lat &lt;degrees&gt;</code> and <code>set lon &lt;degrees&gt;</code>.
 It doesn't have to be exact: the limits are hundreds of kilometres.</p>
 <p><strong>Rule 2 needs paths with 2-byte hops (or wider).</strong> A 1-byte hop is shared by hundreds of nodes, so the
 guard never learns one. On a mesh where nodes use 1-byte path hashes only rule 1 works. That still
 stops a bridge's adverts, so your nodes don't learn far-away contacts and start messaging them.</p>
-<p><strong>What it costs:</strong> about 3.8 KB of RAM and a little work per flood. Nothing is transmitted.</p>
 <h2 id="2-turn-it-on">2. Turn It On</h2>
 <pre><code>set pces.bridge on
 OK
