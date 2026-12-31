@@ -1668,6 +1668,7 @@ so a slot holds up to 655 s), 48 bytes; 1.5 KB for 32 sources, plus twelve 32-bi
 kept, a full table replaces the source with the least demand <strong>over the hour</strong>, so a steady sender isn't
 dropped from the table during one quiet minute and its history lost.</p>
 <h2 id="commands">Commands</h2>
+<p>The <code>get</code> commands are answered to a guest login too (a client logged in without admin rights), with the same replies; <code>set</code> commands need admin. A guest's other commands are ignored, as stock firmware ignores all of them (<code>src/helpers/PcesGuestCli.h</code>, host test <code>test/pces/test_guestcli.cpp</code>).</p>
 <table>
 <thead>
 <tr>

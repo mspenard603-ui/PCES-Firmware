@@ -1764,6 +1764,7 @@ is sending far more than everyone else; a quiet node Q sends now and then.</p>
 <p>With the load from step 2 (26 %), the repeater is past the hard limit: it is repeating scoped floods only. As
 the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back too.</p>
 <h2 id="7-monitoring">7. Monitoring</h2>
+<p>A guest login (no admin password) may run the <code>get pces.reserve…</code> commands and gets the same replies, so anyone can see how a repeater shares airtime and who is being throttled; the <code>set</code> commands need admin.</p>
 <p><strong>Is a reserve threatened?</strong> Sources are counted even with the reserve feature is disabled, so you can look before you set it:</p>
 <pre><code>get pces.reserve.top
 &gt; Sndr:AA&gt;F7 10000/2750/2750ms Key:1F2E3D4C 2000/2000/6750ms Chan:11&gt;44 1500/1500/7000ms
