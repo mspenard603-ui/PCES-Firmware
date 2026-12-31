@@ -1351,6 +1351,12 @@ OK
 <pre><code>get pces.bridge
 &gt; on reach=400 link=150 far_adverts=10 dropped=759 marked=6
 </code></pre>
+<p>A note at the end means the guard isn't fully working:</p>
+<ul>
+<li><code>(no position set: inactive)</code>: set the repeater's position (section 1).</li>
+<li><code>(local table full: not marking)</code>: the repeater has heard more local hops in a day than it can
+  remember, so it doesn't mark new ones (it could mark a local one by mistake). Marks already made stay.</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -1381,14 +1387,7 @@ OK
 </tr>
 </tbody>
 </table>
-<p>The counts are kept since the restart or <code>pces.bridge.clear</code>. A note at the end means the guard isn't
-fully working:</p>
-<ul>
-<li><code>(no position set: inactive)</code>: set the repeater's position (section 1).</li>
-<li><code>(local table full: not marking)</code>: the repeater has heard more local hops in a day than it can
-  remember, so it doesn't mark new ones (it could mark a local one by mistake). Marks already made stay.</li>
-</ul>
-<p>On a quiet mesh with no bridge, every count stays at 0. That is normal.</p>
+<p>The counts are kept since the restart or <code>pces.bridge.clear</code>. On a quiet mesh with no bridge, every count stays at 0. That is normal.</p>
 <p><strong>The marked hops:</strong></p>
 <pre><code>pces.bridge.list
 &gt; FBC9 o=2 d=412 3h
