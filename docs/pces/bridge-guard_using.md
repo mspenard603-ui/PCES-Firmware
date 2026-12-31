@@ -70,9 +70,9 @@ pces.bridge.list
 6B03 o=2 d=198 3h
 ```
 
-Each line is a hop (the first 2 bytes of a relay's key), newest first: `o` far
-origins seen through it, `d` floods dropped through it, then hours since the last far advert through it.
-`> none marked` when there are none.
+Each line is a hop (the first 2 bytes of a relay's key), newest first. Following the marked key, `o` inidicates
+far origins seen through it. Whereas, `d` indicates floods dropped through it. Then, lastly, hours since the
+last far advert through it. `> none marked` when there are none.
 
 A mark lasts 24 hours after the last far advert through that hop. A local advert through it unmarks it at once.
 
