@@ -61,7 +61,7 @@ A note at the end means the guard isn't fully working:
 
 The counts are kept since the restart or `pces.bridge.clear`. On a quiet mesh with no bridge, every count stays at 0. That is normal.
 
-**The marked hops:**
+**If counters are non-zero you can examine the marked hops:**
 
 ```
 pces.bridge.list
