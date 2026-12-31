@@ -1400,11 +1400,8 @@ last far advert through it. <code>&gt; none marked</code> when there are none.</
 <p>A mark lasts 24 hours after the last far advert through that hop. A local advert through it unmarks it at once.</p>
 <h2 id="4-choosing-reach-and-link">4. Choosing reach and link</h2>
 <p>An advert is <strong>far</strong> when its origin is farther than <code>reach</code> + (links − 1) × <code>link</code> km, where links is
-its hop count + 1. The defaults are <code>reach</code> 400 km and <code>link</code> 150 km: one long link of up to 400 km,
+its hop count + 1. The defaults are <code>reach</code> 400 km and <code>link</code> 150 km. I.e., one long link of up to 400 km,
 then 150 km for each further link.</p>
-<p>These defaults were checked against four days of adverts heard near Manchester NH: no local advert was
-far, and every bridged one was. Real single links there reach about 175 km. Local adverts average 11 km
-per link.</p>
 <p>Change them only if your mesh has longer links than that, for example mountain-top or airborne nodes:</p>
 <pre><code>set pces.bridge.reach 500
 set pces.bridge.link 200
