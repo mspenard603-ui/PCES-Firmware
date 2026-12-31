@@ -7,7 +7,7 @@ static const int COMMAND_MAX = 160;         // the longest command text looked a
 static const int PREFIX_BYTES = 3;          // the companion's "xx|" prefix
 
 // Read-only, so a guest learns how the repeater shares airtime, what the standby and the bridge guard
-// are doing, and the path hash sizes it hears, but changes nothing.
+// are doing, and which path hash sizes it relays, but changes nothing.
 static const char* const GUEST_COMMANDS[] = {
   "get pces.reserve",
   "get pces.reserve.fair",
@@ -20,7 +20,7 @@ static const char* const GUEST_COMMANDS[] = {
   "get pces.standby.key",
   "get pces.standby.cfg",
   "get pces.bridge",
-  "get pces.hashsize",
+  "get pces.minhash",
 };
 
 bool pcesGuestMayRun(const uint8_t* data, int len) {

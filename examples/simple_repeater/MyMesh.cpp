@@ -66,7 +66,7 @@
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_FEAT1_STANDBY         0x0020 // a standby repeater, now standing by (relaying no floods)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            56     // see loadLinkStatsPref
+#define PCES_PREF_BYTES            57     // see loadLinkStatsPref
 #define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
@@ -83,7 +83,6 @@
 // header + the answer padded to CIPHER_BLOCK_SIZE, so 160 at most. (167, the radio packet's limit,
 // let 9 entries with echoes through at 161 bytes; companions dropped them as frames too large.)
 #define LINK_STATS_MAX_REPLY       160
-#define PATH_HASH_MAX_REPLY        160     // get pces.hashsize: a remote CLI reply
 
 // "on" or "off" -> *value; false for anything else.
 static bool parseOnOff(const char* text, bool* value) {
@@ -440,6 +439,7 @@ void MyMesh::loadLinkStatsPref() {
   // it holds back, window s, ratio %, N, margin dB + 100, advert hours, recovery minutes (16-bit).
   // A 0 in window, ratio, N, margin or recovery reads as its default.
   // Bytes 25 to 56: the primary's full public key once pinned (all zero, or a shorter file: not pinned).
+  // Byte 57: pces.minhash, the smallest path hash size relayed (0 or a shorter file: 1, off).
   uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
                                  0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
   if (_fs->exists(PCES_PREF_FILE)) {
@@ -494,6 +494,7 @@ void MyMesh::loadLinkStatsPref() {
   if (v[20] == 0 || !standby.setMargin((int)v[20] - 100)) standby.setMargin(STANDBY_MARGIN_DB_DEF);
   standby.setAdvertHours(v[21]);
   if (!standby.setRecover(v[22] | (v[23] << 8))) standby.setRecover(STANDBY_RECOVER_MIN_DEF);
+  if (!min_hash.setMin(v[56])) min_hash.setMin(PATH_HASH_MIN_OFF);
   tx_led_switchable = board.setTxLedEnabled(tx_led_on);
 }
 
@@ -533,6 +534,7 @@ void MyMesh::saveLinkStatsPref() {
     v[22] = standby.recoverMin() & 0xFF;
     v[23] = standby.recoverMin() >> 8;
     memcpy(&v[24], standby.primaryKey(), STANDBY_FULL_KEY_BYTES);   // all zero until pinned
+    v[56] = min_hash.minSize();
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
@@ -1031,6 +1033,12 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
     MESH_DEBUG_PRINTLN("allowPacketForward: unknown transport code, or wildcard not allowed for FLOOD packet");
     return false;
   }
+  // pces.minhash: a flood whose sender chose a smaller path hash size than the minimum is not relayed.
+  // Direct packets name their relays and are never filtered.
+  if (packet->isRouteFlood() && min_hash.blocks(packet->getPathHashSize())) {
+    MESH_DEBUG_PRINTLN("allowPacketForward: path hash size under pces.minhash");
+    return false;
+  }
   // Standby (pces.standby): while the primary is healthy, its floods (all, or unscoped only) are left to it.
   // Direct packets name their relays and are always relayed.
   if (packet->isRouteFlood() && standby.holds(recv_pkt_region->isWildcard())) {
@@ -1235,16 +1243,6 @@ void MyMesh::sampleLinkStats(const mesh::Packet* pkt) {
 }
 
 // pces.standby: every flood copy heard (duplicates included), for the relay ratio: did the primary relay it?
-// get pces.hashsize: every flood copy heard, by the path hash size its sender chose. logRx runs before
-// the mesh marks a flood seen, so a flood not yet seen is the first copy.
-void MyMesh::countPathHashSize(const mesh::Packet* pkt, int len) {
-  if (!pkt->isRouteFlood()) return;
-  bool is_new = !getTables()->wasSeen(pkt);
-  bool is_advert = pkt->getPayloadType() == PAYLOAD_TYPE_ADVERT;
-  uint32_t airtime_ms = _radio->getEstAirtimeFor(len);
-  path_hash_stats.record(pkt->getPathHashSize(), is_new, is_advert, airtime_ms);
-}
-
 void MyMesh::watchStandby(const mesh::Packet* pkt) {
   if (!standby.isSet() || !pkt->isRouteFlood()) return;
   if (pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) return;
@@ -1285,7 +1283,6 @@ void MyMesh::updateStandbyMargin() {
 void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
   sampleLinkStats(pkt);   // PCES link statistics (receiving only)
   watchStandby(pkt);      // pces.standby: is the primary relaying? (receiving only)
-  countPathHashSize(pkt, len);
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 1) {
     bridge.sendPacket(pkt);
@@ -2134,7 +2131,7 @@ void MyMesh::clearStats() {
   airtime_reserve.clearCounters();   // pces.reserve.stats
   reserve_hour_held = 0;             // pces.reserve.hour's held count (the hour itself is kept)
   standby.clearCounters();           // pces.standby's relayed / missed / held / changes
-  path_hash_stats.clear(millis());   // get pces.hashsize
+  min_hash.clearCounters();          // pces.minhash dropped
 }
 
 // get pces.standby: state, why and for how long, the relay ratio now / baseline, the margin, the last
@@ -2294,8 +2291,16 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
-  } else if (strcmp(command, "get pces.hashsize") == 0) {
-    path_hash_stats.format(reply, PATH_HASH_MAX_REPLY, millis());
+  } else if (strcmp(command, "get pces.minhash") == 0) {
+    min_hash.format(reply, PCES_CLI_REPLY_MAX);
+  } else if (memcmp(command, "set pces.minhash ", 17) == 0) {
+    int min_size = atoi(&command[17]);
+    if (min_size >= PATH_HASH_MIN_OFF && min_size <= PATH_HASH_MIN_MAX && min_hash.setMin((uint8_t)min_size)) {
+      saveLinkStatsPref();
+      min_hash.format(reply, PCES_CLI_REPLY_MAX);
+    } else {
+      strcpy(reply, "Err - 1 (off), 2 or 3: the smallest path hash size relayed");
+    }
   } else if (strcmp(command, "get pces.bridge") == 0) {
     uint32_t now = getRTCClock()->getCurrentTime();
     bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);
