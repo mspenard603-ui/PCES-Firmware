@@ -82,7 +82,7 @@ An advert is **far** when its origin is farther than `reach` + (links − 1) × 
 its hop count + 1. The defaults are `reach` 400 km and `link` 150 km. I.e., one long link of up to 400 km,
 then 150 km for each further link.
 
-Change them only if your mesh has longer links than that, for example mountain-top or airborne nodes:
+Change them only if your mesh has longer links than that, for example mountain-top nodes:
 
 ```
 set pces.bridge.reach 500
