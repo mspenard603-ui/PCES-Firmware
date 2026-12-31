@@ -31,6 +31,7 @@ int main() {
   CHECK(guestMay("get pces.standby.key"));
   CHECK(guestMay("get pces.standby.cfg"));
   CHECK(guestMay("get pces.bridge"));
+  CHECK(guestMay("get pces.hashsize"));
 
   // Padding (encryption blocks), leading spaces and the companion prefix are allowed.
   CHECK(guestMay("get pces.reserve.hour", 11));

@@ -83,6 +83,7 @@
 // header + the answer padded to CIPHER_BLOCK_SIZE, so 160 at most. (167, the radio packet's limit,
 // let 9 entries with echoes through at 161 bytes; companions dropped them as frames too large.)
 #define LINK_STATS_MAX_REPLY       160
+#define PATH_HASH_MAX_REPLY        160     // get pces.hashsize: a remote CLI reply
 
 // "on" or "off" -> *value; false for anything else.
 static bool parseOnOff(const char* text, bool* value) {
@@ -1234,6 +1235,16 @@ void MyMesh::sampleLinkStats(const mesh::Packet* pkt) {
 }
 
 // pces.standby: every flood copy heard (duplicates included), for the relay ratio: did the primary relay it?
+// get pces.hashsize: every flood copy heard, by the path hash size its sender chose. logRx runs before
+// the mesh marks a flood seen, so a flood not yet seen is the first copy.
+void MyMesh::countPathHashSize(const mesh::Packet* pkt, int len) {
+  if (!pkt->isRouteFlood()) return;
+  bool is_new = !getTables()->wasSeen(pkt);
+  bool is_advert = pkt->getPayloadType() == PAYLOAD_TYPE_ADVERT;
+  uint32_t airtime_ms = _radio->getEstAirtimeFor(len);
+  path_hash_stats.record(pkt->getPathHashSize(), is_new, is_advert, airtime_ms);
+}
+
 void MyMesh::watchStandby(const mesh::Packet* pkt) {
   if (!standby.isSet() || !pkt->isRouteFlood()) return;
   if (pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) return;
@@ -1274,6 +1285,7 @@ void MyMesh::updateStandbyMargin() {
 void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
   sampleLinkStats(pkt);   // PCES link statistics (receiving only)
   watchStandby(pkt);      // pces.standby: is the primary relaying? (receiving only)
+  countPathHashSize(pkt, len);
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 1) {
     bridge.sendPacket(pkt);
@@ -2122,6 +2134,7 @@ void MyMesh::clearStats() {
   airtime_reserve.clearCounters();   // pces.reserve.stats
   reserve_hour_held = 0;             // pces.reserve.hour's held count (the hour itself is kept)
   standby.clearCounters();           // pces.standby's relayed / missed / held / changes
+  path_hash_stats.clear(millis());   // get pces.hashsize
 }
 
 // get pces.standby: state, why and for how long, the relay ratio now / baseline, the margin, the last
@@ -2281,6 +2294,8 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
+  } else if (strcmp(command, "get pces.hashsize") == 0) {
+    path_hash_stats.format(reply, PATH_HASH_MAX_REPLY, millis());
   } else if (strcmp(command, "get pces.bridge") == 0) {
     uint32_t now = getRTCClock()->getCurrentTime();
     bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);
