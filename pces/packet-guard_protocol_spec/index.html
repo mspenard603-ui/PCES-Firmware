@@ -1,0 +1,1566 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the open source MeshCore firmware">
+      
+      
+      
+        <link rel="canonical" href="https://meshcore-dev.github.io/meshcore/pces/packet-guard_protocol_spec/">
+      
+      
+        <link rel="prev" href="../ota_protocol_spec/">
+      
+      
+        <link rel="next" href="../packet-guard_using/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Packet guard: repeaters that stop relaying floods damaged on the air - MeshCore Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../_stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#packet-guard-repeaters-that-stop-relaying-floods-damaged-on-the-air" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MeshCore Docs" class="md-header__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MeshCore Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Packet guard: repeaters that stop relaying floods damaged on the air
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MeshCore Docs" class="md-nav__button md-logo" aria-label="MeshCore Docs" data-md-component="logo">
+      
+  <img src="../../_assets/meshcore.svg" alt="logo">
+
+    </a>
+    MeshCore Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/meshcore-dev/meshcore/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    meshcore-dev/meshcore
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli_commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../companion_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kiss_modem_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MeshCore KISS Modem Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nrf52_power_management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    nRF52 Power Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../number_allocations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Number Allocations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../packet_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../payloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Payload Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../qr_codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QR Codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../radio_presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radio Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stats_binary_frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stats Binary Frame Structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terminal_chat_cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Chat CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_15">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path Computation Element Service (PCES)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PCES_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES protocol specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../airtime-reserve_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airtime reserve for region-scoped floods (pces.reserve)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../airtime-reserve_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Airtime Reserve for Regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bridge-guard_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bridge guard: repeaters that stop relaying floods bridged in from far away
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bridge-guard_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bridge Guard - Stopping MQTT Bridged Floods on a Repeater
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Link Statistics: Protocol Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../link-stats_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Understanding Link Statistics on a Repeater
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES Channel Load (version 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Understanding Channel Load on a Repeater
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota-using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LoRa-OTA: Updating repeater firmware over the mesh
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ota_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCES firmware updates over the mesh: protocol specification (draft v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet guard: repeaters that stop relaying floods damaged on the air
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet guard: repeaters that stop relaying floods damaged on the air
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-1-the-tail-guard-pcestail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check 1: the tail guard (pces.tail)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-2-the-channel-check-pceschan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check 2: the channel check (pces.chan)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#replay-on-recorded-traffic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replay on recorded traffic
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not done
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packet-guard_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Guard - Not Relaying Packets Damaged on the Air
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../standby_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standby repeaters: a backup that relays floods only when its primary fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../standby_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keeping a Backup Repeater on Standby
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-1-the-tail-guard-pcestail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check 1: the tail guard (pces.tail)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-2-the-channel-check-pceschan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check 2: the channel check (pces.chan)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#replay-on-recorded-traffic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replay on recorded traffic
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not done
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/meshcore-dev/meshcore/edit/main/docs/pces/packet-guard_protocol_spec.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="packet-guard-repeaters-that-stop-relaying-floods-damaged-on-the-air">Packet guard: repeaters that stop relaying floods damaged on the air</h1>
+<p>Status: built 2026-12-31 in PCES-Firmware (<code>src/helpers/PacketGuard.{h,cpp}</code>, the seen-table
+<code>examples/simple_repeater/PcesMeshTables.h</code>, hooks in <code>examples/simple_repeater/MyMesh.cpp</code>, host test
+<code>test/pces/test_packetguard.cpp</code>), not yet on a device or in a release. Both checks were replayed on a
+week of recorded traffic (below). Off by default. Nothing in it depends on PCES, so it could go to
+MeshCore upstream unchanged.</p>
+<p>For operators: <a href="../packet-guard_using/"><code>packet-guard_using.md</code></a>.</p>
+<h2 id="the-problem">The problem</h2>
+<p>MeshCore issue <a href="https://github.com/meshcore-dev/MeshCore/issues/4040">#4040</a>: a packet whose last one or two
+payload bytes have one or two flipped bits can still pass the LoRa payload CRC, because the receiver XORs
+those two bytes into the CRC. Bench tests on SX1262 (Austin, TX, in the issue) reproduce it with a short burst
+or a colliding LoRa signal near the end of the frame, at CR 4/5 and CR 4/8.</p>
+<p>The damaged copy has a new packet hash (the hash covers the whole payload), so the stock seen-table doesn't
+know it. Every repeater that already relayed the original relays the damaged copy too, as a new flood.
+Recipients reject it (its MAC or signature fails), so no wrong data is delivered; the cost is airtime.</p>
+<p>What one station (tank, Manchester NH, 910.525 MHz, 62.5 kHz, SF7) recorded in the week to 2026-12-31:</p>
+<ul>
+<li><strong>Volume:</strong> 3,943 of 47,962 distinct floods (8.2 %) were damaged copies of an earlier flood: same type and
+  length, identical except the last one or two payload bytes, within 10 minutes. Without the busiest single
+  source (a flood REQ every few minutes, 16 % of whose requests came back damaged) 7.7 %.</li>
+<li><strong>Where the bits flip:</strong> the last byte only 2,992, the second-to-last only 461, both 490. The masks are one
+  bit or two adjacent bits per nibble, often repeated in both nibbles (<code>80</code>, <code>08</code>, <code>30</code>, <code>C0</code>, <code>60</code>, <code>06</code>,
+  <code>88</code>...): the LoRa interleaver's pattern for one or two bad symbols.</li>
+<li><strong>What they were:</strong> group text 1,644, requests 1,218, direct messages 407, path returns 331, responses 166,
+  anonymous requests 159, group data 17.</li>
+<li><strong>How they travel:</strong> heard a median 6.5 s after the original, with a shortest path of 16.6 hops on
+  average against 7.6 for the original, and a repeated hop (a loop) in 74 % of them against 8 %.</li>
+<li><strong>They fail the MAC:</strong> of the 1,644 group texts, the station decrypted 350 originals on channels it
+  knows (Public, hashtag channels) and 2 of their damaged copies.</li>
+<li><strong>No single culprit:</strong> counting the first hop past the point where a damaged copy's path leaves its
+  original's, no repeater accounts for more than about 5 %.</li>
+</ul>
+<h2 id="check-1-the-tail-guard-pcestail">Check 1: the tail guard (<code>pces.tail</code>)</h2>
+<p>A second seen-table, kept beside the stock one (<code>PcesMeshTables</code>, a <code>SimpleMeshTables</code>). Its key is the first 8
+bytes of SHA-256 over</p>
+<pre><code>payload type (1 byte) | payload length (1 byte) | payload[0 .. length - 2)
+</code></pre>
+<p>that is, everything but the last two payload bytes: the two the CRC can miss.</p>
+<ul>
+<li><code>markSeen</code> stores the key next to the stock hash (also for this repeater's own floods).</li>
+<li><code>wasSeen</code>: when the stock check misses, a flood whose key is stored is a damaged copy of one already seen
+  (or the original, when the damaged copy came first). Mode <code>count</code> counts it; mode <code>on</code> also reports it as seen,
+  so it is neither relayed nor handled here, as for any duplicate.</li>
+<li><strong>Keyed packets:</strong> floods only (a damaged direct packet costs one route, not a flood), of the encrypted types
+  REQ, RESPONSE, TXT_MSG, GRP_TXT, GRP_DATA, ANON_REQ and PATH, with 16 payload bytes or more. Two different
+  packets of these types agree in all but two bytes only if their ciphertext collides. Not keyed: ACK (4 bytes),
+  adverts (signed; the firmware already drops one whose signature fails), TRACE (its path is hashed too),
+  multipart, control and raw packets.</li>
+<li>The table has 160 entries, as many as the stock one (<code>MAX_PACKET_HASHES</code>), so a key lasts as long as a stock hash.
+  1,280 bytes of RAM.</li>
+<li>Counts: matches, dropped, and the last hops that brought the most damaged copies (8 kept), in
+  <code>get pces.tail</code>. In RAM only.</li>
+</ul>
+<p><strong>The one cost.</strong> When the damaged copy reaches a repeater before the intact one, the repeater relays the damaged
+copy and then drops the intact one, where stock firmware relays both. Damage happens on one link, after the
+original has gone ahead, so this is rare: at tank the intact copy came first in 350 of the 352 pairs it could tell
+apart. The channel check (below) removes the case for the channels it knows.</p>
+<h2 id="check-2-the-channel-check-pceschan">Check 2: the channel check (<code>pces.chan</code>)</h2>
+<p>For group texts on channels whose key the repeater knows: Public (its key is well known), and up to 7 hashtag
+channels set with <code>pces.chan.tags</code> (key: the first 16 bytes of SHA-256 of <code>#name</code>). A channel's hash byte is the
+first byte of SHA-256 of its key.</p>
+<p>A group text is <code>channel hash (1) | MAC (2) | AES-128-ECB ciphertext</code>; the MAC is the first 2 bytes of
+HMAC-SHA256 over the ciphertext, keyed with the 16-byte secret zero-padded to 32. The plaintext is
+<code>timestamp (4, LE) | flags (1) | "sender: text"</code>, zero-padded to whole blocks.</p>
+<p>For a flood group text of two blocks or more whose hash byte is one of the known channels':</p>
+<ol>
+<li><strong>MAC right</strong> for one of them: good, relayed as usual.</li>
+<li><strong>MAC wrong</strong> for all of them: the blocks before the last are decrypted with each one's key. ECB decrypts each
+   block on its own, so damage in the last block leaves the others readable. If they read as a message (below) the
+   packet is <strong>damaged</strong>: mode <code>count</code> counts it, mode <code>on</code> doesn't relay it. Its tail key is forgotten, so the intact
+   copy, when it comes, isn't dropped as its twin.</li>
+<li><strong>Otherwise</strong> it belongs to another channel that shares the hash byte (one channel in 256 does): <strong>other</strong>,
+   relayed as usual.</li>
+</ol>
+<p>"Reads as a message" (<code>ChannelGuard::readable</code>):</p>
+<ul>
+<li>the timestamp is between 2020-09 and 2049, and, when this repeater's clock is set (2026 or later; after a reboot
+  without a clock source it shows MeshCore's default date in 2024), within a year of it;</li>
+<li>the flags byte's text type (upper 6 bits) is 0, plain text;</li>
+<li>the text starts with a non-zero byte, has no control characters (below 0x20, and 0x7F; UTF-8 bytes pass), and
+  after a zero only zeros follow.</li>
+</ul>
+<p>Noise passes this about once in 100,000 two-block packets (host test: 2 of 200,000 with the clock set). A
+packet of another channel is therefore almost never taken for a damaged one, and an intact packet never is:
+its MAC is right.</p>
+<p>The check runs in <code>allowPacketForward</code>, before the standby, bridge guard and airtime reserve, so a damaged copy
+doesn't use the reserve's budget. Cost: one HMAC-SHA256 per known channel with the hash byte, and one AES
+decryption of all but the last block when the MAC fails.</p>
+<p>Counts: checked, damaged, dropped, other, and the last hops of the damaged ones, in <code>get pces.chan</code>. In RAM only.</p>
+<h2 id="replay-on-recorded-traffic">Replay on recorded traffic</h2>
+<p>The channel check's rule, run in Python on the 20,908 distinct flood group texts tank heard in the week, with Public
+and the hashtag channels #test, #nhmesh, #ma-mesh, #mesh, #ping and #bot:</p>
+<table>
+<thead>
+<tr>
+<th>Verdict</th>
+<th>Floods</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>good (MAC right)</td>
+<td>6,234</td>
+</tr>
+<tr>
+<td>damaged</td>
+<td>378</td>
+</tr>
+<tr>
+<td>other channel, same hash</td>
+<td>94</td>
+</tr>
+<tr>
+<td>channel not known, or one block</td>
+<td>14,108</td>
+</tr>
+</tbody>
+</table>
+<p>Of the 378 damaged: 305 are tail twins of a flood heard before. 13 differ from an intact copy also heard: 6 in the
+last two bytes, 7 by 1 to 5 bytes inside the body (damage the tail guard can't see). The other 60 had no intact
+copy in the station's log, and decrypt to the channel's real traffic with a damaged last block. Two tail twins
+had the right MAC: the station heard the damaged copy first. None of the 6,234 good floods was called damaged.</p>
+<h2 id="settings">Settings</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get pces.tail</code></td>
+<td><code>&gt; on matched=N dropped=N from: F7C3 12, 2F2B 5</code></td>
+</tr>
+<tr>
+<td><code>set pces.tail off\|count\|on</code></td>
+<td>default off</td>
+</tr>
+<tr>
+<td><code>pces.tail.clear</code></td>
+<td>forget the keys and counts</td>
+</tr>
+<tr>
+<td><code>get pces.chan</code></td>
+<td><code>&gt; on checked=N damaged=N dropped=N other=N from: ...</code></td>
+</tr>
+<tr>
+<td><code>set pces.chan off\|count\|on</code></td>
+<td>default off</td>
+</tr>
+<tr>
+<td><code>get pces.chan.tags</code></td>
+<td><code>&gt; Public,test,nhmesh</code></td>
+</tr>
+<tr>
+<td><code>set pces.chan.tags &lt;names&gt;\|none</code></td>
+<td>up to 7 hashtag channels, comma-separated, letters, digits and '-'</td>
+</tr>
+<tr>
+<td><code>pces.chan.clear</code></td>
+<td>forget the counts</td>
+</tr>
+</tbody>
+</table>
+<p>The three <code>get</code> commands are open to a guest login. The modes are saved in <code>/pces_ls</code> (bytes 58 and 59: 0 off,
+1 count, 2 on; a shorter file reads as off), the hashtag list in <code>/pces_ch</code>.</p>
+<p>Advert marker: bit <code>0x0040</code> of the PCES feature (<code>0xC5xx</code>) is set while either check is <code>on</code>.</p>
+<h2 id="not-done">Not done</h2>
+<ul>
+<li><strong>A hop-by-hop integrity check</strong> (a CRC-32 every relay verifies, as the issue suggests) would stop the damage
+  everywhere, also in the body. It changes the packet format for every node, so it is for MeshCore, not PCES.</li>
+<li><strong>Per-neighbor counts in link stats</strong> (request 0x1C), like the echo counts: <code>get pces.tail</code> and <code>get pces.chan</code>
+  already list the last hops that bring the most damaged copies.</li>
+<li>The tail keys aren't saved across a reboot (the stock hashes are, on ESP32).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.action.edit", "content.code.copy", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

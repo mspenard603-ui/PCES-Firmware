@@ -1285,6 +1285,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../packet-guard_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet guard: repeaters that stop relaying floods damaged on the air
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packet-guard_using/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Guard - Not Relaying Packets Damaged on the Air
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../standby_protocol_spec/" class="md-nav__link">
         
   
@@ -1779,7 +1835,12 @@ forward an advert on its signature and hop rules only.</p>
 <td>request <code>0xC5</code>, ops <code>0x04</code>–<code>0x05</code> (section 4.6)</td>
 </tr>
 <tr>
-<td><code>0x0040</code>–<code>0x0080</code></td>
+<td><code>0x0040</code></td>
+<td>PCES firmware: packet guard dropping damaged floods (<code>pces.tail</code> or <code>pces.chan</code> on)</td>
+<td>the guard's <code>get</code> commands, guest CLI</td>
+</tr>
+<tr>
+<td><code>0x0080</code></td>
 <td>free</td>
 <td></td>
 </tr>
