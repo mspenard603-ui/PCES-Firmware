@@ -113,7 +113,7 @@ passes no adverts, or rewrites paths, isn't caught.
 **The counts reset.** The marks and counts are kept in RAM: a reboot forgets them, and the guard learns
 again from the next adverts. The settings themselves are saved.
 
-## CLI
+## CLI Full Command Set
 
 | Command | |
 |---|---|
