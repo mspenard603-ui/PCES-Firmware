@@ -10,9 +10,10 @@ and every repeater after it does the same.
 
 With the bridge guard on, a repeater stops relaying that traffic. It uses two rules:
 
-1. **Far adverts.** A flood advert carries its origin's position and the number of hops it travelled.
-   One that came farther than radio can carry it in that many hops is not relayed.
-2. **Hops that carry far adverts.** The hops those adverts came through are learned. Once far adverts
+1. **Far adverts.** A flood advert carries its origin's position and the hops it travelled. An advert that
+   is over 400 km (default) when heard directly (0 hops) is not relayed. And advert heard indirectly
+   via + 150 km (default) per hop is not relayed (e.g., 550 km for 1 hop, 700 km for 2 hops).
+3. **Hops that carry far adverts.** The hops those adverts came through are learned. Once far adverts
    from two different nodes have come through a hop, and no local advert has, floods through that hop
    are not relayed for a day: chat, messages, requests, anything.
 
