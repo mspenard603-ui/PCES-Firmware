@@ -79,12 +79,8 @@ A mark lasts 24 hours after the last far advert through that hop. A local advert
 ## 4. Choosing reach and link
 
 An advert is **far** when its origin is farther than `reach` + (links − 1) × `link` km, where links is
-its hop count + 1. The defaults are `reach` 400 km and `link` 150 km: one long link of up to 400 km,
+its hop count + 1. The defaults are `reach` 400 km and `link` 150 km. I.e., one long link of up to 400 km,
 then 150 km for each further link.
-
-These defaults were checked against four days of adverts heard near Manchester NH: no local advert was
-far, and every bridged one was. Real single links there reach about 175 km. Local adverts average 11 km
-per link.
 
 Change them only if your mesh has longer links than that, for example mountain-top or airborne nodes:
 
