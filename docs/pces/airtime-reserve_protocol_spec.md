@@ -193,6 +193,8 @@ dropped from the table during one quiet minute and its history lost.
 
 ## Commands
 
+The `get` commands are answered to a guest login too (a client logged in without admin rights), with the same replies; `set` commands need admin. A guest's other commands are ignored, as stock firmware ignores all of them (`src/helpers/PcesGuestCli.h`, host test `test/pces/test_guestcli.cpp`).
+
 | command | |
 |---|---|
 | `get pces.reserve` | `> 0` (the percent) |

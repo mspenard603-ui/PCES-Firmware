@@ -229,6 +229,8 @@ the channel quietens below 20 %, Q's floods come back; below 10 %, A's come back
 
 ## 7. Monitoring
 
+A guest login (no admin password) may run the `get pces.reserve…` commands and gets the same replies, so anyone can see how a repeater shares airtime and who is being throttled; the `set` commands need admin.
+
 **Is a reserve threatened?** Sources are counted even with the reserve feature is disabled, so you can look before you set it:
 
 ```

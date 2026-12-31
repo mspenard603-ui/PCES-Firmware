@@ -165,6 +165,8 @@ the same second.
 
 ## Settings and CLI
 
+The `get` commands are answered to a guest login too, with the same replies; `set` commands need admin (`src/helpers/PcesGuestCli.h`).
+
 | Command | Default | |
 |---|---|---|
 | `set pces.standby <key prefix>` / `off` | off | the primary, by 4 or more bytes of its public key (8 hex digits or more); 32 bytes (64 hex digits) pin the full key at once |

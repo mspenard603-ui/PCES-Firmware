@@ -281,4 +281,5 @@ g++ -std=c++17 -I src/helpers -o /tmp/t test/pces/test_linkstats.cpp src/helpers
 g++ -std=c++17 -I src/helpers -o /tmp/tl test/pces/test_loadstats.cpp src/helpers/LoadStats.cpp && /tmp/tl
 g++ -std=c++17 -I src/helpers -o /tmp/tb test/pces/test_bridgeguard.cpp src/helpers/BridgeGuard.cpp && /tmp/tb
 g++ -std=c++17 -I src/helpers -o /tmp/ts test/pces/test_standby.cpp src/helpers/StandbyWatch.cpp && /tmp/ts
+g++ -std=c++17 -I src/helpers -o /tmp/tg test/pces/test_guestcli.cpp src/helpers/PcesGuestCli.cpp && /tmp/tg
 ```

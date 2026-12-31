@@ -151,6 +151,8 @@ through the primary, set `advert` as well.
 
 ## CLI
 
+A guest login (no admin password) may run the three `get pces.standby…` commands and gets the same replies; the `set` commands need admin.
+
 | Command | |
 |---|---|
 | `get pces.standby` | the state, why, the ratio, margin, advert age and the counts |

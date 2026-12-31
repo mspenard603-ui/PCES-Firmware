@@ -42,6 +42,7 @@
 #include <helpers/SourceFairness.h>
 #include <helpers/BridgeGuard.h>
 #include <helpers/StandbyWatch.h>
+#include <helpers/PcesGuestCli.h>
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>

@@ -1538,7 +1538,8 @@ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, 
     } else {
       MESH_DEBUG_PRINTLN("onPeerDataRecv: possible replay attack detected");
     }
-  } else if (type == PAYLOAD_TYPE_TXT_MSG && len > 5 && client->isAdmin()) { // a CLI command
+  } else if (type == PAYLOAD_TYPE_TXT_MSG && len > 5 && (client->isAdmin() || pcesGuestMayRun(data, len))) {
+    // A CLI command: any command from an admin, the PCES read-only ones from a guest (PcesGuestCli.h).
     uint32_t sender_timestamp;
     memcpy(&sender_timestamp, data, 4); // timestamp (by sender's RTC clock - which could be wrong)
     uint8_t flags = (data[4] >> 2);        // message attempt number, and other flags
@@ -1574,6 +1575,9 @@ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, 
       char *reply = (char *)&temp[5];
       if (is_retry) {
         *reply = 0;
+      } else if (!client->isAdmin() && region_load_active) {
+        // An admin's region load reads every line as a region; a guest's command must not become one.
+        strcpy(reply, "Err - busy, try again");
       } else {
         handleCommand(sender_timestamp, command, reply);
       }
