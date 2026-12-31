@@ -94,20 +94,23 @@ hundred kilometres away looks like a long radio path and can't be told apart thi
 
 ## 5. Troubleshooting
 
-**A local node's adverts aren't getting through.** Its advert may give a wrong position (a typo, or a
+- **A local node's adverts aren't getting through.**
+Its advert may give a wrong position (a typo, or a
 position copied from somewhere else). The guard then sees it as far and doesn't relay its adverts beyond
 this repeater. Its other traffic still passes: rule 2 needs two different far origins, and a local node's
 neighbours relay local adverts too. Fix the node's position.
 
-**A hop you know is local is in `pces.bridge.list`.** That shouldn't happen, because any local advert
-through it unmarks it. `pces.bridge.clear` forgets every mark at once. Please report it, with the
-`pces.bridge.list` line, the time, and what that node is.
+- **A hop you know is local is in `pces.bridge.list`.**
+That shouldn't happen, because any local advert through it unmarks it. `pces.bridge.clear` forgets every
+ mark at once. Please report it, with the `pces.bridge.list` line, the time, and what that node is.
 
-**Bridged floods still get through.** Learning waits for the bridge's adverts, which come every few
+- **Bridged floods still get through.** 
+Learning waits for the bridge's adverts, which come every few
 hours: in the Florida case the first marks came 7 hours after the first bridged flood. A bridge that
 passes no adverts, or rewrites paths, isn't caught.
 
-**The counts reset.** The marks and counts are kept in RAM: a reboot forgets them, and the guard learns
+- **The counts reset.**
+The marks and counts are kept in RAM: a reboot forgets them, and the guard learns
 again from the next adverts. The settings themselves are saved.
 
 ## CLI Full Command Set
