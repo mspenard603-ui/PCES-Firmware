@@ -113,7 +113,8 @@ jobs:
       - name: Build the OTA Images
         run: |
           export PLATFORMIO_BUILD_FLAGS="-D FIRMWARE_VERSION='\"$TAG\"' -D FIRMWARE_BUILD_DATE='\"$BUILD_DATE\"'"
-          BOARDS=$(python3 -c "import json; print(' '.join(b['kind'] + ':' + b['env'] for b in json.load(open('tools/release/boards.json'))['boards']))")
+          # A board marked same_image_as runs another board's build: built once.
+          BOARDS=$(python3 -c "import json; print(' '.join(b['kind'] + ':' + b['env'] for b in json.load(open('tools/release/boards.json'))['boards'] if not b.get('same_image_as')))")
           for BOARD in $BOARDS; do
             KIND="${BOARD%%:*}"
             ENV="${BOARD#*:}"
@@ -148,7 +149,8 @@ jobs:
         run: |
           export PLATFORMIO_BUILD_FLAGS="-D FIRMWARE_VERSION='\"$TAG\"' -D FIRMWARE_BUILD_DATE='\"$BUILD_DATE test\"'"
           export PLATFORMIO_BUILD_DIR="$PWD/.pio/build-test"
-          BOARDS=$(python3 -c "import json; print(' '.join(b['bundle'] + ':' + b['env'] for b in json.load(open('tools/release/boards.json'))['boards'] if b['kind'] in ('nrf52_ota', 'esp32_ota')))")
+          # A board marked same_image_as is built with the board it names (its zips count for both).
+          BOARDS=$(python3 -c "import json; print(' '.join(b['bundle'] + ':' + b['env'] for b in json.load(open('tools/release/boards.json'))['boards'] if b['kind'] in ('nrf52_ota', 'esp32_ota') and not b.get('same_image_as')))")
           for BOARD in $BOARDS; do
             BUNDLE="${BOARD%%:*}"
             ENV="${BOARD#*:}"

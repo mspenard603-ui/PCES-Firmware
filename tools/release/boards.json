@@ -108,6 +108,25 @@
     },
     {
       "kind": "nrf52_ota",
+      "env": "RAK_4631_repeater_pces_ota",
+      "bundle": "PeakMesh_MicroMag_repeater",
+      "same_image_as": "RAK_4631_repeater",
+      "title": "PeakMesh MicroMag (RAK4631 on a RAK19003, nRF52840)",
+      "blboard": "wiscore_rak4631_board",
+      "sd": "S140 6.1.1",
+      "appstart": "0x26000",
+      "drive": "the drive RAK4631 appears (its INFO_UF2.TXT names the bootloader)",
+      "ble": "RAK4631_OTA",
+      "tested": "not yet on a MicroMag; the same image as the RAK4631 build (2026-12-09: updates over one relay, power cut during the install)",
+      "defaults": "869.618 MHz / 62.5 kHz / SF8, 22 dBm, name \"RAK4631 Repeater\"",
+      "notes": [
+        "The PeakMesh MicroMag: a RAK4631 core on a RAK19003 mini base board, with PeakMesh's solar charging board, in a magnet-mount case. This zip holds the RAK4631 build; a MicroMag already running the RAK_4631_repeater release needs nothing from here, and either zip's deltas fit it.",
+        "Installs as the RAK4631 does (the same bootloader and drive); how to reach the board's USB port and reset inside the case is PeakMesh's to describe.",
+        "Never power it up without its antenna connected."
+      ]
+    },
+    {
+      "kind": "nrf52_ota",
       "env": "RAK_3401_repeater_pces_ota",
       "bundle": "RAK_3401_repeater",
       "title": "RAK WisBlock RAK3401 + RAK13302 1 W (nRF52840)",

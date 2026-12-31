@@ -86,6 +86,8 @@ def make_plain_files(root: Path, board: dict, seed: int, new_tag: str = NEW_TAG)
 def make_all_files(root: Path, config: dict, step: int, new_tag: str = NEW_TAG) -> dict:
     pairs = {}
     for seed, board in enumerate(config["boards"], start=10):
+        if board.get("same_image_as"):
+            continue   # built with the board it names; no earlier zip of its own
         if board["kind"] in release.OTA_KINDS:
             pairs[board["env"]] = make_board_files(root, board, config, seed * step, new_tag)
         else:
@@ -393,6 +395,8 @@ def first_release(tmp_path_factory):
         path.unlink()
     tests = {}
     for board in ota_boards(config):
+        if board.get("same_image_as"):
+            continue   # its test build is the one of the board it names
         target = next(b for b in release.make_delta.BOARDS if b.env == board["env"])
         old, new = pairs[board["env"]]
         marker = (BUILD_DATE + release.TEST_SUFFIX).encode()
@@ -443,3 +447,41 @@ def test_no_test_deltas_when_an_earlier_release_exists(released):
     index = json.loads((out / "images.json").read_text())
     for entry in index["boards"]:
         assert entry["test_deltas"] == []
+
+
+def shared_boards(config):
+    return [b for b in config["boards"] if b.get("same_image_as")]
+
+
+def test_a_board_sharing_a_build_takes_deltas_from_the_other_boards_zips(released):
+    out, code, pairs, config = released
+    assert shared_boards(config), "boards.json has no board marked same_image_as"
+    index = json.loads((out / "images.json").read_text())
+    by_zip = {entry["zip"]: entry for entry in index["boards"]}
+    for board in shared_boards(config):
+        entry = by_zip[f"{board['bundle']}-{NEW_TAG}.zip"]
+        other = by_zip[f"{board['same_image_as']}-{NEW_TAG}.zip"]
+        assert entry["image"]["body_hash"] == other["image"]["body_hash"]
+        assert [row["from_body_hash"] for row in entry["deltas"]] == [row["from_body_hash"] for row in other["deltas"]]
+        assert entry["bootloader"]["file"].startswith(f"{board['bundle']}-{NEW_TAG}/")
+
+
+def board_stand_in(bundle, env="RAK_4631_repeater_pces_ota", kind="nrf52_ota", shared=None):
+    board = {"bundle": bundle, "env": env, "kind": kind}
+    if shared:
+        board["same_image_as"] = shared
+    return board
+
+
+def test_shared_image_problems_are_named():
+    plain = board_stand_in("A")
+    assert release.shared_image_problem([plain, board_stand_in("B", shared="A")]) is None
+    assert "share" in release.shared_image_problem([plain, board_stand_in("B")])
+    assert "no other board" in release.shared_image_problem([plain, board_stand_in("B", shared="C")])
+    assert "no other board" in release.shared_image_problem([board_stand_in("B", shared="B")])
+    other_env = board_stand_in("B", env="RAK_3401_repeater_pces_ota", shared="A")
+    assert "another build" in release.shared_image_problem([plain, other_env])
+
+
+def test_the_boards_list_has_no_shared_image_problem():
+    assert release.shared_image_problem(boards_config()["boards"]) is None

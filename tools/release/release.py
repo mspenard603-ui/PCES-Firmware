@@ -18,6 +18,11 @@ boards.json lists the boards, each of one kind:
   firmware.bin and firmware-merged.bin from `pio run -t mergebin`).
 Every image must be built with FIRMWARE_VERSION set to the tag.
 
+A board sold as its own product but running another board's build (e.g. a RAK4631 inside a maker's
+case) is listed with that board's env and its own bundle, title and notes, plus "same_image_as": the
+other board's bundle. Its zip then also takes deltas from the other board's earlier zips, so a unit
+flashed with the other board's release updates over the mesh from the first release of its own.
+
 Writes to --out: one zip per board, images.json (what each zip holds, for senders and people
 looking for their delta), SHA256SUMS-bundles and release-notes.md (a draft to edit).
 Runs the same on a laptop as in the release Action (.github/workflows/pces-release.yml).
@@ -108,20 +113,31 @@ def tag_from_zip_name(path: Path, bundle: str) -> str | None:
     return path.name[len(prefix):-len(".zip")]
 
 
-def earlier_images(previous: Path, bundle: str, tag: str) -> tuple[list[Earlier], list[str]]:
-    """The OTA images in earlier zips of this board, oldest first, and notes on zips skipped."""
+def image_bundles(board: dict) -> list[str]:
+    """The bundles whose earlier zips hold images this board may run: its own, then the board it
+    shares its build with (same_image_as), if any."""
+    bundles = [board["bundle"]]
+    shared = board.get("same_image_as")
+    if shared:
+        bundles.append(shared)
+    return bundles
+
+
+def earlier_images(previous: Path, bundles: list[str], tag: str) -> tuple[list[Earlier], list[str]]:
+    """The OTA images in earlier zips of these bundles, oldest first, and notes on zips skipped."""
     found = []
     notes = []
-    for path in sorted(previous.glob(f"{bundle}-*.zip")):
-        earlier_tag = tag_from_zip_name(path, bundle)
-        if earlier_tag is None or earlier_tag == tag:
-            continue
-        try:
-            image = make_delta.load_image(path)
-        except make_delta.DeltaError as e:
-            notes.append(f"{path.name}: skipped ({e})")
-            continue
-        found.append(Earlier(earlier_tag, path, image))
+    for bundle in bundles:
+        for path in sorted(previous.glob(f"{bundle}-*.zip")):
+            earlier_tag = tag_from_zip_name(path, bundle)
+            if earlier_tag is None or earlier_tag == tag:
+                continue
+            try:
+                image = make_delta.load_image(path)
+            except make_delta.DeltaError as e:
+                notes.append(f"{path.name}: skipped ({e})")
+                continue
+            found.append(Earlier(earlier_tag, path, image))
     found.sort(key=lambda e: tag_order(e.tag))
     return found, notes
 
@@ -389,7 +405,7 @@ def build_ota_board(board: dict, blver: str, tag: str, build_date: str, build: P
     if not is_esp32:
         (folder / f"{name}.uf2").write_bytes(uf2_from_image(new.data, new.board.app_base))
 
-    earlier, notes = earlier_images(previous, board["bundle"], tag)
+    earlier, notes = earlier_images(previous, image_bundles(board), tag)
     if not is_esp32:
         carried_bootloader(earlier, blname, folder)
 
@@ -625,6 +641,31 @@ def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
             + translated_sections(fields, translations, languages, english_ids, taken))
 
 
+def shared_image_problem(boards: list[dict]) -> str | None:
+    """What is wrong with the boards' same_image_as fields, or None. Each must name another OTA board
+    of the same env and kind, and two boards may share an env only that way."""
+    by_bundle = {board["bundle"]: board for board in boards}
+    for board in boards:
+        shared = board.get("same_image_as")
+        if not shared:
+            continue
+        other = by_bundle.get(shared)
+        if other is None or other is board:
+            return f"{board['bundle']}: same_image_as names no other board ({shared})"
+        if other["env"] != board["env"] or other["kind"] != board["kind"]:
+            return f"{board['bundle']}: same_image_as {shared} is another build"
+        if board["kind"] not in OTA_KINDS:
+            return f"{board['bundle']}: same_image_as is for boards with updates over the mesh"
+    envs = {}
+    for board in boards:
+        if board.get("same_image_as"):
+            continue
+        if board["env"] in envs:
+            return f"{board['bundle']} and {envs[board['env']]} share {board['env']}: mark one same_image_as the other"
+        envs[board["env"]] = board["bundle"]
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Assemble the PCES release zips with deltas.")
     parser.add_argument("--tag", required=True, help="the release tag, e.g. v1.18.0-pces_v1.1.0")
@@ -651,6 +692,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.tag}: {e}", file=sys.stderr)
         return 1
     config = json.loads(args.boards.read_text())
+    problem = shared_image_problem(config["boards"])
+    if problem:
+        print(f"error: {args.boards.name}: {problem}", file=sys.stderr)
+        return 1
     args.out.mkdir(parents=True, exist_ok=True)
     ota_entries = []
     plain_entries = []
