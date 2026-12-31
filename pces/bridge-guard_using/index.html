@@ -1388,12 +1388,12 @@ OK
 </tbody>
 </table>
 <p>The counts are kept since the restart or <code>pces.bridge.clear</code>. On a quiet mesh with no bridge, every count stays at 0. That is normal.</p>
-<p><strong>If counters are non-zero you can examine the marked hops:</strong></p>
+<p>If counters are non-zero you can examine the marked hops. For example:</p>
 <pre><code>pces.bridge.list
 &gt; FBC9 o=2 d=412 3h
 6B03 o=2 d=198 3h
 </code></pre>
-<p>(Illustrative.) Each line is a hop (the first 2 bytes of a relay's key), newest first: <code>o</code> far
+<p>Each line is a hop (the first 2 bytes of a relay's key), newest first: <code>o</code> far
 origins seen through it, <code>d</code> floods dropped through it, then hours since the last far advert through it.
 <code>&gt; none marked</code> when there are none.</p>
 <p>A mark lasts 24 hours after the last far advert through that hop. A local advert through it unmarks it at once.</p>
