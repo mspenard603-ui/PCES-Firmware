@@ -61,7 +61,7 @@ A note at the end means the guard isn't fully working:
 
 The counts are kept since the restart or `pces.bridge.clear`. On a quiet mesh with no bridge, every count stays at 0. That is normal.
 
-**If counters are non-zero you can examine the marked hops:**
+If counters are non-zero you can examine the marked hops. For example:
 
 ```
 pces.bridge.list
@@ -69,7 +69,7 @@ pces.bridge.list
 6B03 o=2 d=198 3h
 ```
 
-(Illustrative.) Each line is a hop (the first 2 bytes of a relay's key), newest first: `o` far
+Each line is a hop (the first 2 bytes of a relay's key), newest first: `o` far
 origins seen through it, `d` floods dropped through it, then hours since the last far advert through it.
 `> none marked` when there are none.
 
