@@ -44,6 +44,8 @@
 #include <helpers/StandbyWatch.h>
 #include <helpers/PathHashFilter.h>
 #include <helpers/PcesGuestCli.h>
+#include <helpers/PacketGuard.h>
+#include "PcesMeshTables.h"
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>
@@ -136,6 +138,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool bridge_on;            // default off
   const mesh::Packet* bridge_far_advert;   // the advert onAdvertRecv just found far: not forwarded
   PathHashFilter min_hash;   // pces.minhash: floods with smaller path hashes not relayed
+  PcesMeshTables* pces_tables;   // the tables passed in (main.cpp): the stock seen-table plus the tail guard
+  ChannelGuard chan_guard;   // pces.chan: damaged group texts on known channels aren't relayed (docs/pces/packet-guard_protocol_spec.md)
   StandbyWatch standby;      // pces.standby: floods relayed only when the primary fails (docs/pces/standby_protocol_spec.md)
   unsigned long next_standby_margin;   // millis of the next margin update from link stats
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
@@ -186,6 +190,13 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void watchStandby(const mesh::Packet* pkt);
   void updateStandbyMargin();
   void formatStandby(char* reply);
+  // Packet guard (pces.tail, pces.chan; docs/pces/packet-guard_protocol_spec.md)
+  PcesMeshTables* pcesTables() const { return pces_tables; }
+  void loadGuardChannels();
+  void saveGuardChannels();
+  void setGuardChannels(char names[][CHAN_NAME_MAX], int n);
+  ChannelVerdict checkGroupText(const mesh::Packet* packet);
+  bool handleGuardCommand(const char* command, char* reply);
   void formatLinkStats(char* reply, int offset, bool serial);
   uint8_t handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len);
   void sampleLoad();

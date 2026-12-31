@@ -33,6 +33,9 @@ int main() {
   CHECK(guestMay("get pces.bridge"));
   CHECK(guestMay("get pces.minhash"));
   CHECK(!guestMay("set pces.minhash 2"));
+  CHECK(guestMay("get pces.tail"));
+  CHECK(guestMay("get pces.chan"));
+  CHECK(guestMay("get pces.chan.tags"));
 
   // Padding (encryption blocks), leading spaces and the companion prefix are allowed.
   CHECK(guestMay("get pces.reserve.hour", 11));
@@ -45,6 +48,9 @@ int main() {
   CHECK(!guestMay("pces.bridge.clear"));
   CHECK(!guestMay("pces.bridge.list"));
   CHECK(!guestMay("set pces.bridge on"));
+  CHECK(!guestMay("set pces.tail on"));
+  CHECK(!guestMay("set pces.chan.tags test"));
+  CHECK(!guestMay("pces.tail.clear"));
   CHECK(!guestMay("get pces.load"));
   CHECK(!guestMay("password secret"));
   CHECK(!guestMay("reboot"));

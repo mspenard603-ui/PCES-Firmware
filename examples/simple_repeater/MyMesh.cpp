@@ -65,8 +65,10 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_FEAT1_STANDBY         0x0020 // a standby repeater, now standing by (relaying no floods)
+#define PCES_FEAT1_GUARD           0x0040 // the packet guard drops damaged floods (pces.tail or pces.chan on)
 #define PCES_PREF_FILE             "/pces_ls"
-#define PCES_PREF_BYTES            57     // see loadLinkStatsPref
+#define PCES_PREF_BYTES            59     // see loadLinkStatsPref
+#define GUARD_CHAN_FILE            "/pces_ch"   // pces.chan.tags: the hashtag channels the channel check knows
 #define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
@@ -96,6 +98,45 @@ static bool parseOnOff(const char* text, bool* value) {
   }
   return false;
 }
+
+// A packet guard mode as saved (0, 1, 2); anything else reads as off.
+static GuardMode guardModeFrom(uint8_t value) {
+  if (value == GUARD_COUNT) {
+    return GUARD_COUNT;
+  }
+  if (value == GUARD_ON) {
+    return GUARD_ON;
+  }
+  return GUARD_OFF;
+}
+
+// "off", "count" or "on" -> *mode; false for anything else.
+static bool parseGuardMode(const char* text, GuardMode* mode) {
+  if (strcmp(text, "off") == 0) {
+    *mode = GUARD_OFF;
+  } else if (strcmp(text, "count") == 0) {
+    *mode = GUARD_COUNT;
+  } else if (strcmp(text, "on") == 0) {
+    *mode = GUARD_ON;
+  } else {
+    return false;
+  }
+  return true;
+}
+
+static const char* guardModeName(GuardMode mode) {
+  if (mode == GUARD_ON) {
+    return "on";
+  }
+  if (mode == GUARD_COUNT) {
+    return "count";
+  }
+  return "off";
+}
+
+// The Public channel's well-known secret (companion firmware's PUBLIC_GROUP_PSK, base64 izOH6cXN6mrJ5e26oRXNcg==).
+static const uint8_t PUBLIC_CHANNEL_SECRET[16] = { 0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a,
+                                                   0xc9, 0xe5, 0xed, 0xba, 0xa1, 0x15, 0xcd, 0x72 };
 
 #define CLI_REPLY_DELAY_MILLIS      600
 
@@ -440,6 +481,7 @@ void MyMesh::loadLinkStatsPref() {
   // A 0 in window, ratio, N, margin or recovery reads as its default.
   // Bytes 25 to 56: the primary's full public key once pinned (all zero, or a shorter file: not pinned).
   // Byte 57: pces.minhash, the smallest path hash size relayed (0 or a shorter file: 1, off).
+  // Bytes 58 and 59: the packet guard's tail check and channel check (0 off, 1 count, 2 on; default off).
   uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
                                  0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
   if (_fs->exists(PCES_PREF_FILE)) {
@@ -487,6 +529,8 @@ void MyMesh::loadLinkStatsPref() {
       standby.pinPrimary(&v[24]);   // refused if it doesn't start with the prefix
     }
   }
+  pcesTables()->tail().setMode(guardModeFrom(v[57]));
+  chan_guard.setMode(guardModeFrom(v[58]));
   standby.setFloods(v[16]);
   if (!standby.setWindow(v[17])) standby.setWindow(STANDBY_WINDOW_S_DEF);
   if (!standby.setRatio(v[18])) standby.setRatio(STANDBY_RATIO_PCT_DEF);
@@ -535,9 +579,189 @@ void MyMesh::saveLinkStatsPref() {
     v[23] = standby.recoverMin() >> 8;
     memcpy(&v[24], standby.primaryKey(), STANDBY_FULL_KEY_BYTES);   // all zero until pinned
     v[56] = min_hash.minSize();
+    v[57] = pcesTables()->tail().mode();
+    v[58] = chan_guard.mode();
     f.write(v, PCES_PREF_BYTES);
     f.close();
   }
+}
+
+// ---- Packet guard (pces.tail, pces.chan; docs/pces/packet-guard_protocol_spec.md) ---------------
+
+// The channel check's channels: Public, then the hashtag channels in pces.chan.tags, whose secret is
+// the first 16 bytes of SHA-256("#name"). A channel's hash is the first byte of SHA-256 of its secret.
+void MyMesh::setGuardChannels(char names[][CHAN_NAME_MAX], int n) {
+  chan_guard.clearChannels();
+  uint8_t hash;
+  mesh::Utils::sha256(&hash, 1, PUBLIC_CHANNEL_SECRET, sizeof(PUBLIC_CHANNEL_SECRET));
+  chan_guard.addChannel("Public", PUBLIC_CHANNEL_SECRET, hash);
+  for (int i = 0; i < n; i++) {
+    uint8_t secret[16];
+    mesh::Utils::sha256(secret, sizeof(secret), (const uint8_t*)names[i], strlen(names[i]));
+    mesh::Utils::sha256(&hash, 1, secret, sizeof(secret));
+    chan_guard.addChannel(names[i], secret, hash);
+  }
+}
+
+void MyMesh::loadGuardChannels() {
+  char list[CHAN_TAGS_MAX];
+  list[0] = 0;
+  if (_fs->exists(GUARD_CHAN_FILE)) {
+#if defined(RP2040_PLATFORM)
+    File f = _fs->open(GUARD_CHAN_FILE, "r");
+#else
+    File f = _fs->open(GUARD_CHAN_FILE);
+#endif
+    if (f) {
+      int n = f.read((uint8_t*)list, sizeof(list) - 1);
+      if (n < 0) {
+        n = 0;
+      }
+      list[n] = 0;
+      f.close();
+    }
+  }
+  char names[CHAN_GUARD_MAX - 1][CHAN_NAME_MAX];
+  int n = chan_guard.setTags(list, names);
+  if (n < 0) {
+    n = 0;   // a damaged file: Public only
+    chan_guard.setTags("", names);
+  }
+  setGuardChannels(names, n);
+}
+
+void MyMesh::saveGuardChannels() {
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  _fs->remove(GUARD_CHAN_FILE);
+  File f = _fs->open(GUARD_CHAN_FILE, FILE_O_WRITE);
+#elif defined(RP2040_PLATFORM)
+  File f = _fs->open(GUARD_CHAN_FILE, "w");
+#else
+  File f = _fs->open(GUARD_CHAN_FILE, "w", true);
+#endif
+  if (f) {
+    f.write((const uint8_t*)chan_guard.tags(), strlen(chan_guard.tags()));
+    f.close();
+  }
+}
+
+// A flood group text against the channel check's channels (see ChannelGuard in PacketGuard.h).
+ChannelVerdict MyMesh::checkGroupText(const mesh::Packet* packet) {
+  if (packet->getPayloadType() != PAYLOAD_TYPE_GRP_TXT) {
+    return CHAN_UNKNOWN;
+  }
+  // payload: channel hash (1), MAC (2), ciphertext (whole AES blocks). Two blocks at least, so one
+  // before the last is there to read.
+  int cipher_len = packet->payload_len - 1 - CIPHER_MAC_SIZE;
+  if (cipher_len < 2 * CIPHER_BLOCK_SIZE || cipher_len % CIPHER_BLOCK_SIZE != 0) {
+    return CHAN_UNKNOWN;
+  }
+  const GuardChannel* found[CHAN_GUARD_MAX];
+  int n = chan_guard.withHash(packet->payload[0], found, CHAN_GUARD_MAX);
+  if (n == 0) {
+    return CHAN_UNKNOWN;
+  }
+
+  uint8_t plain[MAX_PACKET_PAYLOAD];
+  const uint8_t* mac_and_data = &packet->payload[1];
+  for (int i = 0; i < n; i++) {
+    if (mesh::Utils::MACThenDecrypt(found[i]->secret, plain, mac_and_data, packet->payload_len - 1) > 0) {
+      return CHAN_GOOD;
+    }
+  }
+  // The MAC fails for every channel with this hash. The blocks before the last: readable text means
+  // a damaged copy; noise means another channel that shares the hash.
+  const uint8_t* cipher = &packet->payload[1 + CIPHER_MAC_SIZE];
+  int readable_len = cipher_len - CIPHER_BLOCK_SIZE;
+  uint32_t now = getRTCClock()->getCurrentTime();
+  for (int i = 0; i < n; i++) {
+    mesh::Utils::decrypt(found[i]->secret, plain, cipher, readable_len);
+    if (ChannelGuard::readable(plain, readable_len, now)) {
+      return CHAN_DAMAGED;
+    }
+  }
+  return CHAN_FOREIGN;
+}
+
+// The pces.tail and pces.chan commands. False when *command* is none of them.
+bool MyMesh::handleGuardCommand(const char* command, char* reply) {
+  TailGuard& tail = pcesTables()->tail();
+  GuardMode mode;
+
+  if (strcmp(command, "get pces.tail") == 0) {
+    int pos = sprintf(reply, "> %s matched=%lu dropped=%lu", guardModeName(tail.mode()),
+                      (unsigned long)tail.matches(), (unsigned long)tail.dropped());
+    if (tail.matches() > 0) {
+      pos += sprintf(&reply[pos], " from: ");
+      tail.top().format(&reply[pos], PCES_CLI_REPLY_MAX - pos);
+    }
+    return true;
+  }
+  if (memcmp(command, "set pces.tail ", 14) == 0) {
+    if (parseGuardMode(&command[14], &mode)) {
+      tail.setMode(mode);
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - off, count or on");
+    }
+    return true;
+  }
+  if (strcmp(command, "pces.tail.clear") == 0) {
+    tail.clear();
+    strcpy(reply, "OK - keys and counts forgotten");
+    return true;
+  }
+  if (strcmp(command, "get pces.chan") == 0) {
+    int pos = sprintf(reply, "> %s checked=%lu damaged=%lu dropped=%lu other=%lu", guardModeName(chan_guard.mode()),
+                      (unsigned long)chan_guard.checked(), (unsigned long)chan_guard.damaged(),
+                      (unsigned long)chan_guard.dropped(), (unsigned long)chan_guard.foreign());
+    if (chan_guard.damaged() > 0) {
+      pos += sprintf(&reply[pos], " from: ");
+      chan_guard.top().format(&reply[pos], PCES_CLI_REPLY_MAX - pos);
+    }
+    return true;
+  }
+  if (memcmp(command, "set pces.chan ", 14) == 0) {
+    if (parseGuardMode(&command[14], &mode)) {
+      chan_guard.setMode(mode);
+      saveLinkStatsPref();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - off, count or on");
+    }
+    return true;
+  }
+  if (strcmp(command, "get pces.chan.tags") == 0) {
+    if (chan_guard.tags()[0]) {
+      sprintf(reply, "> Public,%s", chan_guard.tags());
+    } else {
+      strcpy(reply, "> Public");
+    }
+    return true;
+  }
+  if (memcmp(command, "set pces.chan.tags ", 19) == 0) {
+    const char* list = &command[19];
+    if (strcmp(list, "none") == 0) {
+      list = "";
+    }
+    char names[CHAN_GUARD_MAX - 1][CHAN_NAME_MAX];
+    int n = chan_guard.setTags(list, names);
+    if (n < 0) {
+      sprintf(reply, "Err - up to %d names: letters, digits, '-'", CHAN_GUARD_MAX - 1);
+    } else {
+      setGuardChannels(names, n);
+      saveGuardChannels();
+      sprintf(reply, "OK - Public + %d", n);
+    }
+    return true;
+  }
+  if (strcmp(command, "pces.chan.clear") == 0) {
+    chan_guard.clearCounts();
+    strcpy(reply, "OK - counts forgotten");
+    return true;
+  }
+  return false;
 }
 
 // Anonymous request 0x1D: channel load. Request data after the sub-type:
@@ -657,6 +881,7 @@ uint16_t MyMesh::pcesFeat1() const {
   if (pces_ota_on) bits |= PCES_FEAT1_OTA;
 #endif
   if (!standby.active()) bits |= PCES_FEAT1_STANDBY;
+  if (pcesTables()->tail().mode() == GUARD_ON || chan_guard.mode() == GUARD_ON) bits |= PCES_FEAT1_GUARD;
   if (bits == 0) return 0;
   return PCES_FEAT1_FAMILY | bits;
 }
@@ -1038,6 +1263,24 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
   if (packet->isRouteFlood() && min_hash.blocks(packet->getPathHashSize())) {
     MESH_DEBUG_PRINTLN("allowPacketForward: path hash size under pces.minhash");
     return false;
+  }
+  // Channel check (pces.chan): a group text on a known channel whose MAC fails but whose text reads is
+  // a copy damaged on the air. Its tail key is let go, so the intact copy isn't taken for its twin.
+  if (packet->isRouteFlood() && chan_guard.mode() != GUARD_OFF) {
+    ChannelVerdict verdict = checkGroupText(packet);
+    const uint8_t* last_hop = NULL;
+    uint8_t hop_bytes = 0;
+    if (packet->getPathHashCount() > 0) {
+      hop_bytes = packet->getPathHashSize();
+      last_hop = &packet->path[(packet->getPathHashCount() - 1) * hop_bytes];
+    }
+    if (verdict == CHAN_DAMAGED) {
+      pcesTables()->forgetTail(packet);
+    }
+    if (chan_guard.onVerdict(verdict, last_hop, hop_bytes)) {
+      MESH_DEBUG_PRINTLN("allowPacketForward: group text damaged on the air (MAC fails, text reads)");
+      return false;
+    }
   }
   // Standby (pces.standby): while the primary is healthy, its floods (all, or unscoped only) are left to it.
   // Direct packets name their relays and are always relayed.
@@ -1728,6 +1971,7 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       reserve_hour_held(0),
       bridge_on(false),
       bridge_far_advert(NULL),
+      pces_tables(static_cast<PcesMeshTables*>(&tables)),   // main.cpp passes a PcesMeshTables
       next_standby_margin(0),
       tx_led_switchable(false),
       ota_pref_byte(0),
@@ -1819,6 +2063,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   _cli.loadPrefs(_fs);
   acl.load(_fs, self_id);
   loadLinkStatsPref();
+  loadGuardChannels();
   uint32_t standby_seed;
   getRNG()->random((uint8_t*)&standby_seed, sizeof(standby_seed));
   standby.seed(standby_seed);   // spreads the takeovers of several standbys apart
@@ -2301,6 +2546,8 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - 1 (off), 2 or 3: the smallest path hash size relayed");
     }
+  } else if (handleGuardCommand(command, reply)) {
+    // pces.tail and pces.chan: answered in handleGuardCommand
   } else if (strcmp(command, "get pces.bridge") == 0) {
     uint32_t now = getRTCClock()->getCurrentTime();
     bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);

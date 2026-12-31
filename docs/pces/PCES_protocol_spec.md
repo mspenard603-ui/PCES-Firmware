@@ -59,7 +59,8 @@ forward an advert on its signature and hop rules only.
 | `0x0008` | PCES firmware: channel load on | request `0x1D` (section 7) |
 | `0x0010` | PCES firmware: firmware update on | request `0x1E` (section 8) |
 | `0x0020` | a PCES server offering the link-data exchange | request `0xC5`, ops `0x04`–`0x05` (section 4.6) |
-| `0x0040`–`0x0080` | free | |
+| `0x0040` | PCES firmware: packet guard dropping damaged floods (`pces.tail` or `pces.chan` on) | the guard's `get` commands, guest CLI |
+| `0x0080` | free | |
 
 | Value | Typical sender |
 |---|---|

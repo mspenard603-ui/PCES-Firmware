@@ -21,6 +21,9 @@ static const char* const GUEST_COMMANDS[] = {
   "get pces.standby.cfg",
   "get pces.bridge",
   "get pces.minhash",
+  "get pces.tail",
+  "get pces.chan",
+  "get pces.chan.tags",
 };
 
 bool pcesGuestMayRun(const uint8_t* data, int len) {
