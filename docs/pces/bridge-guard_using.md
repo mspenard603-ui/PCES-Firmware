@@ -45,7 +45,11 @@ The setting is saved and survives a reboot. `set pces.bridge off` turns it off a
 get pces.bridge
 > on reach=400 link=150 far_adverts=10 dropped=759 marked=6
 ```
+A note at the end means the guard isn't fully working:
 
+- `(no position set: inactive)`: set the repeater's position (section 1).
+- `(local table full: not marking)`: the repeater has heard more local hops in a day than it can
+  remember, so it doesn't mark new ones (it could mark a local one by mistake). Marks already made stay.
 
 | Field | Meaning |
 |---|---|
@@ -55,14 +59,7 @@ get pces.bridge
 | `dropped` | floods not relayed because their path had a marked hop (rule 2) |
 | `marked` | hops marked now |
 
-The counts are kept since the restart or `pces.bridge.clear`. A note at the end means the guard isn't
-fully working:
-
-- `(no position set: inactive)`: set the repeater's position (section 1).
-- `(local table full: not marking)`: the repeater has heard more local hops in a day than it can
-  remember, so it doesn't mark new ones (it could mark a local one by mistake). Marks already made stay.
-
-On a quiet mesh with no bridge, every count stays at 0. That is normal.
+The counts are kept since the restart or `pces.bridge.clear`. On a quiet mesh with no bridge, every count stays at 0. That is normal.
 
 **The marked hops:**
 
