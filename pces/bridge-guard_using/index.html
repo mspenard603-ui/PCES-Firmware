@@ -1394,9 +1394,9 @@ OK
 &gt; FBC9 o=2 d=412 3h
 6B03 o=2 d=198 3h
 </code></pre>
-<p>Each line is a hop (the first 2 bytes of a relay's key), newest first: <code>o</code> far
-origins seen through it, <code>d</code> floods dropped through it, then hours since the last far advert through it.
-<code>&gt; none marked</code> when there are none.</p>
+<p>Each line is a hop (the first 2 bytes of a relay's key), newest first. Following the marked key, <code>o</code> inidicates
+far origins seen through it. Whereas, <code>d</code> indicates floods dropped through it. Then, lastly, hours since the
+last far advert through it. <code>&gt; none marked</code> when there are none.</p>
 <p>A mark lasts 24 hours after the last far advert through that hop. A local advert through it unmarks it at once.</p>
 <h2 id="4-choosing-reach-and-link">4. Choosing reach and link</h2>
 <p>An advert is <strong>far</strong> when its origin is farther than <code>reach</code> + (links − 1) × <code>link</code> km, where links is
