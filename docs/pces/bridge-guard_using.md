@@ -76,7 +76,7 @@ last far advert through it. `> none marked` when there are none.
 
 A mark lasts 24 hours after the last far advert through that hop. A local advert through it unmarks it at once.
 
-## 4. Choosing reach and link
+## 4. Configuration
 
 An advert is **far** when its origin is farther than `reach` + (links − 1) × `link` km, where links is
 its hop count + 1. The defaults are `reach` 400 km and `link` 150 km. I.e., one long link of up to 400 km,
