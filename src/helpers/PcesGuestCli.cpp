@@ -6,7 +6,8 @@ static const int CLI_HEADER_BYTES = 5;      // timestamp (4) and flags (1)
 static const int COMMAND_MAX = 160;         // the longest command text looked at
 static const int PREFIX_BYTES = 3;          // the companion's "xx|" prefix
 
-// Read-only, so a guest learns how the repeater shares airtime but changes nothing.
+// Read-only, so a guest learns how the repeater shares airtime, and what the standby and the bridge
+// guard are doing, but changes nothing.
 static const char* const GUEST_COMMANDS[] = {
   "get pces.reserve",
   "get pces.reserve.fair",
@@ -18,6 +19,7 @@ static const char* const GUEST_COMMANDS[] = {
   "get pces.standby",
   "get pces.standby.key",
   "get pces.standby.cfg",
+  "get pces.bridge",
 };
 
 bool pcesGuestMayRun(const uint8_t* data, int len) {

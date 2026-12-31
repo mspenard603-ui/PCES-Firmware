@@ -30,6 +30,7 @@ int main() {
   CHECK(guestMay("get pces.standby"));
   CHECK(guestMay("get pces.standby.key"));
   CHECK(guestMay("get pces.standby.cfg"));
+  CHECK(guestMay("get pces.bridge"));
 
   // Padding (encryption blocks), leading spaces and the companion prefix are allowed.
   CHECK(guestMay("get pces.reserve.hour", 11));
@@ -40,7 +41,8 @@ int main() {
   CHECK(!guestMay("set pces.reserve 50"));
   CHECK(!guestMay("set pces.standby off"));
   CHECK(!guestMay("pces.bridge.clear"));
-  CHECK(!guestMay("get pces.bridge"));
+  CHECK(!guestMay("pces.bridge.list"));
+  CHECK(!guestMay("set pces.bridge on"));
   CHECK(!guestMay("get pces.load"));
   CHECK(!guestMay("password secret"));
   CHECK(!guestMay("reboot"));

@@ -115,6 +115,8 @@ again from the next adverts. The settings themselves are saved.
 
 ## CLI Full Command Set
 
+A guest login (no admin password) may run `get pces.bridge` and gets the same reply; the other commands need admin.
+
 | Command | |
 |---|---|
 | `get pces.bridge` | the switch, the limits, the counts and the number of marked hops |

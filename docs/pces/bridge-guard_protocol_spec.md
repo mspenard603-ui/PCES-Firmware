@@ -141,7 +141,7 @@ start messaging them.
 | `set pces.bridge on\|off` | off | both rules |
 | `set pces.bridge.reach <km>` | 400 | one long link |
 | `set pces.bridge.link <km>` | 150 | each further link |
-| `get pces.bridge` | | `> on reach=400 link=150 far_adverts=N dropped=N marked=N` (counts since the restart or `pces.bridge.clear`); `(no position set: inactive)` without a position, `(local table full: not marking)` while that holds |
+| `get pces.bridge` (guests too) | | `> on reach=400 link=150 far_adverts=N dropped=N marked=N` (counts since the restart or `pces.bridge.clear`); `(no position set: inactive)` without a position, `(local table full: not marking)` while that holds |
 | `pces.bridge.list` | | the marked hops, newest first: `HHHH o=N d=N 3h` (far origins, floods dropped, hours since the last far advert) |
 | `pces.bridge.clear` | | forget every marked hop and the counts |
 

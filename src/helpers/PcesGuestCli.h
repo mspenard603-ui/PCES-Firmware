@@ -2,7 +2,7 @@
 
 // PCES read-only commands for guests. A client logged in without admin rights may send the CLI
 // commands listed here (the airtime reserve's settings and counters, the persistent sources, the
-// standby state) and gets the same reply an admin would. Every other command from a guest is
+// standby state, the bridge guard's switch and counts) and gets the same reply an admin would. Every other command from a guest is
 // ignored, as stock firmware ignores all of them.
 //
 // Plain C++ without Arduino, so it can be tested on a host (test/pces/test_guestcli.cpp).
