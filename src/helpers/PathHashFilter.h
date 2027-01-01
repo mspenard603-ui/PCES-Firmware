@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// pces.minhash: floods whose path hash size (1, 2 or 3 bytes per hop, chosen by the sender's companion
+// minhash: floods whose path hash size (1, 2 or 3 bytes per hop, chosen by the sender's companion
 // with path.hash.mode; relays keep it) is below the minimum are not relayed. 1, the default, relays
 // every flood. Direct packets name their relays and are never filtered by it.
 //

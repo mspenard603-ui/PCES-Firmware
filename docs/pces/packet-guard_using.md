@@ -10,9 +10,9 @@ such copies.
 
 The packet guard has two checks. Each one is `off`, `count` (counts, drops nothing) or `on` (counts and drops):
 
-1. **Tail guard** (`pces.tail`): a flood that matches one already seen in everything but its last two bytes
+1. **Tail guard** (`phycrcfix.tail`): a flood that matches one already seen in everything but its last two bytes
    is not relayed. Works for messages, channel chat, requests, path returns: anything encrypted.
-2. **Channel check** (`pces.chan`): a channel message on Public, or on a hashtag channel you list, whose
+2. **Channel check** (`phycrcfix.chan`): a channel message on Public, or on a hashtag channel you list, whose
    checksum fails but whose text still reads, is not relayed. It also catches damage inside the message,
    and it makes sure the tail guard never drops the good copy of such a message.
 
@@ -20,21 +20,23 @@ Both send nothing on air and never touch direct packets. Both are **off by defau
 
 The full specification, with the data behind it: [`packet-guard_protocol_spec.md`](packet-guard_protocol_spec.md).
 
+On v1.1.9 the commands were `pces.tail` and `pces.chan`; those names still work on later versions.
+
 ## 1. Start By Counting
 
 ```
-set pces.tail count
+set phycrcfix.tail count
 OK
-set pces.chan count
+set phycrcfix.chan count
 OK
 ```
 
 Leave it a day, then look:
 
 ```
-get pces.tail
+get phycrcfix.tail
 > count matched=412 dropped=0 from: F7C3 120, 2F2B 41, 33 17
-get pces.chan
+get phycrcfix.chan
 > count checked=1830 damaged=63 dropped=0 other=9 from: F7C3 20, 2F2B 9
 ```
 
@@ -53,13 +55,13 @@ or its own radio may be the source (long wires to the radio module, a noisy supp
 ## 2. Turn It On
 
 ```
-set pces.tail on
+set phycrcfix.tail on
 OK
-set pces.chan on
+set phycrcfix.chan on
 OK
 ```
 
-The settings are saved and survive a reboot. `set pces.tail off` and `set pces.chan off` turn them off again.
+The settings are saved and survive a reboot. `set phycrcfix.tail off` and `set phycrcfix.chan off` turn them off again.
 While either is `on`, the repeater's adverts carry bit `0x0040` in the PCES marker.
 
 ## 3. Choose the Channels
@@ -67,13 +69,13 @@ While either is `on`, the repeater's adverts carry bit `0x0040` in the PCES mark
 Public is always checked. Add the hashtag channels busy on your mesh, up to 7:
 
 ```
-set pces.chan.tags test,nhmesh,ma-mesh
+set phycrcfix.chan.tags test,nhmesh,ma-mesh
 OK - Public + 3
-get pces.chan.tags
+get phycrcfix.chan.tags
 > Public,test,nhmesh,ma-mesh
 ```
 
-Names are letters, digits and `-`, with or without the `#`. `set pces.chan.tags none` goes back to Public only.
+Names are letters, digits and `-`, with or without the `#`. `set phycrcfix.chan.tags none` goes back to Public only.
 Only channels whose key everyone can work out from the name (hashtag channels) can be listed: a private channel's
 key never leaves its members, and the repeater doesn't need it.
 
@@ -92,14 +94,14 @@ and the good one passes.
 
 | Command | |
 |---|---|
-| `get pces.tail` | mode and counts |
-| `set pces.tail off\|count\|on` | the tail guard (default off) |
-| `pces.tail.clear` | forget the remembered packets and the counts |
-| `get pces.chan` | mode and counts |
-| `set pces.chan off\|count\|on` | the channel check (default off) |
-| `get pces.chan.tags` | the channels checked |
-| `set pces.chan.tags <names>\|none` | the hashtag channels to check besides Public |
-| `pces.chan.clear` | forget the counts |
+| `get phycrcfix.tail` | mode and counts |
+| `set phycrcfix.tail off\|count\|on` | the tail guard (default off) |
+| `phycrcfix.tail.clear` | forget the remembered packets and the counts |
+| `get phycrcfix.chan` | mode and counts |
+| `set phycrcfix.chan off\|count\|on` | the channel check (default off) |
+| `get phycrcfix.chan.tags` | the channels checked |
+| `set phycrcfix.chan.tags <names>\|none` | the hashtag channels to check besides Public |
+| `phycrcfix.chan.clear` | forget the counts |
 
 A guest login may run the three `get` commands; the others need admin. The counts are kept in memory only: a
 reboot starts them again.

@@ -1,7 +1,7 @@
 #pragma once
 
 // Packet guard: floods damaged on the air are not relayed. Two checks, each off, count or on
-// (pces.tail, pces.chan); off by default.
+// (phycrcfix.tail, phycrcfix.chan); off by default.
 //
 // The damage (MeshCore issue #4040): one or two flipped bits in the last one or two payload bytes,
 // which the LoRa payload CRC lets through because those bytes are XORed into it. The damaged copy
@@ -16,7 +16,7 @@
 // bytes. The caller computes the key (SHA-256, not available on a host) and passes it in.
 //
 // Channel check: a group text on a channel whose key this repeater knows (Public, and the hashtag
-// channels set with pces.chan.tags) whose MAC fails is damaged, provided its earlier AES blocks
+// channels set with phycrcfix.chan.tags) whose MAC fails is damaged, provided its earlier AES blocks
 // decrypt to believable text. MeshCore encrypts with AES-128-ECB, block by block, so damage in the
 // last block leaves the others readable; a packet of another channel that shares the 1-byte channel
 // hash decrypts to noise instead, and is left alone. The caller does the MAC and decryption.
@@ -43,7 +43,7 @@ enum GuardMode : uint8_t {
 #define CHAN_GUARD_MAX      8      // Public plus 7 hashtag channels
 #define CHAN_NAME_MAX       24     // "#name", with its terminating zero
 #define CHAN_SECRET_BYTES   32     // a channel secret as the MAC uses it: 16 bytes, zero-padded to 32
-#define CHAN_TAGS_MAX       120    // the longest pces.chan.tags list kept
+#define CHAN_TAGS_MAX       120    // the longest phycrcfix.chan.tags list kept
 #define CHAN_BLOCK          16     // AES block
 #define CHAN_TEXT_START     5      // group text plaintext: timestamp (4), flags (1), then "sender: text"
 #define CHAN_TIME_MIN       1600000000UL   // 2020-09: an earlier timestamp isn't a real message
@@ -145,7 +145,7 @@ public:
   // The channels with this hash, at most *max*, into *found*; how many.
   int withHash(uint8_t hash, const GuardChannel** found, int max) const;
 
-  // The hashtag list as set ("test,nhmesh"), kept for pces.chan.tags and the preferences file.
+  // The hashtag list as set ("test,nhmesh"), kept for phycrcfix.chan.tags and the preferences file.
   const char* tags() const { return _tags; }
   // Splits "test, #nhmesh,ma-mesh" into "#test", "#nhmesh", "#ma-mesh" (lower case; letters, digits
   // and '-' only, as MeshCore's hashtag channels). Stores the cleaned list; the number of names, or

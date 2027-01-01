@@ -1,6 +1,6 @@
 #pragma once
 
-// The repeater's seen-table: the stock one (SimpleMeshTables) plus the tail guard (pces.tail,
+// The repeater's seen-table: the stock one (SimpleMeshTables) plus the tail guard (phycrcfix.tail,
 // helpers/PacketGuard.h). A flood the stock check hasn't seen, but whose payload matches a seen one in
 // everything but its last two bytes, is a copy damaged on the air (MeshCore issue #4040); with the
 // guard on it counts as seen, so it is neither relayed nor handled here.

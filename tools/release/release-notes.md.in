@@ -155,18 +155,18 @@ How to use it: [docs/pces/standby_using.md](https://github.com/mspenard603-ui/PC
 
 Now and then a packet arrives with a bit or two flipped in its last one or two bytes that the radio's CRC misses (MeshCore issue #4040). Its packet hash is new, so every repeater floods it again, though nobody can read it. On one New Hampshire station's log 8 % of a week's floods were such copies, with twice the hops of the original and mostly a loop. Two checks, each `off` (default), `count` (counts only) or `on`:
 
-1. **Tail guard** (`pces.tail`): a flood matching one already seen in all but its last two bytes is not relayed (encrypted types, 16 bytes or more).
-2. **Channel check** (`pces.chan`): a channel message on Public, or a hashtag channel you list, whose MAC fails but whose text still decrypts readably is not relayed. It also catches damage inside the message.
+1. **Tail guard** (`phycrcfix.tail`): a flood matching one already seen in all but its last two bytes is not relayed (encrypted types, 16 bytes or more).
+2. **Channel check** (`phycrcfix.chan`): a channel message on Public, or a hashtag channel you list, whose MAC fails but whose text still decrypts readably is not relayed. It also catches damage inside the message.
 
 Replayed on a week of recorded channel traffic, the channel check called 378 floods damaged and none of the 6,234 good ones. The tail guard's one cost: when the damaged copy arrives first, the good one is dropped (2 cases in 352 at that station); the channel check removes that for the channels it knows. Start with `count`.
 
 | Commands | |
 |---|---|
-| `get pces.tail` | `> on matched=N dropped=N from: F7C3 12, 2F2B 5` (the neighbors the damaged copies came from) |
-| `set pces.tail off\|count\|on` | The tail guard (default off) |
-| `get pces.chan` | `> on checked=N damaged=N dropped=N other=N from: ...` |
-| `set pces.chan off\|count\|on` | The channel check (default off) |
-| `set pces.chan.tags <names>\|none` / `get pces.chan.tags` | Up to 7 hashtag channels checked besides Public |
+| `get phycrcfix.tail` | `> on matched=N dropped=N from: F7C3 12, 2F2B 5` (the neighbors the damaged copies came from) |
+| `set phycrcfix.tail off\|count\|on` | The tail guard (default off) |
+| `get phycrcfix.chan` | `> on checked=N damaged=N dropped=N other=N from: ...` |
+| `set phycrcfix.chan off\|count\|on` | The channel check (default off) |
+| `set phycrcfix.chan.tags <names>\|none` / `get phycrcfix.chan.tags` | Up to 7 hashtag channels checked besides Public |
 
 A guest login may run the three `get` commands. While either check is `on`, adverts carry marker bit `0x0040`.
 
@@ -175,8 +175,9 @@ Specification: [docs/pces/packet-guard_protocol_spec.md](https://github.com/mspe
 
 ## New For This Release
 
-- **Path hash size filter, `pces.minhash`.** `set pces.minhash 2` stops the repeater relaying floods whose sender uses 1-byte path hashes (`3`: only 3-byte ones are relayed; `1`, the default, relays every flood). The size is the sender companion's `path.hash.mode`, which relays keep, so on a mesh that has moved to 2-byte paths this drops the 1-byte traffic that loop detection can't tell apart. The cost: every sender still on the companion default (1-byte) loses this repeater for everything, channel messages, DMs, ACKs and adverts. Direct packets are never filtered. `get pces.minhash` shows the setting and the floods dropped since the restart or `clear stats`; guests may run it.
+- **Path hash size filter, `minhash`.** `set minhash 2` stops the repeater relaying floods whose sender uses 1-byte path hashes (`3`: only 3-byte ones are relayed; `1`, the default, relays every flood). The size is the sender companion's `path.hash.mode`, which relays keep, so on a mesh that has moved to 2-byte paths this drops the 1-byte traffic that loop detection can't tell apart. The cost: every sender still on the companion default (1-byte) loses this repeater for everything, channel messages, DMs, ACKs and adverts. Direct packets are never filtered. `get minhash` shows the setting and the floods dropped since the restart or `clear stats`; guests may run it.
 - **Packet guard** (above): floods damaged on the air are not relayed again. Off by default.
+- **Renamed commands.** `pces.minhash` is now `minhash`, and the packet guard's `pces.tail` and `pces.chan` (with `.tags` and `.clear`) are now `phycrcfix.tail` and `phycrcfix.chan`: they aren't part of PCES's own operation. The v1.1.9 names still work.
 - **Read-only PCES commands for guests.** A guest login may run the airtime reserve's `get` commands (settings, counters, the busiest and the persistent sources) the standby's (`get pces.standby`, `.cfg`, `.key`) and the bridge guard's switch and counts (`get pces.bridge`). Every other command from a guest is ignored, as before.
 - **Station G3: new partition table, one USB flash needed.** The G3 build now has two 2.5 MB app slots in place of the stock table's 1.25 MB. The image had grown to 97 % of a slot, so updates over the mesh no longer fit beside it (every G3 delta of v1.1.6 and v1.1.7 was skipped as too big); now about 1.3 MB is free. Flash this release's `-merged.bin` over USB once on every G3, at 0x0 **without erase**: the identity and settings stay, as the filesystem doesn't move. An update over the mesh or Wi-Fi keeps the table a G3 already has, so until that USB flash only small deltas fit (about 32 KB).
 - `ota status` (ESP32) shows the size of the slot an update is staged in, `slots: A/B <KB>`, and on a G3 still running the old table, `old table (USB -merged.bin: 2560 KB)`.
@@ -190,7 +191,7 @@ This projects LoRa-OTA support is based on the work of vk496 found in MeshCore P
 
 ## All PCES Firmware Specific CLI Commands
 
-Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin; the `get pces.reserve…`, `get pces.standby…`, `get pces.bridge`, `get pces.minhash`, `get pces.tail` and `get pces.chan…` commands also for a guest login). Every stock command works as before.
+Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin; the `get pces.reserve…`, `get pces.standby…`, `get pces.bridge`, `get minhash`, `get phycrcfix.tail` and `get phycrcfix.chan…` commands also for a guest login). Every stock command works as before.
 
 | Command | What it does |
 |---|---|
@@ -210,12 +211,12 @@ Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin; the `
 | `get pces.bridge` / `set pces.bridge on\|off` | Bridge guard on or off (default off) |
 | `set pces.bridge.reach <km>` / `set pces.bridge.link <km>` | Bridge guard distance limits (defaults 400, 150) |
 | `pces.bridge.list` / `pces.bridge.clear` | The hops marked as bridged; forget them |
-| `get pces.tail` / `set pces.tail off\|count\|on` / `pces.tail.clear` | Tail guard: floods matching one seen in all but their last two bytes (default off) |
-| `get pces.chan` / `set pces.chan off\|count\|on` / `pces.chan.clear` | Channel check: damaged channel messages on known channels (default off) |
-| `get pces.chan.tags` / `set pces.chan.tags <names>\|none` | The hashtag channels the channel check knows besides Public |
+| `get phycrcfix.tail` / `set phycrcfix.tail off\|count\|on` / `phycrcfix.tail.clear` | Tail guard: floods matching one seen in all but their last two bytes (default off) |
+| `get phycrcfix.chan` / `set phycrcfix.chan off\|count\|on` / `phycrcfix.chan.clear` | Channel check: damaged channel messages on known channels (default off) |
+| `get phycrcfix.chan.tags` / `set phycrcfix.chan.tags <names>\|none` | The hashtag channels the channel check knows besides Public |
 | `get pces.standby` / `set pces.standby <key>\|off` | Standby repeater: the primary to back up, or off (default off) |
 | `get pces.standby.cfg` / `set pces.standby.<floods\|ratio\|margin\|advert\|recover\|window\|floods_n> <value>` | Standby settings |
-| `get pces.minhash` / `set pces.minhash 1\|2\|3` | The smallest path hash size relayed in floods (default 1, every flood); `get` also counts the floods dropped |
+| `get minhash` / `set minhash 1\|2\|3` | The smallest path hash size relayed in floods (default 1, every flood); `get` also counts the floods dropped |
 | `get txled` / `set txled on\|off` | The TX LED on or off (SenseCAP Solar; default on) |
 | `get pces.ota` / `set pces.ota on\|off` | Firmware updates over the mesh on or off (default off) |
 | `ota status` | The staged update, the boot state and the installer |

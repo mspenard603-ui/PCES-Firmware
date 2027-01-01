@@ -1,4 +1,4 @@
-// Host test for src/helpers/PathHashFilter (pces.minhash).
+// Host test for src/helpers/PathHashFilter (minhash).
 //   g++ -std=c++17 -I src/helpers -o /tmp/tf test/pces/test_pathhashfilter.cpp src/helpers/PathHashFilter.cpp && /tmp/tf
 #include "PathHashFilter.h"
 #include <stdio.h>

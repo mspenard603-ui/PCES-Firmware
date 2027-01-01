@@ -36,7 +36,7 @@ What one station (tank, Manchester NH, 910.525 MHz, 62.5 kHz, SF7) recorded in t
 - **No single culprit:** counting the first hop past the point where a damaged copy's path leaves its
   original's, no repeater accounts for more than about 5 %.
 
-## Check 1: the tail guard (`pces.tail`)
+## Check 1: the tail guard (`phycrcfix.tail`)
 
 A second seen-table, kept beside the stock one (`PcesMeshTables`, a `SimpleMeshTables`). Its key is the first 8
 bytes of SHA-256 over
@@ -59,17 +59,17 @@ that is, everything but the last two payload bytes: the two the CRC can miss.
 - The table has 160 entries, as many as the stock one (`MAX_PACKET_HASHES`), so a key lasts as long as a stock hash.
   1,280 bytes of RAM.
 - Counts: matches, dropped, and the last hops that brought the most damaged copies (8 kept), in
-  `get pces.tail`. In RAM only.
+  `get phycrcfix.tail`. In RAM only.
 
 **The one cost.** When the damaged copy reaches a repeater before the intact one, the repeater relays the damaged
 copy and then drops the intact one, where stock firmware relays both. Damage happens on one link, after the
 original has gone ahead, so this is rare: at tank the intact copy came first in 350 of the 352 pairs it could tell
 apart. The channel check (below) removes the case for the channels it knows.
 
-## Check 2: the channel check (`pces.chan`)
+## Check 2: the channel check (`phycrcfix.chan`)
 
 For group texts on channels whose key the repeater knows: Public (its key is well known), and up to 7 hashtag
-channels set with `pces.chan.tags` (key: the first 16 bytes of SHA-256 of `#name`). A channel's hash byte is the
+channels set with `phycrcfix.chan.tags` (key: the first 16 bytes of SHA-256 of `#name`). A channel's hash byte is the
 first byte of SHA-256 of its key.
 
 A group text is `channel hash (1) | MAC (2) | AES-128-ECB ciphertext`; the MAC is the first 2 bytes of
@@ -102,7 +102,7 @@ The check runs in `allowPacketForward`, before the standby, bridge guard and air
 doesn't use the reserve's budget. Cost: one HMAC-SHA256 per known channel with the hash byte, and one AES
 decryption of all but the last block when the MAC fails.
 
-Counts: checked, damaged, dropped, other, and the last hops of the damaged ones, in `get pces.chan`. In RAM only.
+Counts: checked, damaged, dropped, other, and the last hops of the damaged ones, in `get phycrcfix.chan`. In RAM only.
 
 ## Replay on recorded traffic
 
@@ -125,16 +125,16 @@ had the right MAC: the station heard the damaged copy first. None of the 6,234 g
 
 | Command | |
 |---|---|
-| `get pces.tail` | `> on matched=N dropped=N from: F7C3 12, 2F2B 5` |
-| `set pces.tail off\|count\|on` | default off |
-| `pces.tail.clear` | forget the keys and counts |
-| `get pces.chan` | `> on checked=N damaged=N dropped=N other=N from: ...` |
-| `set pces.chan off\|count\|on` | default off |
-| `get pces.chan.tags` | `> Public,test,nhmesh` |
-| `set pces.chan.tags <names>\|none` | up to 7 hashtag channels, comma-separated, letters, digits and '-' |
-| `pces.chan.clear` | forget the counts |
+| `get phycrcfix.tail` | `> on matched=N dropped=N from: F7C3 12, 2F2B 5` |
+| `set phycrcfix.tail off\|count\|on` | default off |
+| `phycrcfix.tail.clear` | forget the keys and counts |
+| `get phycrcfix.chan` | `> on checked=N damaged=N dropped=N other=N from: ...` |
+| `set phycrcfix.chan off\|count\|on` | default off |
+| `get phycrcfix.chan.tags` | `> Public,test,nhmesh` |
+| `set phycrcfix.chan.tags <names>\|none` | up to 7 hashtag channels, comma-separated, letters, digits and '-' |
+| `phycrcfix.chan.clear` | forget the counts |
 
-The three `get` commands are open to a guest login. The modes are saved in `/pces_ls` (bytes 58 and 59: 0 off,
+In v1.1.9 the commands were named `pces.tail` and `pces.chan…`; a repeater still accepts those names. The three `get` commands are open to a guest login. The modes are saved in `/pces_ls` (bytes 58 and 59: 0 off,
 1 count, 2 on; a shorter file reads as off), the hashtag list in `/pces_ch`.
 
 Advert marker: bit `0x0040` of the PCES feature (`0xC5xx`) is set while either check is `on`.
@@ -143,6 +143,6 @@ Advert marker: bit `0x0040` of the PCES feature (`0xC5xx`) is set while either c
 
 - **A hop-by-hop integrity check** (a CRC-32 every relay verifies, as the issue suggests) would stop the damage
   everywhere, also in the body. It changes the packet format for every node, so it is for MeshCore, not PCES.
-- **Per-neighbor counts in link stats** (request 0x1C), like the echo counts: `get pces.tail` and `get pces.chan`
+- **Per-neighbor counts in link stats** (request 0x1C), like the echo counts: `get phycrcfix.tail` and `get phycrcfix.chan`
   already list the last hops that bring the most damaged copies.
 - The tail keys aren't saved across a reboot (the stock hashes are, on ESP32).

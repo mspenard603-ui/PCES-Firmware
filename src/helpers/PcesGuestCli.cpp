@@ -1,5 +1,7 @@
 #include "PcesGuestCli.h"
 
+#include "CommandRenames.h"
+
 #include <string.h>
 
 static const int CLI_HEADER_BYTES = 5;      // timestamp (4) and flags (1)
@@ -20,10 +22,10 @@ static const char* const GUEST_COMMANDS[] = {
   "get pces.standby.key",
   "get pces.standby.cfg",
   "get pces.bridge",
-  "get pces.minhash",
-  "get pces.tail",
-  "get pces.chan",
-  "get pces.chan.tags",
+  "get minhash",
+  "get phycrcfix.tail",
+  "get phycrcfix.chan",
+  "get phycrcfix.chan.tags",
 };
 
 bool pcesGuestMayRun(const uint8_t* data, int len) {
@@ -46,6 +48,10 @@ bool pcesGuestMayRun(const uint8_t* data, int len) {
   if (strlen(text) > 4 && text[2] == '|') {
     text += PREFIX_BYTES;
   }
+
+  // Old names of renamed commands are let through as their new ones (the handler renames them too).
+  char renamed[COMMAND_MAX + 24];
+  text = renamedCommand(text, renamed, sizeof(renamed));
 
   int count = sizeof(GUEST_COMMANDS) / sizeof(GUEST_COMMANDS[0]);
   for (int i = 0; i < count; i++) {

@@ -65,10 +65,11 @@
 #define PCES_FEAT1_LOAD            0x0008 // answers channel-load requests
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_FEAT1_STANDBY         0x0020 // a standby repeater, now standing by (relaying no floods)
-#define PCES_FEAT1_GUARD           0x0040 // the packet guard drops damaged floods (pces.tail or pces.chan on)
+#define PCES_FEAT1_GUARD           0x0040 // the packet guard drops damaged floods (phycrcfix.tail or phycrcfix.chan on)
 #define PCES_PREF_FILE             "/pces_ls"
 #define PCES_PREF_BYTES            59     // see loadLinkStatsPref
-#define GUARD_CHAN_FILE            "/pces_ch"   // pces.chan.tags: the hashtag channels the channel check knows
+#define COMMAND_RENAME_MAX         176    // a renamed command, rewritten (the longest CLI text is 160)
+#define GUARD_CHAN_FILE            "/pces_ch"   // phycrcfix.chan.tags: the hashtag channels the channel check knows
 #define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
@@ -480,7 +481,7 @@ void MyMesh::loadLinkStatsPref() {
   // it holds back, window s, ratio %, N, margin dB + 100, advert hours, recovery minutes (16-bit).
   // A 0 in window, ratio, N, margin or recovery reads as its default.
   // Bytes 25 to 56: the primary's full public key once pinned (all zero, or a shorter file: not pinned).
-  // Byte 57: pces.minhash, the smallest path hash size relayed (0 or a shorter file: 1, off).
+  // Byte 57: minhash, the smallest path hash size relayed (0 or a shorter file: 1, off).
   // Bytes 58 and 59: the packet guard's tail check and channel check (0 off, 1 count, 2 on; default off).
   uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
                                  0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
@@ -586,9 +587,9 @@ void MyMesh::saveLinkStatsPref() {
   }
 }
 
-// ---- Packet guard (pces.tail, pces.chan; docs/pces/packet-guard_protocol_spec.md) ---------------
+// ---- Packet guard (phycrcfix.tail, phycrcfix.chan; docs/pces/packet-guard_protocol_spec.md) ---------------
 
-// The channel check's channels: Public, then the hashtag channels in pces.chan.tags, whose secret is
+// The channel check's channels: Public, then the hashtag channels in phycrcfix.chan.tags, whose secret is
 // the first 16 bytes of SHA-256("#name"). A channel's hash is the first byte of SHA-256 of its secret.
 void MyMesh::setGuardChannels(char names[][CHAN_NAME_MAX], int n) {
   chan_guard.clearChannels();
@@ -683,12 +684,12 @@ ChannelVerdict MyMesh::checkGroupText(const mesh::Packet* packet) {
   return CHAN_FOREIGN;
 }
 
-// The pces.tail and pces.chan commands. False when *command* is none of them.
+// The phycrcfix.tail and phycrcfix.chan commands. False when *command* is none of them.
 bool MyMesh::handleGuardCommand(const char* command, char* reply) {
   TailGuard& tail = pcesTables()->tail();
   GuardMode mode;
 
-  if (strcmp(command, "get pces.tail") == 0) {
+  if (strcmp(command, "get phycrcfix.tail") == 0) {
     int pos = sprintf(reply, "> %s matched=%lu dropped=%lu", guardModeName(tail.mode()),
                       (unsigned long)tail.matches(), (unsigned long)tail.dropped());
     if (tail.matches() > 0) {
@@ -697,8 +698,8 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
     }
     return true;
   }
-  if (memcmp(command, "set pces.tail ", 14) == 0) {
-    if (parseGuardMode(&command[14], &mode)) {
+  if (memcmp(command, "set phycrcfix.tail ", 19) == 0) {
+    if (parseGuardMode(&command[19], &mode)) {
       tail.setMode(mode);
       saveLinkStatsPref();
       strcpy(reply, "OK");
@@ -707,12 +708,12 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
     }
     return true;
   }
-  if (strcmp(command, "pces.tail.clear") == 0) {
+  if (strcmp(command, "phycrcfix.tail.clear") == 0) {
     tail.clear();
     strcpy(reply, "OK - keys and counts forgotten");
     return true;
   }
-  if (strcmp(command, "get pces.chan") == 0) {
+  if (strcmp(command, "get phycrcfix.chan") == 0) {
     int pos = sprintf(reply, "> %s checked=%lu damaged=%lu dropped=%lu other=%lu", guardModeName(chan_guard.mode()),
                       (unsigned long)chan_guard.checked(), (unsigned long)chan_guard.damaged(),
                       (unsigned long)chan_guard.dropped(), (unsigned long)chan_guard.foreign());
@@ -722,8 +723,8 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
     }
     return true;
   }
-  if (memcmp(command, "set pces.chan ", 14) == 0) {
-    if (parseGuardMode(&command[14], &mode)) {
+  if (memcmp(command, "set phycrcfix.chan ", 19) == 0) {
+    if (parseGuardMode(&command[19], &mode)) {
       chan_guard.setMode(mode);
       saveLinkStatsPref();
       strcpy(reply, "OK");
@@ -732,7 +733,7 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
     }
     return true;
   }
-  if (strcmp(command, "get pces.chan.tags") == 0) {
+  if (strcmp(command, "get phycrcfix.chan.tags") == 0) {
     if (chan_guard.tags()[0]) {
       sprintf(reply, "> Public,%s", chan_guard.tags());
     } else {
@@ -740,8 +741,8 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
     }
     return true;
   }
-  if (memcmp(command, "set pces.chan.tags ", 19) == 0) {
-    const char* list = &command[19];
+  if (memcmp(command, "set phycrcfix.chan.tags ", 24) == 0) {
+    const char* list = &command[24];
     if (strcmp(list, "none") == 0) {
       list = "";
     }
@@ -756,7 +757,7 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
     }
     return true;
   }
-  if (strcmp(command, "pces.chan.clear") == 0) {
+  if (strcmp(command, "phycrcfix.chan.clear") == 0) {
     chan_guard.clearCounts();
     strcpy(reply, "OK - counts forgotten");
     return true;
@@ -1258,13 +1259,13 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
     MESH_DEBUG_PRINTLN("allowPacketForward: unknown transport code, or wildcard not allowed for FLOOD packet");
     return false;
   }
-  // pces.minhash: a flood whose sender chose a smaller path hash size than the minimum is not relayed.
+  // minhash: a flood whose sender chose a smaller path hash size than the minimum is not relayed.
   // Direct packets name their relays and are never filtered.
   if (packet->isRouteFlood() && min_hash.blocks(packet->getPathHashSize())) {
-    MESH_DEBUG_PRINTLN("allowPacketForward: path hash size under pces.minhash");
+    MESH_DEBUG_PRINTLN("allowPacketForward: path hash size under minhash");
     return false;
   }
-  // Channel check (pces.chan): a group text on a known channel whose MAC fails but whose text reads is
+  // Channel check (phycrcfix.chan): a group text on a known channel whose MAC fails but whose text reads is
   // a copy damaged on the air. Its tail key is let go, so the intact copy isn't taken for its twin.
   if (packet->isRouteFlood() && chan_guard.mode() != GUARD_OFF) {
     ChannelVerdict verdict = checkGroupText(packet);
@@ -2376,7 +2377,7 @@ void MyMesh::clearStats() {
   airtime_reserve.clearCounters();   // pces.reserve.stats
   reserve_hour_held = 0;             // pces.reserve.hour's held count (the hour itself is kept)
   standby.clearCounters();           // pces.standby's relayed / missed / held / changes
-  min_hash.clearCounters();          // pces.minhash dropped
+  min_hash.clearCounters();          // minhash dropped
 }
 
 // get pces.standby: state, why and for how long, the relay ratio now / baseline, the margin, the last
@@ -2457,6 +2458,10 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     command += 3;
   }
 
+  // Commands renamed since a release (CommandRenames.h) still answer to their old names.
+  char renamed[COMMAND_RENAME_MAX];
+  command = (char*)renamedCommand(command, renamed, sizeof(renamed));
+
   // handle ACL related commands
   if (memcmp(command, "setperm ", 8) == 0) {   // format:  setperm {pubkey-hex} {permissions-int8}
     char* hex = &command[8];
@@ -2536,10 +2541,10 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     } else {
       strcpy(reply, "Err - on or off");
     }
-  } else if (strcmp(command, "get pces.minhash") == 0) {
+  } else if (strcmp(command, "get minhash") == 0) {
     min_hash.format(reply, PCES_CLI_REPLY_MAX);
-  } else if (memcmp(command, "set pces.minhash ", 17) == 0) {
-    int min_size = atoi(&command[17]);
+  } else if (memcmp(command, "set minhash ", 12) == 0) {
+    int min_size = atoi(&command[12]);
     if (min_size >= PATH_HASH_MIN_OFF && min_size <= PATH_HASH_MIN_MAX && min_hash.setMin((uint8_t)min_size)) {
       saveLinkStatsPref();
       min_hash.format(reply, PCES_CLI_REPLY_MAX);
@@ -2547,7 +2552,7 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       strcpy(reply, "Err - 1 (off), 2 or 3: the smallest path hash size relayed");
     }
   } else if (handleGuardCommand(command, reply)) {
-    // pces.tail and pces.chan: answered in handleGuardCommand
+    // phycrcfix.tail and phycrcfix.chan: answered in handleGuardCommand
   } else if (strcmp(command, "get pces.bridge") == 0) {
     uint32_t now = getRTCClock()->getCurrentTime();
     bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);

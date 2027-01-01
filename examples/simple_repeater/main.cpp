@@ -14,7 +14,7 @@
 #endif
 
 StdRNG fast_rng;
-PcesMeshTables tables;   // the stock seen-table plus the tail guard (pces.tail)
+PcesMeshTables tables;   // the stock seen-table plus the tail guard (phycrcfix.tail)
 
 MyMesh the_mesh(board, radio_driver, *new ArduinoMillis(), fast_rng, rtc_clock, tables);
 

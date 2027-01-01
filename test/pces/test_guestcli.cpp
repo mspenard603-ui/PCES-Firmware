@@ -1,5 +1,5 @@
 // Host test for src/helpers/PcesGuestCli (guests may run the PCES read-only commands).
-//   g++ -std=c++17 -I src/helpers -o /tmp/tg test/pces/test_guestcli.cpp src/helpers/PcesGuestCli.cpp && /tmp/tg
+//   g++ -std=c++17 -I src/helpers -o /tmp/tg test/pces/test_guestcli.cpp src/helpers/PcesGuestCli.cpp src/helpers/CommandRenames.cpp && /tmp/tg
 #include "PcesGuestCli.h"
 #include <stdio.h>
 #include <string.h>
@@ -31,11 +31,16 @@ int main() {
   CHECK(guestMay("get pces.standby.key"));
   CHECK(guestMay("get pces.standby.cfg"));
   CHECK(guestMay("get pces.bridge"));
+  CHECK(guestMay("get minhash"));
+  CHECK(!guestMay("set minhash 2"));
+  CHECK(guestMay("get phycrcfix.tail"));
+  CHECK(guestMay("get phycrcfix.chan"));
+  CHECK(guestMay("get phycrcfix.chan.tags"));
+  // The names these had in v1.1.9 still work.
   CHECK(guestMay("get pces.minhash"));
-  CHECK(!guestMay("set pces.minhash 2"));
   CHECK(guestMay("get pces.tail"));
-  CHECK(guestMay("get pces.chan"));
   CHECK(guestMay("get pces.chan.tags"));
+  CHECK(guestMay("a1|get pces.chan"));
 
   // Padding (encryption blocks), leading spaces and the companion prefix are allowed.
   CHECK(guestMay("get pces.reserve.hour", 11));
@@ -48,9 +53,11 @@ int main() {
   CHECK(!guestMay("pces.bridge.clear"));
   CHECK(!guestMay("pces.bridge.list"));
   CHECK(!guestMay("set pces.bridge on"));
+  CHECK(!guestMay("set phycrcfix.tail on"));
+  CHECK(!guestMay("set phycrcfix.chan.tags test"));
+  CHECK(!guestMay("phycrcfix.tail.clear"));
   CHECK(!guestMay("set pces.tail on"));
-  CHECK(!guestMay("set pces.chan.tags test"));
-  CHECK(!guestMay("pces.tail.clear"));
+  CHECK(!guestMay("set pces.minhash 2"));
   CHECK(!guestMay("get pces.load"));
   CHECK(!guestMay("password secret"));
   CHECK(!guestMay("reboot"));

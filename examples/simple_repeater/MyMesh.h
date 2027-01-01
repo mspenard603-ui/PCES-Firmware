@@ -46,6 +46,7 @@
 #include <helpers/PcesGuestCli.h>
 #include <helpers/PacketGuard.h>
 #include "PcesMeshTables.h"
+#include <helpers/CommandRenames.h>
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>
@@ -137,9 +138,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   BridgeGuard bridge_guard;  // pces.bridge: floods bridged in from far away are not relayed (docs/pces/bridge-guard_protocol_spec.md)
   bool bridge_on;            // default off
   const mesh::Packet* bridge_far_advert;   // the advert onAdvertRecv just found far: not forwarded
-  PathHashFilter min_hash;   // pces.minhash: floods with smaller path hashes not relayed
+  PathHashFilter min_hash;   // minhash: floods with smaller path hashes not relayed
   PcesMeshTables* pces_tables;   // the tables passed in (main.cpp): the stock seen-table plus the tail guard
-  ChannelGuard chan_guard;   // pces.chan: damaged group texts on known channels aren't relayed (docs/pces/packet-guard_protocol_spec.md)
+  ChannelGuard chan_guard;   // phycrcfix.chan: damaged group texts on known channels aren't relayed (docs/pces/packet-guard_protocol_spec.md)
   StandbyWatch standby;      // pces.standby: floods relayed only when the primary fails (docs/pces/standby_protocol_spec.md)
   unsigned long next_standby_margin;   // millis of the next margin update from link stats
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
@@ -190,7 +191,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void watchStandby(const mesh::Packet* pkt);
   void updateStandbyMargin();
   void formatStandby(char* reply);
-  // Packet guard (pces.tail, pces.chan; docs/pces/packet-guard_protocol_spec.md)
+  // Packet guard (phycrcfix.tail, phycrcfix.chan; docs/pces/packet-guard_protocol_spec.md)
   PcesMeshTables* pcesTables() const { return pces_tables; }
   void loadGuardChannels();
   void saveGuardChannels();
