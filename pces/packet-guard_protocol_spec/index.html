@@ -1060,10 +1060,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-1-the-tail-guard-pcestail" class="md-nav__link">
+  <a href="#check-1-the-tail-guard-phycrcfixtail" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check 1: the tail guard (pces.tail)
+        Check 1: the tail guard (phycrcfix.tail)
       
     </span>
   </a>
@@ -1071,10 +1071,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-2-the-channel-check-pceschan" class="md-nav__link">
+  <a href="#check-2-the-channel-check-phycrcfixchan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check 2: the channel check (pces.chan)
+        Check 2: the channel check (phycrcfix.chan)
       
     </span>
   </a>
@@ -1252,10 +1252,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-1-the-tail-guard-pcestail" class="md-nav__link">
+  <a href="#check-1-the-tail-guard-phycrcfixtail" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check 1: the tail guard (pces.tail)
+        Check 1: the tail guard (phycrcfix.tail)
       
     </span>
   </a>
@@ -1263,10 +1263,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-2-the-channel-check-pceschan" class="md-nav__link">
+  <a href="#check-2-the-channel-check-phycrcfixchan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check 2: the channel check (pces.chan)
+        Check 2: the channel check (phycrcfix.chan)
       
     </span>
   </a>
@@ -1363,7 +1363,7 @@ Recipients reject it (its MAC or signature fails), so no wrong data is delivered
 <li><strong>No single culprit:</strong> counting the first hop past the point where a damaged copy's path leaves its
   original's, no repeater accounts for more than about 5 %.</li>
 </ul>
-<h2 id="check-1-the-tail-guard-pcestail">Check 1: the tail guard (<code>pces.tail</code>)</h2>
+<h2 id="check-1-the-tail-guard-phycrcfixtail">Check 1: the tail guard (<code>phycrcfix.tail</code>)</h2>
 <p>A second seen-table, kept beside the stock one (<code>PcesMeshTables</code>, a <code>SimpleMeshTables</code>). Its key is the first 8
 bytes of SHA-256 over</p>
 <pre><code>payload type (1 byte) | payload length (1 byte) | payload[0 .. length - 2)
@@ -1382,15 +1382,15 @@ bytes of SHA-256 over</p>
 <li>The table has 160 entries, as many as the stock one (<code>MAX_PACKET_HASHES</code>), so a key lasts as long as a stock hash.
   1,280 bytes of RAM.</li>
 <li>Counts: matches, dropped, and the last hops that brought the most damaged copies (8 kept), in
-  <code>get pces.tail</code>. In RAM only.</li>
+  <code>get phycrcfix.tail</code>. In RAM only.</li>
 </ul>
 <p><strong>The one cost.</strong> When the damaged copy reaches a repeater before the intact one, the repeater relays the damaged
 copy and then drops the intact one, where stock firmware relays both. Damage happens on one link, after the
 original has gone ahead, so this is rare: at tank the intact copy came first in 350 of the 352 pairs it could tell
 apart. The channel check (below) removes the case for the channels it knows.</p>
-<h2 id="check-2-the-channel-check-pceschan">Check 2: the channel check (<code>pces.chan</code>)</h2>
+<h2 id="check-2-the-channel-check-phycrcfixchan">Check 2: the channel check (<code>phycrcfix.chan</code>)</h2>
 <p>For group texts on channels whose key the repeater knows: Public (its key is well known), and up to 7 hashtag
-channels set with <code>pces.chan.tags</code> (key: the first 16 bytes of SHA-256 of <code>#name</code>). A channel's hash byte is the
+channels set with <code>phycrcfix.chan.tags</code> (key: the first 16 bytes of SHA-256 of <code>#name</code>). A channel's hash byte is the
 first byte of SHA-256 of its key.</p>
 <p>A group text is <code>channel hash (1) | MAC (2) | AES-128-ECB ciphertext</code>; the MAC is the first 2 bytes of
 HMAC-SHA256 over the ciphertext, keyed with the 16-byte secret zero-padded to 32. The plaintext is
@@ -1419,7 +1419,7 @@ its MAC is right.</p>
 <p>The check runs in <code>allowPacketForward</code>, before the standby, bridge guard and airtime reserve, so a damaged copy
 doesn't use the reserve's budget. Cost: one HMAC-SHA256 per known channel with the hash byte, and one AES
 decryption of all but the last block when the MAC fails.</p>
-<p>Counts: checked, damaged, dropped, other, and the last hops of the damaged ones, in <code>get pces.chan</code>. In RAM only.</p>
+<p>Counts: checked, damaged, dropped, other, and the last hops of the damaged ones, in <code>get phycrcfix.chan</code>. In RAM only.</p>
 <h2 id="replay-on-recorded-traffic">Replay on recorded traffic</h2>
 <p>The channel check's rule, run in Python on the 20,908 distinct flood group texts tank heard in the week, with Public
 and the hashtag channels #test, #nhmesh, #ma-mesh, #mesh, #ping and #bot:</p>
@@ -1463,47 +1463,47 @@ had the right MAC: the station heard the damaged copy first. None of the 6,234 g
 </thead>
 <tbody>
 <tr>
-<td><code>get pces.tail</code></td>
+<td><code>get phycrcfix.tail</code></td>
 <td><code>&gt; on matched=N dropped=N from: F7C3 12, 2F2B 5</code></td>
 </tr>
 <tr>
-<td><code>set pces.tail off\|count\|on</code></td>
+<td><code>set phycrcfix.tail off\|count\|on</code></td>
 <td>default off</td>
 </tr>
 <tr>
-<td><code>pces.tail.clear</code></td>
+<td><code>phycrcfix.tail.clear</code></td>
 <td>forget the keys and counts</td>
 </tr>
 <tr>
-<td><code>get pces.chan</code></td>
+<td><code>get phycrcfix.chan</code></td>
 <td><code>&gt; on checked=N damaged=N dropped=N other=N from: ...</code></td>
 </tr>
 <tr>
-<td><code>set pces.chan off\|count\|on</code></td>
+<td><code>set phycrcfix.chan off\|count\|on</code></td>
 <td>default off</td>
 </tr>
 <tr>
-<td><code>get pces.chan.tags</code></td>
+<td><code>get phycrcfix.chan.tags</code></td>
 <td><code>&gt; Public,test,nhmesh</code></td>
 </tr>
 <tr>
-<td><code>set pces.chan.tags &lt;names&gt;\|none</code></td>
+<td><code>set phycrcfix.chan.tags &lt;names&gt;\|none</code></td>
 <td>up to 7 hashtag channels, comma-separated, letters, digits and '-'</td>
 </tr>
 <tr>
-<td><code>pces.chan.clear</code></td>
+<td><code>phycrcfix.chan.clear</code></td>
 <td>forget the counts</td>
 </tr>
 </tbody>
 </table>
-<p>The three <code>get</code> commands are open to a guest login. The modes are saved in <code>/pces_ls</code> (bytes 58 and 59: 0 off,
+<p>In v1.1.9 the commands were named <code>pces.tail</code> and <code>pces.chan…</code>; a repeater still accepts those names. The three <code>get</code> commands are open to a guest login. The modes are saved in <code>/pces_ls</code> (bytes 58 and 59: 0 off,
 1 count, 2 on; a shorter file reads as off), the hashtag list in <code>/pces_ch</code>.</p>
 <p>Advert marker: bit <code>0x0040</code> of the PCES feature (<code>0xC5xx</code>) is set while either check is <code>on</code>.</p>
 <h2 id="not-done">Not done</h2>
 <ul>
 <li><strong>A hop-by-hop integrity check</strong> (a CRC-32 every relay verifies, as the issue suggests) would stop the damage
   everywhere, also in the body. It changes the packet format for every node, so it is for MeshCore, not PCES.</li>
-<li><strong>Per-neighbor counts in link stats</strong> (request 0x1C), like the echo counts: <code>get pces.tail</code> and <code>get pces.chan</code>
+<li><strong>Per-neighbor counts in link stats</strong> (request 0x1C), like the echo counts: <code>get phycrcfix.tail</code> and <code>get phycrcfix.chan</code>
   already list the last hops that bring the most damaged copies.</li>
 <li>The tail keys aren't saved across a reboot (the stock hashes are, on ESP32).</li>
 </ul>

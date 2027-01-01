@@ -1340,24 +1340,25 @@ read it: it is pure wasted airtime. On one New Hampshire station's log, 8 % of t
 such copies.</p>
 <p>The packet guard has two checks. Each one is <code>off</code>, <code>count</code> (counts, drops nothing) or <code>on</code> (counts and drops):</p>
 <ol>
-<li><strong>Tail guard</strong> (<code>pces.tail</code>): a flood that matches one already seen in everything but its last two bytes
+<li><strong>Tail guard</strong> (<code>phycrcfix.tail</code>): a flood that matches one already seen in everything but its last two bytes
    is not relayed. Works for messages, channel chat, requests, path returns: anything encrypted.</li>
-<li><strong>Channel check</strong> (<code>pces.chan</code>): a channel message on Public, or on a hashtag channel you list, whose
+<li><strong>Channel check</strong> (<code>phycrcfix.chan</code>): a channel message on Public, or on a hashtag channel you list, whose
    checksum fails but whose text still reads, is not relayed. It also catches damage inside the message,
    and it makes sure the tail guard never drops the good copy of such a message.</li>
 </ol>
 <p>Both send nothing on air and never touch direct packets. Both are <strong>off by default</strong>.</p>
 <p>The full specification, with the data behind it: <a href="../packet-guard_protocol_spec/"><code>packet-guard_protocol_spec.md</code></a>.</p>
+<p>On v1.1.9 the commands were <code>pces.tail</code> and <code>pces.chan</code>; those names still work on later versions.</p>
 <h2 id="1-start-by-counting">1. Start By Counting</h2>
-<pre><code>set pces.tail count
+<pre><code>set phycrcfix.tail count
 OK
-set pces.chan count
+set phycrcfix.chan count
 OK
 </code></pre>
 <p>Leave it a day, then look:</p>
-<pre><code>get pces.tail
+<pre><code>get phycrcfix.tail
 &gt; count matched=412 dropped=0 from: F7C3 120, 2F2B 41, 33 17
-get pces.chan
+get phycrcfix.chan
 &gt; count checked=1830 damaged=63 dropped=0 other=9 from: F7C3 20, 2F2B 9
 </code></pre>
 <table>
@@ -1397,21 +1398,21 @@ get pces.chan
 <p>A neighbor far ahead of the others in <code>from:</code> is worth a look: it may be passing on damage from a weak link,
 or its own radio may be the source (long wires to the radio module, a noisy supply, a modified antenna connector).</p>
 <h2 id="2-turn-it-on">2. Turn It On</h2>
-<pre><code>set pces.tail on
+<pre><code>set phycrcfix.tail on
 OK
-set pces.chan on
+set phycrcfix.chan on
 OK
 </code></pre>
-<p>The settings are saved and survive a reboot. <code>set pces.tail off</code> and <code>set pces.chan off</code> turn them off again.
+<p>The settings are saved and survive a reboot. <code>set phycrcfix.tail off</code> and <code>set phycrcfix.chan off</code> turn them off again.
 While either is <code>on</code>, the repeater's adverts carry bit <code>0x0040</code> in the PCES marker.</p>
 <h2 id="3-choose-the-channels">3. Choose the Channels</h2>
 <p>Public is always checked. Add the hashtag channels busy on your mesh, up to 7:</p>
-<pre><code>set pces.chan.tags test,nhmesh,ma-mesh
+<pre><code>set phycrcfix.chan.tags test,nhmesh,ma-mesh
 OK - Public + 3
-get pces.chan.tags
+get phycrcfix.chan.tags
 &gt; Public,test,nhmesh,ma-mesh
 </code></pre>
-<p>Names are letters, digits and <code>-</code>, with or without the <code>#</code>. <code>set pces.chan.tags none</code> goes back to Public only.
+<p>Names are letters, digits and <code>-</code>, with or without the <code>#</code>. <code>set phycrcfix.chan.tags none</code> goes back to Public only.
 Only channels whose key everyone can work out from the name (hashtag channels) can be listed: a private channel's
 key never leaves its members, and the repeater doesn't need it.</p>
 <h2 id="4-what-it-can-cost">4. What It Can Cost</h2>
@@ -1432,35 +1433,35 @@ and the good one passes.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>get pces.tail</code></td>
+<td><code>get phycrcfix.tail</code></td>
 <td>mode and counts</td>
 </tr>
 <tr>
-<td><code>set pces.tail off\|count\|on</code></td>
+<td><code>set phycrcfix.tail off\|count\|on</code></td>
 <td>the tail guard (default off)</td>
 </tr>
 <tr>
-<td><code>pces.tail.clear</code></td>
+<td><code>phycrcfix.tail.clear</code></td>
 <td>forget the remembered packets and the counts</td>
 </tr>
 <tr>
-<td><code>get pces.chan</code></td>
+<td><code>get phycrcfix.chan</code></td>
 <td>mode and counts</td>
 </tr>
 <tr>
-<td><code>set pces.chan off\|count\|on</code></td>
+<td><code>set phycrcfix.chan off\|count\|on</code></td>
 <td>the channel check (default off)</td>
 </tr>
 <tr>
-<td><code>get pces.chan.tags</code></td>
+<td><code>get phycrcfix.chan.tags</code></td>
 <td>the channels checked</td>
 </tr>
 <tr>
-<td><code>set pces.chan.tags &lt;names&gt;\|none</code></td>
+<td><code>set phycrcfix.chan.tags &lt;names&gt;\|none</code></td>
 <td>the hashtag channels to check besides Public</td>
 </tr>
 <tr>
-<td><code>pces.chan.clear</code></td>
+<td><code>phycrcfix.chan.clear</code></td>
 <td>forget the counts</td>
 </tr>
 </tbody>
