@@ -134,7 +134,7 @@ had the right MAC: the station heard the damaged copy first. None of the 6,234 g
 | `set phycrcfix.chan.tags <names>\|none` | up to 7 hashtag channels, comma-separated, letters, digits and '-' |
 | `phycrcfix.chan.clear` | forget the counts |
 
-In v1.1.9 the commands were named `pces.tail` and `pces.chan…`; a repeater still accepts those names. The three `get` commands are open to a guest login. The modes are saved in `/pces_ls` (bytes 58 and 59: 0 off,
+The three `get` commands are open to a guest login. The modes are saved in `/pces_ls` (bytes 58 and 59: 0 off,
 1 count, 2 on; a shorter file reads as off), the hashtag list in `/pces_ch`.
 
 Advert marker: bit `0x0040` of the PCES feature (`0xC5xx`) is set while either check is `on`.

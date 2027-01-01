@@ -68,7 +68,6 @@
 #define PCES_FEAT1_GUARD           0x0040 // the packet guard drops damaged floods (phycrcfix.tail or phycrcfix.chan on)
 #define PCES_PREF_FILE             "/pces_ls"
 #define PCES_PREF_BYTES            59     // see loadLinkStatsPref
-#define COMMAND_RENAME_MAX         176    // a renamed command, rewritten (the longest CLI text is 160)
 #define GUARD_CHAN_FILE            "/pces_ch"   // phycrcfix.chan.tags: the hashtag channels the channel check knows
 #define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
@@ -2457,10 +2456,6 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     reply += 3;
     command += 3;
   }
-
-  // Commands renamed since a release (CommandRenames.h) still answer to their old names.
-  char renamed[COMMAND_RENAME_MAX];
-  command = (char*)renamedCommand(command, renamed, sizeof(renamed));
 
   // handle ACL related commands
   if (memcmp(command, "setperm ", 8) == 0) {   // format:  setperm {pubkey-hex} {permissions-int8}

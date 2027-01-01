@@ -20,8 +20,6 @@ Both send nothing on air and never touch direct packets. Both are **off by defau
 
 The full specification, with the data behind it: [`packet-guard_protocol_spec.md`](packet-guard_protocol_spec.md).
 
-On v1.1.9 the commands were `pces.tail` and `pces.chan`; those names still work on later versions.
-
 ## 1. Start By Counting
 
 ```

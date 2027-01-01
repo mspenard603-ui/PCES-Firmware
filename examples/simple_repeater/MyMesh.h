@@ -46,7 +46,6 @@
 #include <helpers/PcesGuestCli.h>
 #include <helpers/PacketGuard.h>
 #include "PcesMeshTables.h"
-#include <helpers/CommandRenames.h>
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
   #include <helpers/ota/OtaApply.h>
