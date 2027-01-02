@@ -821,6 +821,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../flood-prune_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flood pruning: repeaters that skip floods a neighbor already delivered
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../link-stats_protocol_spec/" class="md-nav__link">
         
   
@@ -1346,7 +1374,8 @@ such copies.</p>
    checksum fails but whose text still reads, is not relayed. It also catches damage inside the message,
    and it makes sure the tail guard never drops the good copy of such a message.</li>
 </ol>
-<p>Both send nothing on air and never touch direct packets. Both are <strong>off by default</strong>.</p>
+<p>Both send nothing on air and never touch direct packets. Both are <strong>on by default</strong> (from v1.1.10). To watch
+first without dropping anything, set them to <code>count</code> as below.</p>
 <p>The full specification, with the data behind it: <a href="../packet-guard_protocol_spec/"><code>packet-guard_protocol_spec.md</code></a>.</p>
 <h2 id="1-start-by-counting">1. Start By Counting</h2>
 <pre><code>set phycrcfix.tail count
@@ -1437,7 +1466,7 @@ and the good one passes.</p>
 </tr>
 <tr>
 <td><code>set phycrcfix.tail off\|count\|on</code></td>
-<td>the tail guard (default off)</td>
+<td>the tail guard (default on)</td>
 </tr>
 <tr>
 <td><code>phycrcfix.tail.clear</code></td>
@@ -1449,7 +1478,7 @@ and the good one passes.</p>
 </tr>
 <tr>
 <td><code>set phycrcfix.chan off\|count\|on</code></td>
-<td>the channel check (default off)</td>
+<td>the channel check (default on)</td>
 </tr>
 <tr>
 <td><code>get phycrcfix.chan.tags</code></td>

@@ -968,6 +968,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#8a-prune-list-0x1f-pces-firmware-asks-a-pces-server-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8a. Prune list 0x1F (PCES firmware asks a PCES server) provisional
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#9-requester-rules-all-pces-requests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1097,6 +1108,34 @@
     
   
     Bridge Guard - Stopping MQTT Bridged Floods on a Repeater
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flood-prune_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flood pruning: repeaters that skip floods a neighbor already delivered
   
 
     
@@ -1651,6 +1690,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#8a-prune-list-0x1f-pces-firmware-asks-a-pces-server-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8a. Prune list 0x1F (PCES firmware asks a PCES server) provisional
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#9-requester-rules-all-pces-requests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1841,8 +1891,8 @@ forward an advert on its signature and hop rules only.</p>
 </tr>
 <tr>
 <td><code>0x0080</code></td>
-<td>free</td>
-<td></td>
+<td>PCES firmware: flood pruning on and its list in force (<code>prune</code>, v1.1.10, a test)</td>
+<td><code>get prune</code>, <code>get prune.from</code>, guest CLI</td>
 </tr>
 </tbody>
 </table>
@@ -2383,6 +2433,35 @@ path, never flooded. Admin login only.</p>
 <li>Advert marker bit <code>0x0010</code>.</li>
 </ul>
 <p>This section changes until the design is built.</p>
+<h2 id="8a-prune-list-0x1f-pces-firmware-asks-a-pces-server-provisional">8a. Prune list <code>0x1F</code> (PCES firmware asks a PCES server) <em>provisional</em></h2>
+<p>A PCES firmware repeater with flood pruning on (<code>prune count</code> or <code>on</code>, v1.1.10) asks a PCES server
+which of its neighbors' floods it needn't relay. This is the one request that goes from a repeater
+to a server.</p>
+<ul>
+<li><strong>Which server:</strong> the first advert the repeater hears, with a valid signature, whose marker has bit
+  <code>0x0002</code>. Its full public key is pinned and kept; <code>prune.server.clear</code> forgets it.</li>
+<li><strong>Route:</strong> the server's advert path as heard runs from the server to the repeater. Reversed, it is
+  the route for the request. Direct only, never flooded.</li>
+</ul>
+<p>Request: <code>ANON_REQ</code> to the server's repeater identity. Plaintext after MeshCore's 4-byte timestamp (a
+random tag here):</p>
+<pre><code>[0x1F][reply path length byte][reply path][version = 1][op = 0x06]
+</code></pre>
+<p>The reply path is the advert's path as heard, with its length byte (hash size - 1 in the top 2 bits,
+hops in the low 6), as the firmware's own anonymous requests carry it.</p>
+<p>Answer: a <code>RESPONSE</code>, direct along the reply path:</p>
+<pre><code>[tag u32][version = 1][op = 0x06][status u8][hash size u8][count u8][count x hash size bytes][signature 64]
+</code></pre>
+<ul>
+<li><strong>Status 0:</strong> the list, the neighbors whose floods the repeater needn't relay (count may be 0).
+  Any other status (section 4.3: 8 no link data, 9 unsupported) means no list.</li>
+<li><strong>Signature:</strong> the server identity's Ed25519 signature over the requester's 32-byte public key
+  followed by the answer from its tag up to the signature. It holds for this repeater and this
+  request only. The repeater takes an answer only when it checks with the pinned key, and only for
+  the request it is waiting for (120 s).</li>
+<li><strong>Rates:</strong> the first request 2 minutes after the repeater has a route, then every 12 hours; a missed
+  answer is asked again after 1 hour, doubling up to 12.</li>
+</ul>
 <h2 id="9-requester-rules-all-pces-requests">9. Requester rules (all PCES requests)</h2>
 <ul>
 <li>Ask only nodes whose marker has the matching bit (section 3), or that answered before.</li>
@@ -2393,7 +2472,8 @@ path, never flooded. Admin login only.</p>
 <li>load: at most once an hour per repeater;</li>
 <li>Commsol: at most 6 firmware requests an hour in all;</li>
 <li>PCES server: at most 5 a minute per client;</li>
-<li>exchange: a few requests an hour in all (Commsol: 6), direct only (section 4.6).</li>
+<li>exchange: a few requests an hour in all (Commsol: 6), direct only (section 4.6);</li>
+<li>prune list (<code>0x1F</code>): every 12 hours per repeater, direct only (section 8a).</li>
 <li>Time out like any MeshCore request: a node that doesn't know a request type never replies.</li>
 </ul>
 <h2 id="10-version-history">10. Version history</h2>
@@ -2444,6 +2524,10 @@ path, never flooded. Admin login only.</p>
 <tr>
 <td>2026-12-25</td>
 <td>link stats <code>0x1C</code>: echo counts after the entries (flags bit 2), still version 1</td>
+</tr>
+<tr>
+<td>2027-01-01</td>
+<td>marker bit <code>0x80</code> flood pruning; prune list <code>0x1F</code> (section 8a)</td>
 </tr>
 </tbody>
 </table>

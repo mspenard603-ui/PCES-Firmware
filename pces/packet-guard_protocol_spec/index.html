@@ -821,6 +821,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../flood-prune_protocol_spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flood pruning: repeaters that skip floods a neighbor already delivered
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../link-stats_protocol_spec/" class="md-nav__link">
         
   
@@ -1335,7 +1363,7 @@
 <p>Status: built 2026-12-31 in PCES-Firmware (<code>src/helpers/PacketGuard.{h,cpp}</code>, the seen-table
 <code>examples/simple_repeater/PcesMeshTables.h</code>, hooks in <code>examples/simple_repeater/MyMesh.cpp</code>, host test
 <code>test/pces/test_packetguard.cpp</code>), not yet on a device or in a release. Both checks were replayed on a
-week of recorded traffic (below). Off by default. Nothing in it depends on PCES, so it could go to
+week of recorded traffic (below). On by default since v1.1.10 (Mike 2027-01-01). Nothing in it depends on PCES, so it could go to
 MeshCore upstream unchanged.</p>
 <p>For operators: <a href="../packet-guard_using/"><code>packet-guard_using.md</code></a>.</p>
 <h2 id="the-problem">The problem</h2>
@@ -1468,7 +1496,7 @@ had the right MAC: the station heard the damaged copy first. None of the 6,234 g
 </tr>
 <tr>
 <td><code>set phycrcfix.tail off\|count\|on</code></td>
-<td>default off</td>
+<td>default on</td>
 </tr>
 <tr>
 <td><code>phycrcfix.tail.clear</code></td>
@@ -1480,7 +1508,7 @@ had the right MAC: the station heard the damaged copy first. None of the 6,234 g
 </tr>
 <tr>
 <td><code>set phycrcfix.chan off\|count\|on</code></td>
-<td>default off</td>
+<td>default on</td>
 </tr>
 <tr>
 <td><code>get phycrcfix.chan.tags</code></td>
