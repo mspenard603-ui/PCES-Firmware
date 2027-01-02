@@ -926,6 +926,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#purge-on-hear-v1111" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purge on hear (v1.1.11)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lapse" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1331,6 +1342,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#purge-on-hear-v1111" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purge on hear (v1.1.11)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lapse" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1396,7 +1418,7 @@
 <h1 id="flood-pruning-repeaters-that-skip-floods-a-neighbor-already-delivered">Flood pruning: repeaters that skip floods a neighbor already delivered</h1>
 <p>Status: built 2027-01-01 in PCES-Firmware (<code>src/helpers/FloodPrune.{h,cpp}</code> and <code>PruneServer.{h,cpp}</code>,
 hooks in <code>examples/simple_repeater/MyMesh.cpp</code>, host tests <code>test/pces/test_floodprune.cpp</code> and
-<code>test_pruneserver.cpp</code>) for v1.1.10, as a test. Not yet on a device. Off by default. The list is worked out
+<code>test_pruneserver.cpp</code>) for v1.1.10, as a test; purge on hear added for v1.1.11. Not yet on a device. Off by default. The list is worked out
 by a PCES server (Commsol: Repeaters &gt; PCES &gt; Flood pruning), which the repeater asks by itself; an admin
 can also set it by hand.</p>
 <h2 id="the-idea">The idea</h2>
@@ -1457,8 +1479,31 @@ password needed on the server's side, no login):</p>
   least the entry's length (2 or 3 bytes) and the last hop starts with it. Floods with 1-byte path hashes
   never match.</li>
 <li><code>count</code>: matches are counted, per entry and in all, and the flood is relayed. <code>on</code>: also not relayed.</li>
-<li>The first copy decides: later copies are already dropped as seen.</li>
+<li>The first copy decides whether the relay is queued: later copies are dropped as seen.</li>
 </ul>
+<h3 id="purge-on-hear-v1111">Purge on hear (v1.1.11)</h3>
+<p>A relay, once queued, waits a random delay (0 to 5 x airtime x <code>txdelay</code>). Stock MeshCore sends it even
+when another repeater's copy of the same flood is heard meanwhile: the copy is found seen and dropped, the
+queued relay is left alone. Two repeaters that hear a flood both relay it, whichever goes first.</p>
+<p>With the list in force, a copy heard whose last hop matches an entry, while this repeater's own relay of
+the same flood is still queued, drops that relay as well (<code>on</code>; <code>count</code> counts it). The entry means that
+neighbor's transmission reaches everyone this repeater serves, so it makes no difference whether its copy
+came first or while the relay waited.</p>
+<ul>
+<li>Checked in <code>onRecvPacket</code>, before the copy is found seen. With the stock rx delay off (<code>rx_delay_base</code> 0,
+  the default) that is the moment it arrives.</li>
+<li>A queued packet is this repeater's relay when it is a flood whose path ends with this repeater's hash.
+  Floods it originates (empty path) are never dropped.</li>
+<li>Same flood: same payload type, length and bytes. A damaged copy doesn't match.</li>
+<li>Only a listed neighbor's copy, and only one actually heard. A listed neighbor that misses a flood, is held
+  by its airtime reserve or is down sends nothing, and the relay goes out as usual. So purging adds no risk
+  beyond the list's own (below): it drops only what the list's claim says is covered, and only once that
+  neighbor has sent it.</li>
+</ul>
+<p>Why: a co-located pair (a repeater beside a better-placed one that covers it) relays every flood both hear
+twice, and the sender's side hears both as echoes. The covering neighbor is on the list for its own floods;
+purging extends that to every flood it relays. Who goes first is random, so it applies about half the time
+between two equal repeaters; a larger <code>txdelay</code> on the covered repeater tilts that.</p>
 <h3 id="lapse">Lapse</h3>
 <p>The list stops pruning <code>prune.expire</code> hours after it was set (default 48, at most 720, 0 never). Setting the
 list again restarts it; changing the lapse doesn't. With a lapse, the repeater needs its clock: a list can't be
@@ -1476,7 +1521,7 @@ lapse later leaves it lapsed.</p>
 <tbody>
 <tr>
 <td><code>get prune</code></td>
-<td><code>&gt; on matched=N dropped=N hops=2 lapses in 31h from: 8806 12, A18A 3</code>; with the mode on but not pruning, <code>(inactive: no list / list lapsed / clock not set)</code></td>
+<td><code>&gt; on matched=N dropped=N queued=N purged=N hops=2 lapses in 31h from: 8806 12, A18A 3</code> (matched/dropped: first copies from a listed hop; queued/purged: listed hops' copies heard while the relay was queued; <code>from:</code> counts both); with the mode on but not pruning, <code>(inactive: no list / list lapsed / clock not set)</code></td>
 </tr>
 <tr>
 <td><code>set prune off\|count\|on</code></td>
