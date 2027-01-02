@@ -66,9 +66,14 @@
 #define PCES_FEAT1_OTA             0x0010 // answers firmware-update requests (0x1E, admin, direct only)
 #define PCES_FEAT1_STANDBY         0x0020 // a standby repeater, now standing by (relaying no floods)
 #define PCES_FEAT1_GUARD           0x0040 // the packet guard drops damaged floods (phycrcfix.tail or phycrcfix.chan on)
+#define PCES_FEAT1_PRUNE           0x0080 // flood pruning on and its list in force (prune)
 #define PCES_PREF_FILE             "/pces_ls"
 #define PCES_PREF_BYTES            59     // see loadLinkStatsPref
 #define GUARD_CHAN_FILE            "/pces_ch"   // phycrcfix.chan.tags: the hashtag channels the channel check knows
+#define PRUNE_FILE                 "/pces_pr"   // prune: mode, lapse, the list and when it was set
+#define PRUNE_SERVER_FILE          "/pces_ps"   // prune: the pinned PCES server's public key
+#define PRUNE_SERVER_PEER          -2           // matching_peer_indexes entry for the prune server
+#define PRUNE_REQUEST_MAX          96           // the request's plaintext: tag, type, route (64), version, op
 #define STANDBY_MARGIN_EVERY_MS    10000  // how often the standby reads the primary's margin from link stats
 #define PCES_CLI_REPLY_MAX         150    // longest CLI reply sent over the air
 #define PCES_MORE_LINE_ROOM        20     // room kept for the "more: linkstats N" line
@@ -481,9 +486,12 @@ void MyMesh::loadLinkStatsPref() {
   // A 0 in window, ratio, N, margin or recovery reads as its default.
   // Bytes 25 to 56: the primary's full public key once pinned (all zero, or a shorter file: not pinned).
   // Byte 57: minhash, the smallest path hash size relayed (0 or a shorter file: 1, off).
-  // Bytes 58 and 59: the packet guard's tail check and channel check (0 off, 1 count, 2 on; default off).
+  // Bytes 58 and 59: the packet guard's tail check and channel check (0 off, 1 count, 2 on; default on,
+  // Mike 2027-01-01: a file from before v1.1.9 is too short to hold them, so those repeaters start with both on).
   uint8_t v[PCES_PREF_BYTES] = { 1, 1, 0, 1, 0, 1, 1,
                                  0, BRIDGE_REACH_KM & 0xFF, BRIDGE_REACH_KM >> 8, BRIDGE_LINK_KM & 0xFF, BRIDGE_LINK_KM >> 8 };
+  v[57] = GUARD_ON;
+  v[58] = GUARD_ON;
   if (_fs->exists(PCES_PREF_FILE)) {
 #if defined(RP2040_PLATFORM)
     File f = _fs->open(PCES_PREF_FILE, "r");
@@ -764,6 +772,306 @@ bool MyMesh::handleGuardCommand(const char* command, char* reply) {
   return false;
 }
 
+// ---- Flood pruning (prune; docs/pces/flood-prune_protocol_spec.md) ------------------------------------
+
+void MyMesh::loadPrune() {
+  uint8_t saved[PRUNE_SAVED_MAX];
+  size_t len = 0;
+  if (_fs->exists(PRUNE_FILE)) {
+#if defined(RP2040_PLATFORM)
+    File f = _fs->open(PRUNE_FILE, "r");
+#else
+    File f = _fs->open(PRUNE_FILE);
+#endif
+    if (f) {
+      int n = f.read(saved, sizeof(saved));
+      if (n > 0) {
+        len = n;
+      }
+      f.close();
+    }
+  }
+  flood_prune.restore(saved, len);   // nothing saved, or a damaged file: off, no list
+
+  uint8_t key[PRUNE_SERVER_KEY_BYTES];
+  memset(key, 0, sizeof(key));
+  if (_fs->exists(PRUNE_SERVER_FILE)) {
+#if defined(RP2040_PLATFORM)
+    File f = _fs->open(PRUNE_SERVER_FILE, "r");
+#else
+    File f = _fs->open(PRUNE_SERVER_FILE);
+#endif
+    if (f) {
+      if (f.read(key, sizeof(key)) != (int)sizeof(key)) {
+        memset(key, 0, sizeof(key));   // a short file: none pinned
+      }
+      f.close();
+    }
+  }
+  prune_server.restoreKey(key);
+  if (prune_server.pinned()) {
+    pinnedPruneServer();
+  }
+}
+
+// The pinned server's key, or an empty file when none is pinned.
+void MyMesh::savePruneServer() {
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  _fs->remove(PRUNE_SERVER_FILE);
+  File f = _fs->open(PRUNE_SERVER_FILE, FILE_O_WRITE);
+#elif defined(RP2040_PLATFORM)
+  File f = _fs->open(PRUNE_SERVER_FILE, "w");
+#else
+  File f = _fs->open(PRUNE_SERVER_FILE, "w", true);
+#endif
+  if (f) {
+    if (prune_server.pinned()) {
+      f.write(prune_server.key(), PRUNE_SERVER_KEY_BYTES);
+    }
+    f.close();
+  }
+}
+
+// A server has been pinned (or restored): the secret its answers are encrypted with.
+void MyMesh::pinnedPruneServer() {
+  self_id.calcSharedSecret(prune_server_secret, prune_server.key());
+}
+
+// The prune list request: anonymous, direct along the route from the server's advert, never flooded.
+void MyMesh::sendPruneRequest() {
+  uint32_t tag;
+  getRNG()->random((uint8_t*)&tag, sizeof(tag));
+  uint8_t data[PRUNE_REQUEST_MAX];
+  size_t len = prune_server.buildRequest(data, sizeof(data), tag, millis());
+  if (len == 0) {
+    return;
+  }
+  mesh::Identity server(prune_server.key());
+  mesh::Packet* packet = createAnonDatagram(PAYLOAD_TYPE_ANON_REQ, self_id, server, prune_server_secret, data, len);
+  if (packet == NULL) {
+    return;
+  }
+  uint8_t route[PRUNE_SERVER_ROUTE_MAX];
+  uint8_t route_len = prune_server.routeToServer(route);
+  sendDirect(packet, route, route_len, 0);
+  MESH_DEBUG_PRINTLN("prune: list asked from the PCES server (%d hops)", (int)prune_server.routeHops());
+}
+
+// An answer from the pinned server: checked against the request, then its signature, then applied.
+void MyMesh::handlePruneAnswer(const uint8_t* plain, size_t len) {
+  PruneAnswer answer;
+  PruneAnswerResult result = prune_server.checkAnswer(plain, len, millis(), &answer);
+  if (result != PRUNE_ANSWER_OK) {
+    MESH_DEBUG_PRINTLN("prune: answer not taken (%d)", (int)result);
+    return;
+  }
+  // Signed over this repeater's public key and the answer from its tag up to the signature.
+  uint8_t message[PUB_KEY_SIZE + PRUNE_REQUEST_MAX];
+  if (answer.signed_len > PRUNE_REQUEST_MAX) {
+    prune_server.rejected();
+    return;
+  }
+  memcpy(message, self_id.pub_key, PUB_KEY_SIZE);
+  memcpy(&message[PUB_KEY_SIZE], plain, answer.signed_len);
+  mesh::Identity server(prune_server.key());
+  if (!server.verify(answer.signature, message, PUB_KEY_SIZE + answer.signed_len)) {
+    prune_server.rejected();
+    MESH_DEBUG_PRINTLN("prune: answer signature failed");
+    return;
+  }
+  // The list as prune.from text: any status but OK means none.
+  char text[PRUNE_LIST_TEXT_MAX];
+  text[0] = 0;
+  int pos = 0;
+  if (answer.status == PRUNE_STATUS_OK) {
+    for (int i = 0; i < answer.count; i++) {
+      if (i > 0) {
+        text[pos++] = ',';
+      }
+      for (int b = 0; b < answer.hash_size; b++) {
+        pos += sprintf(&text[pos], "%02X", answer.hashes[i * answer.hash_size + b]);
+      }
+    }
+  }
+  int set = flood_prune.setList(text, getRTCClock()->getCurrentTime());
+  if (set == PRUNE_SET_OK) {
+    savePrune();
+  }
+  prune_server.accepted(answer, millis());
+  MESH_DEBUG_PRINTLN("prune: list from the PCES server, %d hops (%d)", (int)answer.count, set);
+}
+
+// get prune.server: the pinned server, its route and the requests.
+void MyMesh::formatPruneServer(char* reply) {
+  if (!prune_server.pinned()) {
+    if (flood_prune.mode() == GUARD_OFF) {
+      strcpy(reply, "> none (listening only while prune is count or on)");
+    } else {
+      strcpy(reply, "> none yet (the first PCES server advert heard is pinned)");
+    }
+    return;
+  }
+  const uint8_t* key = prune_server.key();
+  int pos = sprintf(reply, "> %02X%02X%02X%02X", key[0], key[1], key[2], key[3]);
+  if (prune_server.hasRoute()) {
+    pos += sprintf(&reply[pos], " route=%d", (int)prune_server.routeHops());
+  } else {
+    pos += sprintf(&reply[pos], " route=none (waiting for its advert)");
+  }
+  pos += sprintf(&reply[pos], " asked=%lu answered=%lu bad=%lu", (unsigned long)prune_server.asked(),
+                 (unsigned long)prune_server.answered(), (unsigned long)prune_server.rejectedCount());
+  uint32_t now_ms = millis();
+  uint32_t age;
+  if (prune_server.lastAnswerAge(now_ms, &age)) {
+    pos += sprintf(&reply[pos], " last=%luh ago (%d hops)", (unsigned long)(age / 3600), (int)prune_server.lastCount());
+  }
+  if (prune_server.pending()) {
+    sprintf(&reply[pos], " waiting");
+  } else if (prune_server.hasRoute()) {
+    sprintf(&reply[pos], " next in %lum", (unsigned long)(prune_server.secondsToNext(now_ms) / 60));
+  }
+}
+
+void MyMesh::savePrune() {
+  uint8_t saved[PRUNE_SAVED_MAX];
+  size_t len = flood_prune.save(saved, sizeof(saved));
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  _fs->remove(PRUNE_FILE);
+  File f = _fs->open(PRUNE_FILE, FILE_O_WRITE);
+#elif defined(RP2040_PLATFORM)
+  File f = _fs->open(PRUNE_FILE, "w");
+#else
+  File f = _fs->open(PRUNE_FILE, "w", true);
+#endif
+  if (f) {
+    f.write(saved, len);
+    f.close();
+  }
+}
+
+// " (inactive: ...)" when pruning is switched on but not pruning, else "".
+static const char* pruneNote(PruneState state) {
+  if (state == PRUNE_NO_HOPS) {
+    return " (inactive: no list)";
+  }
+  if (state == PRUNE_EXPIRED) {
+    return " (inactive: list lapsed)";
+  }
+  if (state == PRUNE_CLOCK_NOT_SET) {
+    return " (inactive: clock not set)";
+  }
+  return "";
+}
+
+// The prune commands. False when *command* is none of them.
+bool MyMesh::handlePruneCommand(const char* command, char* reply) {
+  uint32_t now = getRTCClock()->getCurrentTime();
+  GuardMode mode;
+
+  if (strcmp(command, "get prune") == 0) {
+    int pos = sprintf(reply, "> %s matched=%lu dropped=%lu hops=%d", guardModeName(flood_prune.mode()),
+                      (unsigned long)flood_prune.matched(), (unsigned long)flood_prune.dropped(), flood_prune.count());
+    uint32_t left = flood_prune.secondsLeft(now);
+    if (left > 0) {
+      pos += sprintf(&reply[pos], " lapses in %luh", (unsigned long)((left + 3599) / 3600));
+    }
+    pos += sprintf(&reply[pos], "%s", pruneNote(flood_prune.state(now)));
+    if (flood_prune.matched() > 0) {
+      pos += sprintf(&reply[pos], " from: ");
+      flood_prune.formatCounts(&reply[pos], PCES_CLI_REPLY_MAX - pos);
+    }
+    return true;
+  }
+  if (memcmp(command, "set prune ", 10) == 0) {
+    if (parseGuardMode(&command[10], &mode)) {
+      bool was_off = flood_prune.mode() == GUARD_OFF;
+      flood_prune.setMode(mode);
+      if (was_off && mode != GUARD_OFF && prune_server.hasRoute()) {
+        prune_server.askSoon(millis());
+      }
+      savePrune();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Err - off, count or on");
+    }
+    return true;
+  }
+  if (strcmp(command, "get prune.from") == 0) {
+    int pos = sprintf(reply, "> ");
+    flood_prune.formatList(&reply[pos], PCES_CLI_REPLY_MAX - pos);
+    return true;
+  }
+  if (memcmp(command, "set prune.from ", 15) == 0) {
+    int result = flood_prune.setList(&command[15], now);
+    if (result == PRUNE_SET_BAD_LIST) {
+      sprintf(reply, "Err - up to %d 2- or 3-byte hashes in hex, comma-separated, or none", PRUNE_MAX_HOPS);
+    } else if (result == PRUNE_SET_NO_CLOCK) {
+      strcpy(reply, "Err - clock not set (set it, or prune.expire 0)");
+    } else {
+      savePrune();
+      if (flood_prune.count() == 0) {
+        strcpy(reply, "OK - no list");
+      } else if (flood_prune.expireHours() == 0) {
+        sprintf(reply, "OK - %d hops, no lapse", flood_prune.count());
+      } else {
+        sprintf(reply, "OK - %d hops, lapses in %uh", flood_prune.count(), (unsigned)flood_prune.expireHours());
+      }
+    }
+    return true;
+  }
+  if (strcmp(command, "get prune.expire") == 0) {
+    if (flood_prune.expireHours() == 0) {
+      strcpy(reply, "> 0 (never)");
+    } else {
+      sprintf(reply, "> %uh", (unsigned)flood_prune.expireHours());
+    }
+    return true;
+  }
+  if (memcmp(command, "set prune.expire ", 17) == 0) {
+    const char* text = &command[17];
+    bool digits = text[0] != 0;
+    for (const char* c = text; *c; c++) {
+      if (*c < '0' || *c > '9') {
+        digits = false;
+      }
+    }
+    if (digits && strlen(text) <= 4 && flood_prune.setExpireHours((uint16_t)atoi(text))) {
+      savePrune();
+      strcpy(reply, "OK");
+    } else {
+      sprintf(reply, "Err - 0 (never) to %d hours", PRUNE_EXPIRE_H_MAX);
+    }
+    return true;
+  }
+  if (strcmp(command, "prune.clear") == 0) {
+    flood_prune.clearCounts();
+    strcpy(reply, "OK - counts forgotten");
+    return true;
+  }
+  if (strcmp(command, "get prune.server") == 0) {
+    formatPruneServer(reply);
+    return true;
+  }
+  if (strcmp(command, "prune.server.clear") == 0) {
+    prune_server.forget();
+    savePruneServer();
+    strcpy(reply, "OK - the next PCES server advert heard is pinned");
+    return true;
+  }
+  if (strcmp(command, "prune.server.ask") == 0) {
+    if (!prune_server.pinned() || !prune_server.hasRoute()) {
+      strcpy(reply, "Err - no PCES server with a route yet");
+    } else if (flood_prune.mode() == GUARD_OFF) {
+      strcpy(reply, "Err - prune is off");
+    } else {
+      prune_server.askSoon(millis());
+      strcpy(reply, "OK - asking");
+    }
+    return true;
+  }
+  return false;
+}
+
 // Anonymous request 0x1D: channel load. Request data after the sub-type:
 //   {reply-path-len}{reply-path}{version = 1 or 2}
 // The answer is an 18-byte header and five 22-byte windows (1 min, 15 min, 1 h, 24 h, busiest
@@ -882,6 +1190,8 @@ uint16_t MyMesh::pcesFeat1() const {
 #endif
   if (!standby.active()) bits |= PCES_FEAT1_STANDBY;
   if (pcesTables()->tail().mode() == GUARD_ON || chan_guard.mode() == GUARD_ON) bits |= PCES_FEAT1_GUARD;
+  bool pruning = flood_prune.mode() == GUARD_ON && flood_prune.state(getRTCClock()->getCurrentTime()) == PRUNE_ACTIVE;
+  if (pruning) bits |= PCES_FEAT1_PRUNE;
   if (bits == 0) return 0;
   return PCES_FEAT1_FAMILY | bits;
 }
@@ -1288,6 +1598,15 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
     MESH_DEBUG_PRINTLN("allowPacketForward: standing by, the primary relays floods");
     return false;
   }
+  // Flood pruning (prune): a flood heard from a listed neighbor, which already reaches everyone this
+  // repeater would, is not relayed. Floods with an empty path and direct packets are never pruned.
+  if (packet->isRouteFlood() && flood_prune.mode() != GUARD_OFF) {
+    if (flood_prune.blocks(packet->path, packet->getPathHashCount(), packet->getPathHashSize(),
+                           getRTCClock()->getCurrentTime())) {
+      MESH_DEBUG_PRINTLN("allowPacketForward: flood from a neighbor that covers this repeater (pruned)");
+      return false;
+    }
+  }
   if (packet->isRouteFlood() && _prefs.loop_detect != LOOP_DETECT_OFF) {
     const uint8_t* maximums;
     if (_prefs.loop_detect == LOOP_DETECT_MINIMAL) {
@@ -1680,12 +1999,18 @@ int MyMesh::searchPeersByHash(const uint8_t *hash) {
       matching_peer_indexes[n++] = i; // store the INDEXES of matching contacts (for subsequent 'peer' methods)
     }
   }
+  // The pinned prune server answers from outside the ACL.
+  if (prune_server.pinned() && hash[0] == prune_server.key()[0]) {
+    matching_peer_indexes[n++] = PRUNE_SERVER_PEER;
+  }
   return n;
 }
 
 void MyMesh::getPeerSharedSecret(uint8_t *dest_secret, int peer_idx) {
   int i = matching_peer_indexes[peer_idx];
-  if (i >= 0 && i < acl.getNumClients()) {
+  if (i == PRUNE_SERVER_PEER) {
+    memcpy(dest_secret, prune_server_secret, PUB_KEY_SIZE);
+  } else if (i >= 0 && i < acl.getNumClients()) {
     // lookup pre-calculated shared_secret
     memcpy(dest_secret, acl.getClientByIdx(i)->shared_secret, PUB_KEY_SIZE);
   } else {
@@ -1711,6 +2036,20 @@ void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32
     uint32_t clock_now = getRTCClock()->getCurrentTime();
     if (standby.onAdvert(id.pub_key, direct, timestamp, clock_now, millis()) == STANDBY_ADVERT_PINNED) {
       saveLinkStatsPref();
+    }
+  }
+
+  // Flood pruning: while it is on, the first PCES server advert heard pins that server, and its
+  // adverts give the route to ask it over.
+  if (flood_prune.mode() != GUARD_OFF) {
+    AdvertDataParser marker(app_data, app_data_len);
+    if (marker.isValid()) {
+      PruneAdvertResult seen = prune_server.onAdvert(id.pub_key, marker.getFeat1(), packet->path,
+                                                     (uint8_t)packet->path_len, millis());
+      if (seen == PRUNE_ADVERT_PINNED) {
+        pinnedPruneServer();
+        savePruneServer();
+      }
     }
   }
 
@@ -1747,6 +2086,12 @@ void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32
 void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, const uint8_t *secret,
                             uint8_t *data, size_t len) {
   int i = matching_peer_indexes[sender_idx];
+  if (i == PRUNE_SERVER_PEER) {
+    if (type == PAYLOAD_TYPE_RESPONSE) {
+      handlePruneAnswer(data, len);
+    }
+    return;
+  }
   if (i < 0 || i >= acl.getNumClients()) { // get from our known_clients table (sender SHOULD already be known in this context)
     MESH_DEBUG_PRINTLN("onPeerDataRecv: invalid peer idx: %d", i);
     return;
@@ -1862,6 +2207,12 @@ bool MyMesh::onPeerPathRecv(mesh::Packet *packet, int sender_idx, const uint8_t 
                             uint8_t path_len, uint8_t extra_type, uint8_t *extra, uint8_t extra_len) {
   // TODO: prevent replay attacks
   int i = matching_peer_indexes[sender_idx];
+  if (i == PRUNE_SERVER_PEER) {
+    if (extra_type == PAYLOAD_TYPE_RESPONSE) {
+      handlePruneAnswer(extra, extra_len);
+    }
+    return false;
+  }
 
   if (i >= 0 && i < acl.getNumClients()) { // get from our known_clients table (sender SHOULD already be known in this context)
     MESH_DEBUG_PRINTLN("PATH to client, path_len=%d", (uint32_t)path_len);
@@ -2064,6 +2415,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   acl.load(_fs, self_id);
   loadLinkStatsPref();
   loadGuardChannels();
+  loadPrune();
   uint32_t standby_seed;
   getRNG()->random((uint8_t*)&standby_seed, sizeof(standby_seed));
   standby.seed(standby_seed);   // spreads the takeovers of several standbys apart
@@ -2548,6 +2900,8 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     }
   } else if (handleGuardCommand(command, reply)) {
     // phycrcfix.tail and phycrcfix.chan: answered in handleGuardCommand
+  } else if (handlePruneCommand(command, reply)) {
+    // prune: answered in handlePruneCommand
   } else if (strcmp(command, "get pces.bridge") == 0) {
     uint32_t now = getRTCClock()->getCurrentTime();
     bridge_guard.setHome(_prefs.node_lat, _prefs.node_lon);
@@ -2838,6 +3192,12 @@ void MyMesh::loop() {
   sampleLoad();   // PCES channel load (sampling only, nothing sent)
   airtime_reserve.update(millis(), getTotalAirTime(), getReceiveAirTime());
   source_fairness.update(millis());
+  if (flood_prune.mode() != GUARD_OFF) {
+    prune_server.tick(millis());
+    if (prune_server.due(millis())) {
+      sendPruneRequest();
+    }
+  }
   if (standby.isSet()) {
     if (millisHasNowPassed(next_standby_margin)) {
       updateStandbyMargin();

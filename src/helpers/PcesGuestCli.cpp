@@ -7,7 +7,7 @@ static const int COMMAND_MAX = 160;         // the longest command text looked a
 static const int PREFIX_BYTES = 3;          // the companion's "xx|" prefix
 
 // Read-only, so a guest learns how the repeater shares airtime, what the standby and the bridge guard
-// are doing, and which path hash sizes it relays, but changes nothing.
+// are doing, which path hash sizes it relays and which neighbors' floods it prunes, but changes nothing.
 static const char* const GUEST_COMMANDS[] = {
   "get pces.reserve",
   "get pces.reserve.fair",
@@ -24,6 +24,10 @@ static const char* const GUEST_COMMANDS[] = {
   "get phycrcfix.tail",
   "get phycrcfix.chan",
   "get phycrcfix.chan.tags",
+  "get prune",
+  "get prune.from",
+  "get prune.expire",
+  "get prune.server",
 };
 
 bool pcesGuestMayRun(const uint8_t* data, int len) {

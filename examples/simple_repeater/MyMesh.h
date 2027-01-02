@@ -45,6 +45,8 @@
 #include <helpers/PathHashFilter.h>
 #include <helpers/PcesGuestCli.h>
 #include <helpers/PacketGuard.h>
+#include <helpers/FloodPrune.h>
+#include <helpers/PruneServer.h>
 #include "PcesMeshTables.h"
 #if defined(PCES_OTA)
   #include <helpers/ota/PcesOta.h>
@@ -140,6 +142,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   PathHashFilter min_hash;   // minhash: floods with smaller path hashes not relayed
   PcesMeshTables* pces_tables;   // the tables passed in (main.cpp): the stock seen-table plus the tail guard
   ChannelGuard chan_guard;   // phycrcfix.chan: damaged group texts on known channels aren't relayed (docs/pces/packet-guard_protocol_spec.md)
+  FloodPrune flood_prune;   // prune: floods from listed neighbors aren't relayed (docs/pces/flood-prune_protocol_spec.md)
+  PruneServer prune_server;  // the PCES server the prune list is asked from (the first one heard)
+  uint8_t prune_server_secret[PUB_KEY_SIZE];   // shared with the pinned server, for its answers
   StandbyWatch standby;      // pces.standby: floods relayed only when the primary fails (docs/pces/standby_protocol_spec.md)
   unsigned long next_standby_margin;   // millis of the next margin update from link stats
   bool tx_led_switchable;    // false on boards without setTxLedEnabled()
@@ -171,7 +176,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   float pending_bw;
   uint8_t pending_sf;
   uint8_t pending_cr;
-  int  matching_peer_indexes[MAX_CLIENTS];
+  int  matching_peer_indexes[MAX_CLIENTS + 1];   // + the prune server (PRUNE_SERVER_PEER)
 #if defined(WITH_RS232_BRIDGE)
   RS232Bridge bridge;
 #elif defined(WITH_ESPNOW_BRIDGE)
@@ -197,6 +202,14 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void setGuardChannels(char names[][CHAN_NAME_MAX], int n);
   ChannelVerdict checkGroupText(const mesh::Packet* packet);
   bool handleGuardCommand(const char* command, char* reply);
+  void loadPrune();
+  void savePrune();
+  void savePruneServer();
+  void pinnedPruneServer();
+  void sendPruneRequest();
+  void handlePruneAnswer(const uint8_t* plain, size_t len);
+  void formatPruneServer(char* reply);
+  bool handlePruneCommand(const char* command, char* reply);
   void formatLinkStats(char* reply, int offset, bool serial);
   uint8_t handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len);
   void sampleLoad();

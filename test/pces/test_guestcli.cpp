@@ -36,6 +36,10 @@ int main() {
   CHECK(guestMay("get phycrcfix.tail"));
   CHECK(guestMay("get phycrcfix.chan"));
   CHECK(guestMay("get phycrcfix.chan.tags"));
+  CHECK(guestMay("get prune"));
+  CHECK(guestMay("get prune.from"));
+  CHECK(guestMay("get prune.expire"));
+  CHECK(guestMay("get prune.server"));
 
   // Padding (encryption blocks), leading spaces and the companion prefix are allowed.
   CHECK(guestMay("get pces.reserve.hour", 11));
@@ -51,6 +55,11 @@ int main() {
   CHECK(!guestMay("set phycrcfix.tail on"));
   CHECK(!guestMay("set phycrcfix.chan.tags test"));
   CHECK(!guestMay("phycrcfix.tail.clear"));
+  CHECK(!guestMay("set prune on"));
+  CHECK(!guestMay("set prune.from 8806"));
+  CHECK(!guestMay("prune.clear"));
+  CHECK(!guestMay("prune.server.clear"));
+  CHECK(!guestMay("prune.server.ask"));
   CHECK(!guestMay("get pces.load"));
   CHECK(!guestMay("password secret"));
   CHECK(!guestMay("reboot"));

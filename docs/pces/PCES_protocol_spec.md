@@ -60,7 +60,7 @@ forward an advert on its signature and hop rules only.
 | `0x0010` | PCES firmware: firmware update on | request `0x1E` (section 8) |
 | `0x0020` | a PCES server offering the link-data exchange | request `0xC5`, ops `0x04`–`0x05` (section 4.6) |
 | `0x0040` | PCES firmware: packet guard dropping damaged floods (`phycrcfix.tail` or `phycrcfix.chan` on) | the guard's `get` commands, guest CLI |
-| `0x0080` | free | |
+| `0x0080` | PCES firmware: flood pruning on and its list in force (`prune`, v1.1.10, a test) | `get prune`, `get prune.from`, guest CLI |
 
 | Value | Typical sender |
 |---|---|
@@ -459,6 +459,42 @@ Answers: `[tag u32][version = 1][status u8][state u8]` + op data.
 
 This section changes until the design is built.
 
+## 8a. Prune list `0x1F` (PCES firmware asks a PCES server) *provisional*
+
+A PCES firmware repeater with flood pruning on (`prune count` or `on`, v1.1.10) asks a PCES server
+which of its neighbors' floods it needn't relay. This is the one request that goes from a repeater
+to a server.
+
+- **Which server:** the first advert the repeater hears, with a valid signature, whose marker has bit
+  `0x0002`. Its full public key is pinned and kept; `prune.server.clear` forgets it.
+- **Route:** the server's advert path as heard runs from the server to the repeater. Reversed, it is
+  the route for the request. Direct only, never flooded.
+
+Request: `ANON_REQ` to the server's repeater identity. Plaintext after MeshCore's 4-byte timestamp (a
+random tag here):
+
+```
+[0x1F][reply path length byte][reply path][version = 1][op = 0x06]
+```
+
+The reply path is the advert's path as heard, with its length byte (hash size - 1 in the top 2 bits,
+hops in the low 6), as the firmware's own anonymous requests carry it.
+
+Answer: a `RESPONSE`, direct along the reply path:
+
+```
+[tag u32][version = 1][op = 0x06][status u8][hash size u8][count u8][count x hash size bytes][signature 64]
+```
+
+- **Status 0:** the list, the neighbors whose floods the repeater needn't relay (count may be 0).
+  Any other status (section 4.3: 8 no link data, 9 unsupported) means no list.
+- **Signature:** the server identity's Ed25519 signature over the requester's 32-byte public key
+  followed by the answer from its tag up to the signature. It holds for this repeater and this
+  request only. The repeater takes an answer only when it checks with the pinned key, and only for
+  the request it is waiting for (120 s).
+- **Rates:** the first request 2 minutes after the repeater has a route, then every 12 hours; a missed
+  answer is asked again after 1 hour, doubling up to 12.
+
 ## 9. Requester rules (all PCES requests)
 
 - Ask only nodes whose marker has the matching bit (section 3), or that answered before.
@@ -469,7 +505,8 @@ This section changes until the design is built.
   - load: at most once an hour per repeater;
   - Commsol: at most 6 firmware requests an hour in all;
   - PCES server: at most 5 a minute per client;
-  - exchange: a few requests an hour in all (Commsol: 6), direct only (section 4.6).
+  - exchange: a few requests an hour in all (Commsol: 6), direct only (section 4.6);
+  - prune list (`0x1F`): every 12 hours per repeater, direct only (section 8a).
 - Time out like any MeshCore request: a node that doesn't know a request type never replies.
 
 ## 10. Version history
@@ -486,3 +523,4 @@ This section changes until the design is built.
 | 2026-12-15 | exchange export public: status 10 retired; status 12 busy with a wait time |
 | 2026-12-16 | exchange: A skips a peer's copies of its own traces (by TRACE tag) |
 | 2026-12-25 | link stats `0x1C`: echo counts after the entries (flags bit 2), still version 1 |
+| 2027-01-01 | marker bit `0x80` flood pruning; prune list `0x1F` (section 8a) |

@@ -16,7 +16,8 @@ The packet guard has two checks. Each one is `off`, `count` (counts, drops nothi
    checksum fails but whose text still reads, is not relayed. It also catches damage inside the message,
    and it makes sure the tail guard never drops the good copy of such a message.
 
-Both send nothing on air and never touch direct packets. Both are **off by default**.
+Both send nothing on air and never touch direct packets. Both are **on by default** (from v1.1.10). To watch
+first without dropping anything, set them to `count` as below.
 
 The full specification, with the data behind it: [`packet-guard_protocol_spec.md`](packet-guard_protocol_spec.md).
 
@@ -93,10 +94,10 @@ and the good one passes.
 | Command | |
 |---|---|
 | `get phycrcfix.tail` | mode and counts |
-| `set phycrcfix.tail off\|count\|on` | the tail guard (default off) |
+| `set phycrcfix.tail off\|count\|on` | the tail guard (default on) |
 | `phycrcfix.tail.clear` | forget the remembered packets and the counts |
 | `get phycrcfix.chan` | mode and counts |
-| `set phycrcfix.chan off\|count\|on` | the channel check (default off) |
+| `set phycrcfix.chan off\|count\|on` | the channel check (default on) |
 | `get phycrcfix.chan.tags` | the channels checked |
 | `set phycrcfix.chan.tags <names>\|none` | the hashtag channels to check besides Public |
 | `phycrcfix.chan.clear` | forget the counts |

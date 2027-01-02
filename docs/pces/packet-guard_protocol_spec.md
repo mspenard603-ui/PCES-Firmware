@@ -3,7 +3,7 @@
 Status: built 2026-12-31 in PCES-Firmware (`src/helpers/PacketGuard.{h,cpp}`, the seen-table
 `examples/simple_repeater/PcesMeshTables.h`, hooks in `examples/simple_repeater/MyMesh.cpp`, host test
 `test/pces/test_packetguard.cpp`), not yet on a device or in a release. Both checks were replayed on a
-week of recorded traffic (below). Off by default. Nothing in it depends on PCES, so it could go to
+week of recorded traffic (below). On by default since v1.1.10 (Mike 2027-01-01). Nothing in it depends on PCES, so it could go to
 MeshCore upstream unchanged.
 
 For operators: [`packet-guard_using.md`](packet-guard_using.md).
@@ -126,10 +126,10 @@ had the right MAC: the station heard the damaged copy first. None of the 6,234 g
 | Command | |
 |---|---|
 | `get phycrcfix.tail` | `> on matched=N dropped=N from: F7C3 12, 2F2B 5` |
-| `set phycrcfix.tail off\|count\|on` | default off |
+| `set phycrcfix.tail off\|count\|on` | default on |
 | `phycrcfix.tail.clear` | forget the keys and counts |
 | `get phycrcfix.chan` | `> on checked=N damaged=N dropped=N other=N from: ...` |
-| `set phycrcfix.chan off\|count\|on` | default off |
+| `set phycrcfix.chan off\|count\|on` | default on |
 | `get phycrcfix.chan.tags` | `> Public,test,nhmesh` |
 | `set phycrcfix.chan.tags <names>\|none` | up to 7 hashtag channels, comma-separated, letters, digits and '-' |
 | `phycrcfix.chan.clear` | forget the counts |
