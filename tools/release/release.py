@@ -485,6 +485,11 @@ def build_plain_board(board: dict, tag: str, build_date: str, build: Path, out: 
             "zip_sha256": sha256_file(zip_path)}
 
 
+# GitHub refuses a release whose text is longer than this many characters (HTTP 422, "body is too long").
+# v1.1.10's first run failed that way after building everything and pushing its tag, so main checks the
+# length here, in the Assemble step, before the tag is pushed.
+RELEASE_BODY_MAX = 125000
+
 # The heading of the translations at the end of the page.
 TRANSLATIONS_HEADING = "Translations"
 
@@ -721,8 +726,12 @@ def main(argv: list[str] | None = None) -> int:
     (args.out / "images.json").write_text(json.dumps(images, indent=2) + "\n")
     zips = sorted(args.out.glob("*.zip"))
     (args.out / "SHA256SUMS-bundles").write_text("".join(f"{sha256_file(p)}  {p.name}\n" for p in zips))
-    (args.out / "release-notes.md").write_text(release_notes(args.tag, ota_entries, plain_entries,
-                                                               args.translations))
+    notes = release_notes(args.tag, ota_entries, plain_entries, args.translations)
+    if len(notes) > RELEASE_BODY_MAX:
+        print(f"error: the release notes are {len(notes)} characters with their translations; GitHub takes "
+              f"at most {RELEASE_BODY_MAX} on a release page (shorten release-notes.md.in)", file=sys.stderr)
+        return 1
+    (args.out / "release-notes.md").write_text(notes)
     return 0
 
 

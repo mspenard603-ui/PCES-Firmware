@@ -173,33 +173,7 @@ A guest login may run the three `get` commands. While either check is `on`, adve
 Using: [docs/pces/packet-guard_using.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/packet-guard_using.md)
 Specification: [docs/pces/packet-guard_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/packet-guard_protocol_spec.md).
 
-## Flood Pruning (test)
-
-A repeater can be told which neighbors already reach everyone it would reach. A flood it hears from one of them (the last hop in the flood's path) gains nothing from a second transmission there, so it isn't relayed. The list comes from a PCES server that knows the links around the repeater (Commsol). Off by default; `off`, `count` (counts only) or `on`.
-
-With pruning on, the repeater pins the first PCES server it hears advertising and asks it for the list every 12 hours, direct along the server's advert path, never flooded. It takes a list only with that server's signature. Nothing is asked while packets arrive, so a slow server costs nothing. `set prune.from` sets a list by hand.
-
-Never pruned: direct packets, floods with an empty path (straight from their sender) and floods with 1-byte path hashes. A list lapses 48 hours after it was set unless set again (`prune.expire`, 0: never), so a forgotten list stops pruning by itself.
-
-This is a test. A listener that hears the repeater but never transmits through it is in nobody's data, and a list can cut it off. Use it where you know who listens nearby, and start with `count`.
-
-| Commands | |
-|---|---|
-| `get prune` | `> on matched=N dropped=N hops=2 lapses in 31h from: 8806 12, A18A 3` |
-| `set prune off\|count\|on` | Flood pruning (default off) |
-| `get prune.from` / `set prune.from <hashes>\|none` | Up to 16 neighbors by their 2- or 3-byte hash, comma-separated; setting it restarts the lapse |
-| `get prune.expire` / `set prune.expire <hours>` | Hours until a list not set again stops pruning (0 to 720, default 48; 0: never) |
-| `prune.clear` | Forget the counts |
-| `get prune.server` | The pinned PCES server, its route, requests and answers |
-| `prune.server.clear` / `prune.server.ask` | Forget the pinned server (the next one heard is pinned) / ask it now |
-
-A guest login may run the four `get` commands. While pruning is on and its list in force, adverts carry marker bit `0x0080`.
-
-Specification: [docs/pces/flood-prune_protocol_spec.md](https://github.com/mspenard603-ui/PCES-Firmware/blob/main/docs/pces/flood-prune_protocol_spec.md).
-
 ## New For This Release
-
-- **Flood pruning** (above, a test): floods heard from neighbors that already cover this repeater are not relayed. Off by default.
 
 - **Path hash size filter, `minhash`.** `set minhash 2` stops the repeater relaying floods whose sender uses 1-byte path hashes (`3`: only 3-byte ones are relayed; `1`, the default, relays every flood). The size is the sender companion's `path.hash.mode`, which relays keep, so on a mesh that has moved to 2-byte paths this drops the 1-byte traffic that loop detection can't tell apart. The cost: every sender still on the companion default (1-byte) loses this repeater for everything, channel messages, DMs, ACKs and adverts. Direct packets are never filtered. `get minhash` shows the setting and the floods dropped since the restart or `clear stats`; guests may run it.
 - **Packet guard** (above): floods damaged on the air are not relayed again. On by default.
@@ -216,7 +190,7 @@ This projects LoRa-OTA support is based on the work of vk496 found in MeshCore P
 
 ## All PCES Firmware Specific CLI Commands
 
-Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin; the `get pces.reserve…`, `get pces.standby…`, `get pces.bridge`, `get minhash`, `get phycrcfix.tail`, `get phycrcfix.chan…` and `get prune…` commands also for a guest login). Every stock command works as before.
+Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin; the `get pces.reserve…`, `get pces.standby…`, `get pces.bridge`, `get minhash`, `get phycrcfix.tail` and `get phycrcfix.chan…` commands also for a guest login). Every stock command works as before.
 
 | Command | What it does |
 |---|---|
@@ -242,10 +216,6 @@ Everything this firmware adds to the MeshCore v1.18.0 repeater CLI (admin; the `
 | `get pces.standby` / `set pces.standby <key>\|off` | Standby repeater: the primary to back up, or off (default off) |
 | `get pces.standby.cfg` / `set pces.standby.<floods\|ratio\|margin\|advert\|recover\|window\|floods_n> <value>` | Standby settings |
 | `get minhash` / `set minhash 1\|2\|3` | The smallest path hash size relayed in floods (default 1, every flood); `get` also counts the floods dropped |
-| `get prune` / `set prune off\|count\|on` / `prune.clear` | Flood pruning: floods heard from listed neighbors not relayed (default off, a test) |
-| `get prune.from` / `set prune.from <hashes>\|none` | The neighbors listed, by 2- or 3-byte hash (up to 16) |
-| `get prune.expire` / `set prune.expire <hours>` | Hours until a list not set again lapses (default 48, 0: never) |
-| `get prune.server` / `prune.server.clear` / `prune.server.ask` | The PCES server the list is asked from (the first heard); forget it; ask now |
 | `get txled` / `set txled on\|off` | The TX LED on or off (SenseCAP Solar; default on) |
 | `get pces.ota` / `set pces.ota on\|off` | Firmware updates over the mesh on or off (default off) |
 | `ota status` | The staged update, the boot state and the installer |
