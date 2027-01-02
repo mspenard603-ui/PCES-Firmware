@@ -969,14 +969,15 @@ bool MyMesh::handlePruneCommand(const char* command, char* reply) {
   GuardMode mode;
 
   if (strcmp(command, "get prune") == 0) {
-    int pos = sprintf(reply, "> %s matched=%lu dropped=%lu hops=%d", guardModeName(flood_prune.mode()),
-                      (unsigned long)flood_prune.matched(), (unsigned long)flood_prune.dropped(), flood_prune.count());
+    int pos = sprintf(reply, "> %s matched=%lu dropped=%lu queued=%lu purged=%lu hops=%d", guardModeName(flood_prune.mode()),
+                      (unsigned long)flood_prune.matched(), (unsigned long)flood_prune.dropped(),
+                      (unsigned long)flood_prune.queued(), (unsigned long)flood_prune.purged(), flood_prune.count());
     uint32_t left = flood_prune.secondsLeft(now);
     if (left > 0) {
       pos += sprintf(&reply[pos], " lapses in %luh", (unsigned long)((left + 3599) / 3600));
     }
     pos += sprintf(&reply[pos], "%s", pruneNote(flood_prune.state(now)));
-    if (flood_prune.matched() > 0) {
+    if (flood_prune.matched() > 0 || flood_prune.queued() > 0) {
       pos += sprintf(&reply[pos], " from: ");
       flood_prune.formatCounts(&reply[pos], PCES_CLI_REPLY_MAX - pos);
     }
@@ -1921,7 +1922,39 @@ uint32_t MyMesh::getDirectRetransmitDelay(const mesh::Packet *packet) {
   return getRNG()->nextInt(0, 5*t + 1);
 }
 
+// Purge on hear (flood pruning, v1.1.11; helpers/FloodPrune.h): a flood copy about to be processed whose
+// last hop is a listed neighbor, while this repeater's own relay of the same flood is still queued. The
+// listed neighbor has just sent it to everyone this repeater would reach, so the relay is dropped (mode on)
+// or counted (count). Stock MeshCore leaves it queued: the copy is only found seen and dropped.
+void MyMesh::purgeQueuedRelay(const mesh::Packet* heard) {
+  if (flood_prune.mode() == GUARD_OFF || !heard->isRouteFlood() || heard->getPathHashCount() == 0) {
+    return;
+  }
+  for (int i = _mgr->getOutboundTotal() - 1; i >= 0; i--) {
+    mesh::Packet* queued = _mgr->getOutboundByIdx(i);
+    if (queued == NULL || queued == heard) {
+      continue;
+    }
+    if (!FloodPrune::isOwnRelay(queued->isRouteFlood(), queued->path, queued->getPathHashCount(),
+                                queued->getPathHashSize(), self_id.pub_key)) {
+      continue;
+    }
+    if (!FloodPrune::sameFlood(queued->getPayloadType(), queued->payload, queued->payload_len,
+                               heard->getPayloadType(), heard->payload, heard->payload_len)) {
+      continue;
+    }
+    if (flood_prune.purges(heard->path, heard->getPathHashCount(), heard->getPathHashSize(),
+                           getRTCClock()->getCurrentTime())) {
+      MESH_DEBUG_PRINTLN("purgeQueuedRelay: a listed neighbor relayed it first, queued relay dropped");
+      _mgr->removeOutboundByIdx(i);
+      releasePacket(queued);
+    }
+    return;   // one relay per flood
+  }
+}
+
 mesh::DispatcherAction MyMesh::onRecvPacket(mesh::Packet* pkt) {
+  purgeQueuedRelay(pkt);   // before this copy is found seen and dropped
   if (pkt->getRouteType() == ROUTE_TYPE_TRANSPORT_FLOOD) {
     recv_pkt_region = region_map.findMatch(pkt, REGION_DENY_FLOOD);
   } else if (pkt->getRouteType() == ROUTE_TYPE_FLOOD) {

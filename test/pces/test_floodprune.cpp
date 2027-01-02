@@ -165,6 +165,50 @@ int main() {
   CHECK(!b.restore(bad, len));
   CHECK(b.count() == 0);
 
+  // Purge on hear (v1.1.11): a listed neighbor's copy heard while this repeater's relay is queued.
+  {
+    FloodPrune q;
+    CHECK(q.setList("8806", NOW) == PRUNE_SET_OK);
+    q.setMode(GUARD_COUNT);
+    CHECK(!q.purges(FROM_8806, 2, 2, NOW));      // counted, relay kept
+    CHECK(q.queued() == 1);
+    CHECK(q.purged() == 0);
+    CHECK(q.matched() == 0);                     // first-copy matches are counted apart
+    q.setMode(GUARD_ON);
+    CHECK(q.purges(FROM_8806, 2, 2, NOW));       // dropped
+    CHECK(!q.purges(FROM_A18A, 2, 2, NOW));      // not listed: the relay goes out
+    CHECK(!q.purges(FROM_OTHER, 2, 2, NOW));     // listed hop earlier in the path only
+    CHECK(!q.purges(ONE_BYTE, 2, 1, NOW));       // 1-byte hashes never match
+    CHECK(!q.purges(FROM_8806, 0, 2, NOW));      // straight from the sender
+    CHECK(!q.purges(FROM_8806, 2, 2, NOW + 49 * HOUR));   // list lapsed
+    CHECK(q.queued() == 2);
+    CHECK(q.purged() == 1);
+    q.formatCounts(text, sizeof(text));
+    CHECK(strcmp(text, "8806 2") == 0);          // per hop: both kinds of match
+    q.clearCounts();
+    CHECK(q.queued() == 0);
+    CHECK(q.purged() == 0);
+
+    // Own relay: a flood whose path ends with this repeater's hash.
+    const uint8_t self[] = {0x64, 0xAD, 0x11};
+    const uint8_t relay[] = {0x60, 0x79, 0x64, 0xAD};
+    const uint8_t earlier[] = {0x64, 0xAD, 0xF7, 0xC3};
+    CHECK(FloodPrune::isOwnRelay(true, relay, 2, 2, self));
+    CHECK(!FloodPrune::isOwnRelay(false, relay, 2, 2, self));    // direct
+    CHECK(!FloodPrune::isOwnRelay(true, relay, 0, 2, self));     // its own flood: empty path
+    CHECK(!FloodPrune::isOwnRelay(true, earlier, 2, 2, self));   // this repeater earlier in the path
+
+    // Same flood: type, length and bytes.
+    const uint8_t a[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    uint8_t b[sizeof(a)];
+    memcpy(b, a, sizeof(a));
+    CHECK(FloodPrune::sameFlood(5, a, sizeof(a), 5, b, sizeof(b)));
+    CHECK(!FloodPrune::sameFlood(5, a, sizeof(a), 4, b, sizeof(b)));
+    CHECK(!FloodPrune::sameFlood(5, a, sizeof(a), 5, b, sizeof(b) - 1));
+    b[7] ^= 1;
+    CHECK(!FloodPrune::sameFlood(5, a, sizeof(a), 5, b, sizeof(b)));   // a damaged copy
+  }
+
   if (fails == 0) {
     printf("OK\n");
   }

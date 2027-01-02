@@ -210,6 +210,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void handlePruneAnswer(const uint8_t* plain, size_t len);
   void formatPruneServer(char* reply);
   bool handlePruneCommand(const char* command, char* reply);
+  void purgeQueuedRelay(const mesh::Packet* heard);
   void formatLinkStats(char* reply, int offset, bool serial);
   uint8_t handleAnonLoadReq(const mesh::Identity& sender, uint32_t sender_timestamp, const uint8_t* data, size_t len);
   void sampleLoad();

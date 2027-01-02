@@ -18,6 +18,13 @@
 // - The list lapses prune.expire hours after it was set (default 48, 0: never), so a list nobody
 //   refreshes stops pruning by itself. With a lapse set, the list needs this repeater's clock.
 //
+// Purge on hear (v1.1.11): a listed neighbor's copy heard while this repeater's own relay of the same
+// flood is still queued drops that relay too. The list says that neighbor's transmission reaches
+// everyone this repeater serves; whether its copy comes first or while the relay waits, the relay adds
+// nothing. Stock MeshCore leaves a queued relay in place when a duplicate is heard. Only a listed
+// neighbor's copy counts, and only one actually heard: if that neighbor misses a flood or is down, the
+// relay goes out as usual.
+//
 // The listener the server can't see (one that hears this repeater but never transmits through it) is
 // not handled here: that is the open question this test is meant to inform.
 //
@@ -69,6 +76,12 @@ class FloodPrune {
   uint32_t _set_at;        // clock time the list was set; 0: unknown
   uint32_t _matched;
   uint32_t _dropped;
+  uint32_t _queued;        // listed neighbors' copies heard while this repeater's relay was queued
+  uint32_t _purged;        // of those, the relay dropped (mode on)
+
+  // The entry a flood's last hop matches (*hop_count* hops of *hash_size* bytes in *path*), counted
+  // against it; NULL when none does or the list isn't in force.
+  PruneHop* match(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now);
 
 public:
   FloodPrune();
@@ -95,8 +108,22 @@ public:
   // -> true when it is not to be relayed (a match, mode on).
   bool blocks(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now);
 
+  // A copy heard while this repeater's own relay of the same flood waits in the queue (see isOwnRelay,
+  // sameFlood). Counts a match. -> true when the queued relay is to be dropped (a match, mode on).
+  bool purges(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now);
+
+  // Whether a queued packet is this repeater's relay of a flood: a flood whose path ends with
+  // *self_hash*. Floods this repeater originates have an empty path and never are.
+  static bool isOwnRelay(bool is_flood, const uint8_t* path, uint8_t hop_count, uint8_t hash_size,
+                         const uint8_t* self_hash);
+  // Whether two packets carry the same flood: same payload type, length and bytes.
+  static bool sameFlood(uint8_t type_a, const uint8_t* payload_a, int len_a,
+                        uint8_t type_b, const uint8_t* payload_b, int len_b);
+
   uint32_t matched() const { return _matched; }
   uint32_t dropped() const { return _dropped; }
+  uint32_t queued() const { return _queued; }
+  uint32_t purged() const { return _purged; }
   void clearCounts();
 
   // "8806,A18A", or "none". At most *room* - 1 characters.

@@ -2,7 +2,7 @@
 
 Status: built 2027-01-01 in PCES-Firmware (`src/helpers/FloodPrune.{h,cpp}` and `PruneServer.{h,cpp}`,
 hooks in `examples/simple_repeater/MyMesh.cpp`, host tests `test/pces/test_floodprune.cpp` and
-`test_pruneserver.cpp`) for v1.1.10, as a test. Not yet on a device. Off by default. The list is worked out
+`test_pruneserver.cpp`) for v1.1.10, as a test; purge on hear added for v1.1.11. Not yet on a device. Off by default. The list is worked out
 by a PCES server (Commsol: Repeaters > PCES > Flood pruning), which the repeater asks by itself; an admin
 can also set it by hand.
 
@@ -71,7 +71,33 @@ password needed on the server's side, no login):
   least the entry's length (2 or 3 bytes) and the last hop starts with it. Floods with 1-byte path hashes
   never match.
 - `count`: matches are counted, per entry and in all, and the flood is relayed. `on`: also not relayed.
-- The first copy decides: later copies are already dropped as seen.
+- The first copy decides whether the relay is queued: later copies are dropped as seen.
+
+### Purge on hear (v1.1.11)
+
+A relay, once queued, waits a random delay (0 to 5 x airtime x `txdelay`). Stock MeshCore sends it even
+when another repeater's copy of the same flood is heard meanwhile: the copy is found seen and dropped, the
+queued relay is left alone. Two repeaters that hear a flood both relay it, whichever goes first.
+
+With the list in force, a copy heard whose last hop matches an entry, while this repeater's own relay of
+the same flood is still queued, drops that relay as well (`on`; `count` counts it). The entry means that
+neighbor's transmission reaches everyone this repeater serves, so it makes no difference whether its copy
+came first or while the relay waited.
+
+- Checked in `onRecvPacket`, before the copy is found seen. With the stock rx delay off (`rx_delay_base` 0,
+  the default) that is the moment it arrives.
+- A queued packet is this repeater's relay when it is a flood whose path ends with this repeater's hash.
+  Floods it originates (empty path) are never dropped.
+- Same flood: same payload type, length and bytes. A damaged copy doesn't match.
+- Only a listed neighbor's copy, and only one actually heard. A listed neighbor that misses a flood, is held
+  by its airtime reserve or is down sends nothing, and the relay goes out as usual. So purging adds no risk
+  beyond the list's own (below): it drops only what the list's claim says is covered, and only once that
+  neighbor has sent it.
+
+Why: a co-located pair (a repeater beside a better-placed one that covers it) relays every flood both hear
+twice, and the sender's side hears both as echoes. The covering neighbor is on the list for its own floods;
+purging extends that to every flood it relays. Who goes first is random, so it applies about half the time
+between two equal repeaters; a larger `txdelay` on the covered repeater tilts that.
 
 ### Lapse
 
@@ -85,7 +111,7 @@ lapse later leaves it lapsed.
 
 | Command | |
 |---|---|
-| `get prune` | `> on matched=N dropped=N hops=2 lapses in 31h from: 8806 12, A18A 3`; with the mode on but not pruning, `(inactive: no list / list lapsed / clock not set)` |
+| `get prune` | `> on matched=N dropped=N queued=N purged=N hops=2 lapses in 31h from: 8806 12, A18A 3` (matched/dropped: first copies from a listed hop; queued/purged: listed hops' copies heard while the relay was queued; `from:` counts both); with the mode on but not pruning, `(inactive: no list / list lapsed / clock not set)` |
 | `set prune off\|count\|on` | default off |
 | `get prune.from` | `> 8806,A18A` or `> none` |
 | `set prune.from <hashes>\|none` | up to 16 hashes of 4 or 6 hex digits, comma-separated; `OK - 2 hops, lapses in 48h` |

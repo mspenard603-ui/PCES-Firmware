@@ -13,6 +13,8 @@ FloodPrune::FloodPrune() {
   _set_at = 0;
   _matched = 0;
   _dropped = 0;
+  _queued = 0;
+  _purged = 0;
 }
 
 bool FloodPrune::setExpireHours(uint16_t hours) {
@@ -124,9 +126,9 @@ uint32_t FloodPrune::secondsLeft(uint32_t now) const {
   return lifetime - age;
 }
 
-bool FloodPrune::blocks(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now) {
+PruneHop* FloodPrune::match(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now) {
   if (hop_count == 0 || state(now) != PRUNE_ACTIVE) {
-    return false;
+    return NULL;
   }
   const uint8_t* last_hop = &path[(hop_count - 1) * hash_size];
   for (int i = 0; i < _n; i++) {
@@ -134,22 +136,60 @@ bool FloodPrune::blocks(const uint8_t* path, uint8_t hop_count, uint8_t hash_siz
     if (hash_size < entry.len || memcmp(last_hop, entry.hop, entry.len) != 0) {
       continue;
     }
-    _matched++;
     if (entry.matched < COUNT_MAX) {
       entry.matched++;
     }
-    if (_mode == GUARD_ON) {
-      _dropped++;
-      return true;
-    }
+    return &entry;
+  }
+  return NULL;
+}
+
+bool FloodPrune::blocks(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now) {
+  if (match(path, hop_count, hash_size, now) == NULL) {
     return false;
   }
-  return false;
+  _matched++;
+  if (_mode != GUARD_ON) {
+    return false;
+  }
+  _dropped++;
+  return true;
+}
+
+bool FloodPrune::purges(const uint8_t* path, uint8_t hop_count, uint8_t hash_size, uint32_t now) {
+  if (match(path, hop_count, hash_size, now) == NULL) {
+    return false;
+  }
+  _queued++;
+  if (_mode != GUARD_ON) {
+    return false;
+  }
+  _purged++;
+  return true;
+}
+
+bool FloodPrune::isOwnRelay(bool is_flood, const uint8_t* path, uint8_t hop_count, uint8_t hash_size,
+                            const uint8_t* self_hash) {
+  if (!is_flood || hop_count == 0 || hash_size == 0) {
+    return false;
+  }
+  const uint8_t* last_hop = &path[(hop_count - 1) * hash_size];
+  return memcmp(last_hop, self_hash, hash_size) == 0;
+}
+
+bool FloodPrune::sameFlood(uint8_t type_a, const uint8_t* payload_a, int len_a,
+                           uint8_t type_b, const uint8_t* payload_b, int len_b) {
+  if (type_a != type_b || len_a != len_b) {
+    return false;
+  }
+  return memcmp(payload_a, payload_b, len_a) == 0;
 }
 
 void FloodPrune::clearCounts() {
   _matched = 0;
   _dropped = 0;
+  _queued = 0;
+  _purged = 0;
   for (int i = 0; i < _n; i++) {
     _hops[i].matched = 0;
   }
