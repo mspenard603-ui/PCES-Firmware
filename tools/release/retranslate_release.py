@@ -13,9 +13,15 @@ the page had for it (with a warning), so a bad run never loses a translation. Wh
 is translated (no credit on the API account, a revoked key...), the exit status is 1 and nothing is
 written: the page stays as it was.
 
-Usage: retranslate_release.py --body-in page.md --body-out new.md --work DIR
+A page that would be over GitHub's limit keeps the English only, and each translation goes as an
+attached file, release-notes.<code>.md (release.lay_out_page); the earlier attached files are read
+too, for a language whose translation fails.
+
+Usage: retranslate_release.py --body-in page.md --body-out new.md --work DIR --tag TAG
+                              [--attached-in DIR] --attached-out DIR
 Run by the "Translate Release Notes" Action (.github/workflows/translate-release-notes.yml), which reads
-the page with `gh release view` and writes it back with `gh release edit`.
+the page with `gh release view` and writes it back with `gh release edit`, and uploads or removes the
+attached translations.
 """
 
 from __future__ import annotations
@@ -56,13 +62,14 @@ def split_page(body: str) -> tuple[str, str]:
     return english, translations
 
 
-def earlier_section(translations: str, language) -> str | None:
-    """The text of a language's section in the page's translations part, without its anchors (None
-    when the page has no section for it)."""
+def earlier_section(translations: str, language, attached: Path | None = None) -> str | None:
+    """The text of a language's section in the page's translations part, or of its attached file in
+    *attached* (release-notes.<code>.md, for a page that had no room for it), without its anchors
+    (None when the release has neither)."""
     opening = f"<summary><b>{language.label}</b></summary>\n\n"
     start = translations.find(opening)
     if start < 0:
-        return None
+        return earlier_attachment(attached, language)
     start += len(opening)
     end = translations.find("\n\n</details>", start)
     if end < 0:
@@ -70,18 +77,28 @@ def earlier_section(translations: str, language) -> str | None:
     return ANCHOR_LINE.sub("", translations[start:end]).strip() + "\n"
 
 
-def assemble(english: str, translated: Path) -> str:
-    """The page, laid out as release.release_notes lays it out, from the English and the
-    release-notes.<code>.md.in files in *translated*."""
-    languages = release.translations_present(translated)
-    taken = {release.translation_id(language) for language in translate_notes.LANGUAGES}
-    english = english.rstrip()
-    english_ids = release.heading_ids(english, taken)
-    return (release.translations_line(languages) + release.anchor_headings(english, english_ids) + "\n"
-            + release.translated_sections({}, translated, languages, english_ids, taken))
+def earlier_attachment(attached: Path | None, language) -> str | None:
+    """A translation attached to the release as a file, without its title line and anchors."""
+    if attached is None:
+        return None
+    path = attached / release.attachment_name(language)
+    if not path.exists():
+        return None
+    text = path.read_text().replace("\r\n", "\n")
+    title = f"# {language.label}\n\n"
+    if text.startswith(title):
+        text = text[len(title):]
+    return ANCHOR_LINE.sub("", text).strip() + "\n"
 
 
-def translate_all(client, english: str, earlier: str, out: Path, translate=translate_notes.translate) -> tuple[int, int]:
+def assemble(english: str, translated: Path, tag: str) -> tuple[str, dict]:
+    """The page and the files to attach, laid out as release.release_notes lays them out, from the
+    English and the release-notes.<code>.md.in files in *translated*."""
+    return release.lay_out_page(english, {}, translated, tag)
+
+
+def translate_all(client, english: str, earlier: str, out: Path, translate=translate_notes.translate,
+                  attached: Path | None = None) -> tuple[int, int]:
     """Each language into out/release-notes.<code>.md.in: translated now, or the page's earlier
     section when that fails. -> (translated now, kept from before)."""
     out.mkdir(parents=True, exist_ok=True)
@@ -102,7 +119,7 @@ def translate_all(client, english: str, earlier: str, out: Path, translate=trans
             print(f"{language.english_name}: translated ({len(text)} characters)")
             translated += 1
             continue
-        before = earlier_section(earlier, language)
+        before = earlier_section(earlier, language, attached)
         if before is not None:
             (out / f"release-notes.{language.code}.md.in").write_text(before)
             print(f"::warning::{language.english_name}: the page's earlier translation kept")
@@ -115,6 +132,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--body-in", type=Path, required=True, help="the release page's text now")
     parser.add_argument("--body-out", type=Path, required=True, help="where the new page text goes")
     parser.add_argument("--work", type=Path, required=True, help="a scratch folder")
+    parser.add_argument("--tag", required=True, help="the release's tag (for the links to attached translations)")
+    parser.add_argument("--attached-in", type=Path, default=None,
+                        help="the release's attached translations now (release-notes.<code>.md), if any")
+    parser.add_argument("--attached-out", type=Path, required=True,
+                        help="where the translations to attach go (none when they fit on the page)")
     args = parser.parse_args(argv)
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -125,11 +147,16 @@ def main(argv: list[str] | None = None) -> int:
     english, earlier = split_page(args.body_in.read_text())
     (args.work / "english.md").parent.mkdir(parents=True, exist_ok=True)
     (args.work / "english.md").write_text(english)
-    translated, kept = translate_all(anthropic.Anthropic(), english, earlier, args.work / "translations")
+    translated, kept = translate_all(anthropic.Anthropic(), english, earlier, args.work / "translations",
+                                     attached=args.attached_in)
     if translated == 0:
         print("::error::no language was translated (see the warnings above); the release page is left as it was")
         return 1
-    args.body_out.write_text(assemble(english, args.work / "translations"))
+    page, attachments = assemble(english, args.work / "translations", args.tag)
+    args.body_out.write_text(page)
+    args.attached_out.mkdir(parents=True, exist_ok=True)
+    for name, text in attachments.items():
+        (args.attached_out / name).write_text(text)
     print(f"{translated} language(s) translated, {kept} kept from before")
     return 0
 

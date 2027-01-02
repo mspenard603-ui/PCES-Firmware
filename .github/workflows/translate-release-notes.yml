@@ -59,6 +59,9 @@ jobs:
             exit 1
           fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
+          # Translations attached as files (a page that had no room for them), if any.
+          mkdir -p attached-before
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'release-notes.*.md' --dir attached-before || true
           echo "Release $TAG: $(wc -c < page.md) characters of text now."
 
       - name: Translate
@@ -66,11 +69,24 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           python3 -m pip install --quiet anthropic==2.19.0
-          python3 tools/release/retranslate_release.py --body-in page.md --body-out new-page.md --work work
+          python3 tools/release/retranslate_release.py --body-in page.md --body-out new-page.md --work work \
+            --tag "$TAG" --attached-in attached-before --attached-out attached
 
       - name: Update the Release Page
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file new-page.md
+          # Translations the page has no room for: uploaded (replacing the earlier files); earlier
+          # attached files no longer needed (they fit on the page now): removed.
+          shopt -s nullglob
+          for FILE in attached/release-notes.*.md; do
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$FILE"
+          done
+          for FILE in attached-before/release-notes.*.md; do
+            NAME=$(basename "$FILE")
+            if [ ! -e "attached/$NAME" ]; then
+              gh release delete-asset "$TAG" "$NAME" --repo "$GITHUB_REPOSITORY" --yes
+            fi
+          done
           echo "Release $TAG: text updated ($(wc -c < new-page.md) characters)."

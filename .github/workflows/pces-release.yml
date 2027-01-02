@@ -9,7 +9,8 @@ name: PCES Release
 # cost an API call per language, so they are made only when asked: Run workflow with "Translate the
 # release notes" ticked (a pushed tag never translates). tools/release/translate_notes.py then
 # translates the English into Spanish, French, German, Japanese and Mandarin (Simplified Chinese)
-# with the repository secret ANTHROPIC_API_KEY; each language is a section that opens on a click, above the English. Edits made
+# with the repository secret ANTHROPIC_API_KEY; each language is a section that opens on a click, after the English, or,
+# when the page would be over GitHub's 125,000 characters, an attached release-notes.<code>.md. Edits made
 # on the draft itself are not translated.
 #
 # Builds are reproducible: SOURCE_DATE_EPOCH is the time of the last commit that changed anything
@@ -196,8 +197,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Translations the page had no room for (release.py lay_out_page): release-notes.<code>.md.
+          shopt -s nullglob
+          ATTACHED=(out/release-notes.*.md)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "PCES repeater firmware $TAG" \
-            --notes-file out/release-notes.md out/*.zip out/images.json out/SHA256SUMS-bundles
+            --notes-file out/release-notes.md out/*.zip out/images.json out/SHA256SUMS-bundles "${ATTACHED[@]}"
 
   make-delta-exe:
     needs: release

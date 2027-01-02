@@ -487,19 +487,46 @@ def test_the_boards_list_has_no_shared_image_problem():
     assert release.shared_image_problem(boards_config()["boards"]) is None
 
 
-def test_notes_too_long_for_a_github_release_stop_the_run(tmp_path, capsys):
-    """GitHub refuses a release page over 125,000 characters; v1.1.10's first run found out only after
-    pushing its tag. With translations that long, main fails in the Assemble step instead."""
-    config = boards_config()
-    make_all_files(tmp_path, config, 10)
-    translations = tmp_path / "translations"
-    translations.mkdir()
+
+def long_translations(folder):
+    """Translations long enough that the page with all of them is over GitHub's limit."""
+    folder.mkdir()
     long_text = "## Section\n\n" + "word " * 6000 + "\n"
     for language in release.translate_notes.LANGUAGES:
-        (translations / f"release-notes.{language.code}.md.in").write_text(long_text)
-    code = release.main(["--tag", NEW_TAG, "--build", str(tmp_path / "build"), "--previous",
-                         str(tmp_path / "previous"), "--out", str(tmp_path / "out"), "--build-date", BUILD_DATE,
-                         "--translations", str(translations)] + boards_args(tmp_path, config))
+        (folder / f"release-notes.{language.code}.md.in").write_text(long_text)
+    return folder
+
+
+def run_release(root, config, translations):
+    return release.main(["--tag", NEW_TAG, "--build", str(root / "build"), "--previous", str(root / "previous"),
+                         "--out", str(root / "out"), "--build-date", BUILD_DATE,
+                         "--translations", str(translations)] + boards_args(root, config))
+
+
+def test_translations_too_long_for_the_page_are_attached(tmp_path):
+    """GitHub refuses a release page over 125,000 characters (v1.1.10's first runs). The page then keeps
+    the English, and each translation becomes a file attached to the release, linked from the top."""
+    config = boards_config()
+    make_all_files(tmp_path, config, 10)
+    code = run_release(tmp_path, config, long_translations(tmp_path / "translations"))
+    assert code == 0
+    page = (tmp_path / "out" / "release-notes.md").read_text()
+    assert len(page) <= release.RELEASE_BODY_MAX
+    assert "<details>" not in page
+    first_line = page.split("\n", 1)[0]
+    for language in release.translate_notes.LANGUAGES:
+        attached = tmp_path / "out" / f"release-notes.{language.code}.md"
+        assert attached.read_text().startswith(f"# {language.label}\n")
+        url = f"{release.REPOSITORY}/releases/download/{NEW_TAG}/release-notes.{language.code}.md"
+        assert f"[{language.name}]({url})" in first_line
+
+
+def test_english_too_long_for_the_page_stops_the_run(tmp_path, monkeypatch, capsys):
+    """When even the English alone is too long, main fails in the Assemble step, before the tag."""
+    config = boards_config()
+    make_all_files(tmp_path, config, 10)
+    monkeypatch.setattr(release, "RELEASE_BODY_MAX", 1000)
+    code = run_release(tmp_path, config, long_translations(tmp_path / "translations"))
     assert code == 1
     assert not (tmp_path / "out" / "release-notes.md").exists()
-    assert "125000" in capsys.readouterr().err
+    assert "1000" in capsys.readouterr().err

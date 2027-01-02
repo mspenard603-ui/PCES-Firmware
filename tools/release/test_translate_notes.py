@@ -38,14 +38,14 @@ def test_a_changed_url_is_caught():
 
 
 def test_without_translations_the_page_is_the_english():
-    notes = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [])
+    notes, attachments = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [])
     assert "<details>" not in notes
     first_heading = SOURCE.split("\n", 1)[0]
     assert notes.startswith(f'<a id="{release.heading_slug(release.heading_title(first_heading))}"></a>\n\n{first_heading}')
 
 
 def test_each_heading_has_an_anchor_to_link_to():
-    notes = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [])
+    notes, attachments = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [])
     assert '<a id="lora-ota-updating-over-the-mesh"></a>\n\n## LoRa-OTA: Updating over the mesh' in notes
     for index in release.heading_lines(notes):
         assert notes.split("\n")[index - 2].startswith('<a id="')
@@ -71,7 +71,7 @@ def test_the_english_comes_first_and_each_translation_is_a_section_after_it(tmp_
     for language in translate_notes.LANGUAGES:
         text = f"## Translated into {language.english_name}\n\n| a | b | c |\n|---|---|---|\n${{downloads}}\n"
         (tmp_path / f"release-notes.{language.code}.md.in").write_text(text)
-    notes = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
+    notes, attachments = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
     first_line = notes.split("\n", 1)[0]
     for language in translate_notes.LANGUAGES:
         assert f"[{language.name}](#translation-{language.code})" in first_line
@@ -92,7 +92,7 @@ def test_the_english_comes_first_and_each_translation_is_a_section_after_it(tmp_
 
 def test_a_missing_language_is_left_out(tmp_path):
     (tmp_path / "release-notes.de.md.in").write_text("## Übersicht\n\n${downloads}\n")
-    notes = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
+    notes, attachments = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
     assert notes.count("<details>") == 1
     assert "Deutsch" in notes
     assert "Español" not in notes
@@ -103,5 +103,5 @@ def test_a_translations_headings_take_the_english_anchors_with_its_language_code
     english_headings = [SOURCE.split("\n")[index] for index in release.heading_lines(SOURCE)]
     spanish = "\n\n".join(f"## {title.lstrip('#').strip()} (es)" for title in english_headings) + "\n"
     (tmp_path / "release-notes.es.md.in").write_text(spanish)
-    notes = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
+    notes, attachments = release.release_notes("v1.18.0-pces_v1.1.0", [ENTRY], [], tmp_path)
     assert '<a id="es-lora-ota-updating-over-the-mesh"></a>\n\n## LoRa-OTA: Updating over the mesh (es)' in notes

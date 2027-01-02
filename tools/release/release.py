@@ -486,8 +486,9 @@ def build_plain_board(board: dict, tag: str, build_date: str, build: Path, out: 
 
 
 # GitHub refuses a release whose text is longer than this many characters (HTTP 422, "body is too long").
-# v1.1.10's first run failed that way after building everything and pushing its tag, so main checks the
-# length here, in the Assemble step, before the tag is pushed.
+# v1.1.10's first run failed that way after building everything and pushing its tag. Translations that
+# don't fit go as attached files (lay_out_page); main still stops, before the tag is pushed, when the
+# English alone is too long.
 RELEASE_BODY_MAX = 125000
 
 # The heading of the translations at the end of the page.
@@ -592,6 +593,13 @@ def translated_ids(body: str, english_ids: list, language, taken: set) -> list:
     return ids
 
 
+def translated_body(fields: dict, translations: Path, language, english_ids: list, taken: set) -> str:
+    """A language's translation, filled in like the English, with anchors on its headings."""
+    path = translations / f"release-notes.{language.code}.md.in"
+    body = Template(path.read_text()).safe_substitute(fields).strip()
+    return anchor_headings(body, translated_ids(body, english_ids, language, taken))
+
+
 def translated_sections(fields: dict, translations: Path | None, languages: list, english_ids: list,
                         taken: set) -> str:
     """The translations, filled in like the English, under one heading at the end of the page, each
@@ -601,9 +609,7 @@ def translated_sections(fields: dict, translations: Path | None, languages: list
         return ""
     sections = []
     for language in languages:
-        path = translations / f"release-notes.{language.code}.md.in"
-        body = Template(path.read_text()).safe_substitute(fields).strip()
-        body = anchor_headings(body, translated_ids(body, english_ids, language, taken))
+        body = translated_body(fields, translations, language, english_ids, taken)
         sections.append(f'<a id="{translation_id(language)}"></a>\n\n'
                         f"<details>\n<summary><b>{language.label}</b></summary>\n\n{body}\n\n</details>\n")
     heading = f"## {TRANSLATIONS_HEADING}"
@@ -611,11 +617,50 @@ def translated_sections(fields: dict, translations: Path | None, languages: list
     return "\n---\n\n" + anchor_headings(heading, heading_anchor) + "\n\n" + "\n".join(sections)
 
 
+def attachment_name(language) -> str:
+    """The file a translation is attached to the release as, when the page has no room for it."""
+    return f"release-notes.{language.code}.md"
+
+
+def attachment_url(tag: str, language) -> str:
+    return f"{REPOSITORY}/releases/download/{tag}/{attachment_name(language)}"
+
+
+def attached_translations_line(languages: list, tag: str) -> str:
+    """The language line for a page whose translations are attached files."""
+    names = " · ".join(f"[{language.name}]({attachment_url(tag, language)})" for language in languages)
+    return f"🌐 {names} (machine translations, attached to this release)\n\n"
+
+
+def lay_out_page(english: str, fields: dict, translations: Path | None, tag: str) -> tuple[str, dict]:
+    """The release page and the files to attach to the release: {file name: text}.
+
+    The translations go on the page, each a section at the end that opens on a click, while the whole
+    page stays within RELEASE_BODY_MAX. When it would not, the page keeps only the English, and each
+    translation is attached as release-notes.<code>.md, linked from the language line at the top.
+    english is the filled-in English without anchors."""
+    languages = translations_present(translations)
+    english = english.rstrip()
+    taken = {translation_id(language) for language in translate_notes.LANGUAGES}
+    english_ids = heading_ids(english, taken)
+    anchored = anchor_headings(english, english_ids)
+    page = (translations_line(languages) + anchored + "\n"
+            + translated_sections(fields, translations, languages, english_ids, set(taken)))
+    if len(page) <= RELEASE_BODY_MAX:
+        return page, {}
+    attachments = {}
+    for language in languages:
+        body = translated_body(fields, translations, language, english_ids, set(taken))
+        attachments[attachment_name(language)] = f"# {language.label}\n\n{body}\n"
+    return attached_translations_line(languages, tag) + anchored + "\n", attachments
+
+
 def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
-                  translations: Path | None = None) -> str:
-    """The release page text: what it is, how it works, the downloads and the deltas. With
-    translations: a line at the top naming them, and at the end each one as a section that opens on
-    a click, so the English comes first (GitHub's release list shows only the start of the text)."""
+                  translations: Path | None = None) -> tuple[str, dict]:
+    """The release page text and the files to attach: what it is, how it works, the downloads and
+    the deltas. With translations: a line at the top naming them, and at the end each one as a
+    section that opens on a click, so the English comes first (GitHub's release list shows only the
+    start of the text); attached files instead when the page would be too long (lay_out_page)."""
     template = Template((HERE / "release-notes.md.in").read_text())
     rows = []
     for entry in ota_entries:
@@ -638,12 +683,7 @@ def release_notes(tag: str, ota_entries: list[dict], plain_entries: list[dict],
         deltas.append("")
     fields = {"tag": tag, "repository": REPOSITORY, "downloads": "\n".join(rows),
               "deltas": "\n".join(deltas).rstrip() + "\n"}
-    languages = translations_present(translations)
-    english = template.substitute(fields).rstrip()
-    taken = {translation_id(language) for language in translate_notes.LANGUAGES}
-    english_ids = heading_ids(english, taken)
-    return (translations_line(languages) + anchor_headings(english, english_ids) + "\n"
-            + translated_sections(fields, translations, languages, english_ids, taken))
+    return lay_out_page(template.substitute(fields), fields, translations, tag)
 
 
 def shared_image_problem(boards: list[dict]) -> str | None:
@@ -726,12 +766,16 @@ def main(argv: list[str] | None = None) -> int:
     (args.out / "images.json").write_text(json.dumps(images, indent=2) + "\n")
     zips = sorted(args.out.glob("*.zip"))
     (args.out / "SHA256SUMS-bundles").write_text("".join(f"{sha256_file(p)}  {p.name}\n" for p in zips))
-    notes = release_notes(args.tag, ota_entries, plain_entries, args.translations)
+    notes, attachments = release_notes(args.tag, ota_entries, plain_entries, args.translations)
     if len(notes) > RELEASE_BODY_MAX:
-        print(f"error: the release notes are {len(notes)} characters with their translations; GitHub takes "
-              f"at most {RELEASE_BODY_MAX} on a release page (shorten release-notes.md.in)", file=sys.stderr)
+        print(f"error: the English release notes alone are {len(notes)} characters; GitHub takes at most "
+              f"{RELEASE_BODY_MAX} on a release page (shorten release-notes.md.in)", file=sys.stderr)
         return 1
     (args.out / "release-notes.md").write_text(notes)
+    for name, text in attachments.items():
+        (args.out / name).write_text(text)
+    if attachments:
+        print(f"release notes: translations attached as files ({len(attachments)}), the page would be too long")
     return 0
 
 
